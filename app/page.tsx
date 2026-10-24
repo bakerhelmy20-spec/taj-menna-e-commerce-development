@@ -1,47 +1,79 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import {
+  ArrowRight, BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound,
+  CreditCard, Heart, LayoutDashboard, Menu, Package, Pencil, Plus, Search, Settings,
+  ShoppingBag, ShoppingCart, Star, Truck, Users, X, Trash2, MoreHorizontal,
+} from 'lucide-react'
+
+type Product = { id: number; name: string; category: string; price: number; oldPrice?: number; rating: number; image: string; stock: number; color: string }
+type CartItem = Product & { quantity: number }
+
+const products: Product[] = [
+  { id: 1, name: 'Noura Silk Chiffon', category: 'Chiffon', price: 680, oldPrice: 820, rating: 4.9, image: 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?auto=format&fit=crop&w=700&q=85', stock: 28, color: 'Rose dust' },
+  { id: 2, name: 'Mira Soft Crepe', category: 'Crepe', price: 540, rating: 4.8, image: 'https://images.unsplash.com/photo-1618244972963-dbee1a7edc95?auto=format&fit=crop&w=700&q=85', stock: 42, color: 'Vanilla' },
+  { id: 3, name: 'Lina Everyday Jersey', category: 'Jersey', price: 390, rating: 4.7, image: 'https://images.unsplash.com/photo-1601924928370-2b4d5f0d94b4?auto=format&fit=crop&w=700&q=85', stock: 64, color: 'Sage' },
+  { id: 4, name: 'Amal Cotton Modal', category: 'Cotton', price: 450, rating: 4.9, image: 'https://images.unsplash.com/photo-1584187831033-0b9a9e1a8f5a?auto=format&fit=crop&w=700&q=85', stock: 15, color: 'Sand' },
+  { id: 5, name: 'Layla Satin Touch', category: 'Silk', price: 760, rating: 5, image: 'https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=700&q=85', stock: 22, color: 'Blush' },
+  { id: 6, name: 'Dalia Pleated Shawl', category: 'Accessories', price: 620, rating: 4.8, image: 'https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=700&q=85', stock: 9, color: 'Terracotta' },
+]
+const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton', 'Silk', 'Accessories']
+const orders = [
+  { id: '#TM-1048', customer: 'Mariam Hassan', phone: '+20 101 234 5678', total: 1360, date: 'Oct 24, 2024', status: 'Processing' },
+  { id: '#TM-1047', customer: 'Sara Khaled', phone: '+20 112 456 7890', total: 780, date: 'Oct 24, 2024', status: 'Pending' },
+  { id: '#TM-1046', customer: 'Yasmin Ahmed', phone: '+20 100 987 6543', total: 2160, date: 'Oct 23, 2024', status: 'Shipped' },
+  { id: '#TM-1045', customer: 'Nour Adel', phone: '+20 115 333 2211', total: 540, date: 'Oct 23, 2024', status: 'Delivered' },
+]
+
+function Logo() { return <div className="logo"><span className="logo-mark">T</span><div><div className="logo-name">Taj Menna</div><div className="logo-sub">MODESTLY YOURS</div></div></div> }
+function Stars({ rating }: { rating: number }) { return <span className="stars" aria-label={`${rating} out of 5 stars`}>{[1,2,3,4,5].map(i => <Star key={i} size={12} fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />)}</span> }
+
 export default function Page() {
-  return (
-    <main
-      style={{
-        colorScheme: 'light dark',
-        position: 'relative',
-        display: 'flex',
-        minHeight: '100vh',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'light-dark(#fff, #000)',
-        color: 'light-dark(#000, #fff)',
-      }}
-    >
-      <svg
-        aria-hidden="true"
-        style={{ width: 80, height: 80 }}
-        width={80}
-        height={80}
-        fill="none"
-        viewBox="0 0 20 20"
-        xmlns="http://www.w3.org/2000/svg"
-        stroke="currentColor"
-        strokeWidth="0.5"
-      >
-        <path
-          d="M14.2 14.2H17V6.9375C17 4.76288 15.2371 3 13.0625 3H5.8V5.8M14.2 14.2V7.79063L7.79062 14.2H14.2ZM14.2 14.2V17H6.9375C4.76288 17 3 15.2371 3 13.0625V5.8H5.8M5.8 5.8V12.2313L12.2313 5.8H5.8Z"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <p
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: 'calc(50% + 56px)',
-          transform: 'translateX(-50%)',
-          whiteSpace: 'nowrap',
-          fontSize: '14px',
-          fontWeight: 500,
-          color: 'light-dark(#71717a, #a1a1aa)',
-        }}
-      >
-        Your v0 generation will show here.
-      </p>
-    </main>
-  )
+  const [view, setView] = useState<'store' | 'admin'>('store')
+  const [category, setCategory] = useState('All')
+  const [cart, setCart] = useState<CartItem[]>([{ ...products[0], quantity: 1 }])
+  const [cartOpen, setCartOpen] = useState(false)
+  const [quickView, setQuickView] = useState<Product | null>(null)
+  const [checkout, setCheckout] = useState(false)
+  const [adminTab, setAdminTab] = useState('Overview')
+  const [currency, setCurrency] = useState('EGP')
+  const [search, setSearch] = useState('')
+  const [productModal, setProductModal] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  const filtered = useMemo(() => products.filter(p => (category === 'All' || p.category === category) && p.name.toLowerCase().includes(search.toLowerCase())), [category, search])
+  const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
+  const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
+  const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
+  const addToCart = (product: Product) => { setCart(current => { const found = current.find(item => item.id === product.id); return found ? current.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item) : [...current, { ...product, quantity: 1 }] }); setNotice(`${product.name} added to your bag`); setTimeout(() => setNotice(''), 2200) }
+  const updateQty = (id: number, delta: number) => setCart(items => items.map(item => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item))
+
+  return <main className="app-shell">
+    <div className="top-note">Complimentary delivery on orders over 1,500 EGP <span>•</span> Pay securely on delivery</div>
+    <header className="site-header">
+      <Logo />
+      <nav className="main-nav"><button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}>Shop</button><button>Our story</button><button>Journal</button></nav>
+      <div className="header-actions"><div className="search-wrap"><Search size={16}/><input placeholder="Search collection" value={search} onChange={e => setSearch(e.target.value)} /></div><select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}><option>EGP</option><option>USD</option></select><button className="icon-button" aria-label="Account"><CircleUserRound size={20}/></button><button className="bag-button" onClick={() => setCartOpen(true)} aria-label="Shopping cart"><ShoppingBag size={20}/><span>{cartCount}</span></button><button className="admin-link" onClick={() => setView('admin')}>Admin portal <ArrowRight size={14}/></button></div>
+    </header>
+
+    {view === 'store' ? <>
+      <section className="hero"><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2024</span><h1>Elevate your<br/><em>modest</em> elegance.</h1><p>Thoughtfully crafted scarves for the woman who finds beauty in every detail.</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>Shop collection <ArrowRight size={15}/></button></div><div className="hero-aside"><span>01 / 03</span><div className="hero-line"/><span>Quiet luxury</span></div></section>
+      <section className="collection" id="collection"><div className="section-heading"><div><span className="eyebrow">CURATED FOR YOU</span><h2>The collection</h2></div><p>Pieces designed to move with you,<br/>from morning light to evening glow.</p></div><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'selected' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="product-grid">{filtered.map(product => <article className="product-card" key={product.id}><div className="product-image"><img src={product.image} alt={product.name}/><button className="heart" aria-label={`Save ${product.name}`}><Heart size={17}/></button>{product.oldPrice && <span className="sale-badge">SALE</span>}<button className="quick-view" onClick={() => setQuickView(product)}>Quick view</button></div><div className="product-info"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3></div><div className="product-meta"><div><Stars rating={product.rating}/><span className="rating">{product.rating}</span></div><strong>{money(product.price)}</strong></div><button className="add-button" onClick={() => addToCart(product)}>Add to bag <Plus size={15}/></button></div></article>)}</div></section>
+      <section className="values"><div className="section-heading centered"><span className="eyebrow">THE TAJ MENNA PROMISE</span><h2>Made to be cherished.</h2></div><div className="value-grid"><div><Package size={25}/><h3>Premium fabrics</h3><p>100% thoughtfully selected materials, made for everyday luxury.</p></div><div><Truck size={25}/><h3>Express delivery</h3><p>Your order, beautifully wrapped and at your door in 2–4 days.</p></div><div><Heart size={25}/><h3>Easy returns</h3><p>Not quite right? Enjoy a simple 14-day return experience.</p></div></div></section>
+      <footer><div><Logo/><p>Quietly confident. Beautifully you.</p></div><div className="footer-links"><div><strong>Explore</strong><a>Shop collection</a><a>Our story</a><a>Journal</a></div><div><strong>Client care</strong><a>Contact us</a><a>Delivery & returns</a><a>FAQs</a></div><div className="newsletter"><strong>Join our world</strong><p>New collections, considered stories, and a little inspiration.</p><div><input placeholder="Your email address"/><button aria-label="Subscribe"><ArrowRight size={15}/></button></div></div></div><div className="footer-bottom"><span>© 2024 Taj Menna. Made with intention.</span><span>Instagram &nbsp; Pinterest</span></div></footer>
+    </> : <Admin onBack={() => setView('store')} tab={adminTab} setTab={setAdminTab} money={money} onAdd={() => setProductModal(true)} />}
+
+    {notice && <div className="toast"><Check size={16}/> {notice}</div>}
+    {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your bag <small>({cartCount})</small></h2></div><button onClick={() => setCartOpen(false)} aria-label="Close cart"><X/></button></div><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}><img src={item.image} alt=""/><div><h3>{item.name}</h3><span>{item.color}</span><strong>{money(item.price)}</strong><div className="qty"><button onClick={() => updateQty(item.id, -1)}>-</button><span>{item.quantity}</span><button onClick={() => updateQty(item.id, 1)}>+</button></div></div></div>)}</div><div className="cart-total"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><small>Delivery calculated at checkout</small><button className="dark-button full" onClick={() => setCheckout(true)}>Proceed to checkout <ArrowRight size={15}/></button></div></aside></div>}
+    {quickView && <div className="overlay" onClick={() => setQuickView(null)}><div className="quick-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setQuickView(null)}><X/></button><img src={quickView.image} alt={quickView.name}/><div><span className="eyebrow">{quickView.category}</span><h2>{quickView.name}</h2><Stars rating={quickView.rating}/><p>Soft, fluid and made for all-day ease. A considered essential for your wardrobe.</p><strong className="modal-price">{money(quickView.price)}</strong><button className="dark-button full" onClick={() => { addToCart(quickView); setQuickView(null) }}>Add to bag <Plus size={15}/></button></div></div></div>}
+    {checkout && <Checkout total={money(subtotal)} onClose={() => setCheckout(false)} onDone={() => { setCheckout(false); setCartOpen(false); setCart([]); setNotice('Order placed successfully') }}/>} 
+    {productModal && <div className="overlay" onClick={() => setProductModal(false)}><div className="form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2></div><button onClick={() => setProductModal(false)}><X/></button></div><label>Product title<input placeholder="e.g. Noor Silk Chiffon"/></label><label>Category<select><option>Chiffon</option><option>Crepe</option><option>Jersey</option></select></label><div className="form-row"><label>Price<input placeholder="680"/></label><label>Stock count<input placeholder="24"/></label></div><label>Image URL<input placeholder="https://..."/></label><button className="dark-button full" onClick={() => { setProductModal(false); setNotice('Product added to catalogue') }}>Save product <Check size={15}/></button></div></div>}
+  </main>
 }
+
+function Checkout({ total, onClose, onDone }: { total: string; onClose: () => void; onDone: () => void }) { const [step, setStep] = useState(1); return <div className="overlay" onClick={onClose}><div className="checkout-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={onClose}><X/></button><span className="eyebrow">CHECKOUT · 0{step} / 03</span><h2>{step === 1 ? 'Where shall we deliver?' : step === 2 ? 'How can we reach you?' : 'One last detail.'}</h2><div className="progress"><i className={step >= 1 ? 'on' : ''}/><i className={step >= 2 ? 'on' : ''}/><i className={step >= 3 ? 'on' : ''}/></div>{step === 1 && <div className="field-grid"><label>Full name<input placeholder="Your full name"/></label><label>City<input placeholder="Cairo"/></label><label className="wide">Address<input placeholder="Street, building, apartment"/></label></div>}{step === 2 && <div className="field-grid"><label className="wide">Phone number<input placeholder="+20 1XX XXX XXXX"/></label><label className="wide">Email address<input placeholder="you@example.com"/></label></div>}{step === 3 && <div className="payment-choice"><CreditCard size={22}/><div><strong>Cash on delivery</strong><p>Pay when your Taj Menna parcel arrives.</p></div><Check size={18}/></div>}<div className="checkout-foot"><span>Total <strong>{total}</strong></span><button className="dark-button" onClick={() => step < 3 ? setStep(step + 1) : onDone()}>{step < 3 ? 'Continue' : 'Place order'} <ArrowRight size={15}/></button></div></div></div> }
+
+function Admin({ onBack, tab, setTab, money, onAdd }: { onBack: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void }) { const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Analytics', icon: BarChart3 }, { name: 'Settings', icon: Settings }]; return <section className="admin-layout"><aside className="admin-sidebar"><Logo/><div className="admin-nav">{nav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name}</button>)}</div><button className="store-link" onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><div className="admin-user"><div className="avatar">AM</div><div><strong>Admin Menna</strong><span>Store manager</span></div><MoreHorizontal size={16}/></div></aside><div className="admin-main"><header className="admin-header"><div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab}</h1></div><div className="admin-head-actions"><div className="date-pill">Oct 18 – Oct 24, 2024 <ChevronDown size={14}/></div><button className="icon-button"><Settings size={18}/></button></div></header>{tab === 'Overview' && <><div className="metric-grid"><Metric label="Total revenue" value={money(184620)} change="+12.8%" icon={CreditCard}/><Metric label="Total orders" value="1,284" change="+8.2%" icon={ShoppingBag}/><Metric label="Products in stock" value="2,048" change="+4.6%" icon={Package}/><Metric label="Active customers" value="8,429" change="+18.4%" icon={Users}/></div><div className="analytics-grid"><div className="admin-card chart-card"><div className="card-head"><div><span className="eyebrow">PERFORMANCE</span><h2>Sales overview</h2></div><div className="legend"><i/> Revenue <i/> Orders</div></div><div className="fake-chart"><div className="chart-y"><span>50k</span><span>40k</span><span>30k</span><span>20k</span><span>10k</span><span>0</span></div><div className="chart-area"><svg viewBox="0 0 700 210" preserveAspectRatio="none"><path d="M0 170 C60 150 80 130 120 145 S180 115 220 122 S280 95 320 110 S390 80 430 90 S490 45 520 70 S590 35 630 55 S670 18 700 25" fill="none" stroke="#b78b76" strokeWidth="3"/><path d="M0 195 C60 180 100 188 140 175 S210 165 250 172 S310 140 350 155 S420 128 460 145 S520 105 560 120 S640 92 700 100" fill="none" stroke="#e4b7ae" strokeWidth="2" strokeDasharray="5 5"/></svg><div className="chart-x"><span>Oct 18</span><span>Oct 19</span><span>Oct 20</span><span>Oct 21</span><span>Oct 22</span><span>Oct 23</span><span>Oct 24</span></div></div></div></div><div className="admin-card category-card"><div className="card-head"><div><span className="eyebrow">CATEGORIES</span><h2>Top sellers</h2></div><button className="text-button">View all <ArrowRight size={14}/></button></div>{[['Chiffon', 42, 'rose'], ['Crepe', 28, 'gold'], ['Jersey', 18, 'sage'], ['Cotton', 12, 'cream']].map(([name, value, color]) => <div className="category-row" key={String(name)}><span className={`dot ${color}`}/><span>{name}</span><div className="bar"><i style={{ width: `${Number(value) * 1.8}%` }}/></div><strong>{value}%</strong></div>)}</div></div><div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Latest orders</h2></div><button className="text-button" onClick={() => setTab('Orders')}>View all <ArrowRight size={14}/></button></div><OrderTable compact money={money}/></div></>}{tab === 'Products' && <div className="admin-card products-admin"><div className="card-head"><div><span className="eyebrow">CATALOGUE / 06 ITEMS</span><h2>Product management</h2></div><button className="dark-button" onClick={onAdd}><Plus size={15}/> Add new product</button></div><div className="table-search"><Search size={16}/><input placeholder="Search products"/></div><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr></thead><tbody>{products.map(p => <tr key={p.id}><td><div className="table-product"><img src={p.image} alt=""/><strong>{p.name}</strong></div></td><td><span className="soft-tag">{p.category}</span></td><td>{money(p.price)}</td><td><span className={p.stock < 15 ? 'low-stock' : ''}>{p.stock} units</span></td><td><button className="row-action"><Pencil size={15}/></button><button className="row-action"><Trash2 size={15}/></button></td></tr>)}</tbody></table></div>}{tab === 'Orders' && <div className="admin-card products-admin"><div className="card-head"><div><span className="eyebrow">FULFILMENT / 1,284 ORDERS</span><h2>Order management</h2></div><div className="date-pill">All orders <ChevronDown size={14}/></div></div><OrderTable money={money}/></div>}{['Customers', 'Analytics', 'Settings'].includes(tab) && <div className="empty-admin"><BarChart3 size={25}/><h2>{tab} workspace</h2><p>This section is ready for your next growth decision.</p></div>}</div></section> }
+function Metric({ label, value, change, icon: Icon }: { label: string; value: string; change: string; icon: any }) { return <div className="metric"><div className="metric-icon"><Icon size={18}/></div><span>{label}</span><strong>{value}</strong><small><span>↗ {change}</span> vs last week</small></div> }
+function OrderTable({ compact, money }: { compact?: boolean; money: (n: number) => string }) { return <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th>{!compact && <th>Contact</th>}<th>Total</th><th>Date</th><th>Status</th>{!compact && <th></th>}</tr></thead><tbody>{orders.map(o => <tr key={o.id}><td><strong>{o.id}</strong></td><td>{o.customer}</td>{!compact && <td>{o.phone}</td>}<td>{money(o.total)}</td><td>{o.date}</td><td><span className={`status ${o.status.toLowerCase()}`}>{o.status}</span></td>{!compact && <td><button className="row-action"><MoreHorizontal size={16}/></button></td>}</tr>)}</tbody></table></div> }

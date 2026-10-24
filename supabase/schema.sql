@@ -16,6 +16,7 @@ create table if not exists public.products (
   price numeric(12,2) not null check (price >= 0),
   stock integer not null default 0 check (stock >= 0),
   image_url text not null default '',
+  image_urls text[] not null default '{}',
   colors text[] not null default '{}',
   is_published boolean not null default true,
   created_at timestamptz not null default now()
@@ -44,6 +45,7 @@ create table if not exists public.order_items (
 
 alter table public.order_items add column if not exists color text not null default '';
 alter table public.products add column if not exists colors text[] not null default '{}';
+alter table public.products add column if not exists image_urls text[] not null default '{}';
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,

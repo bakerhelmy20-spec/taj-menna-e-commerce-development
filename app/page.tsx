@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '@/lib/supabase'
 import { ArrowRight, BarChart3, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Heart, LayoutDashboard, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, ToggleLeft, ToggleRight } from 'lucide-react'
 
 type Product = { id: number; name: string; category: string; price: number; oldPrice?: number; rating: number; image: string; stock: number; color: string; published: boolean; createdAt: number }
@@ -43,6 +44,17 @@ export default function Page() {
   const [notice, setNotice] = useState('')
   const [orders, setOrders] = useState(initialOrders)
 
+  useEffect(() => {
+    if (!supabase) return
+    void Promise.all([
+      supabase.from('products').select('*').order('created_at', { ascending: false }),
+      supabase.from('orders').select('*, order_items(quantity, unit_price, products(title))').order('created_at', { ascending: false }),
+    ]).then(([productResult, orderResult]) => {
+      if (!productResult.error && productResult.data?.length) setProducts(productResult.data.map((p) => ({ id: Number(p.id), name: p.title, category: p.category, price: Number(p.price), rating: 4.8, image: p.image_url, stock: p.stock, color: 'Signature', published: p.is_published, createdAt: new Date(p.created_at).getTime() })))
+      if (!orderResult.error && orderResult.data?.length) setOrders(orderResult.data.map((o) => ({ id: o.order_number, customer: o.customer_name, phone: o.customer_phone, total: Number(o.total_amount), date: new Date(o.created_at).toLocaleDateString(), status: o.status, address: o.delivery_address, payment: o.payment_method, items: (o.order_items ?? []).map((item: { quantity: number; products?: { title?: string } }) => `${item.products?.title ?? 'Product'} × ${item.quantity}`) })))
+    })
+  }, [])
+
   const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || p.category === category) && p.name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, search, sort])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
@@ -50,7 +62,23 @@ export default function Page() {
   const flash = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2200) }
   const addToCart = (product: Product) => { setCart(current => { const found = current.find(item => item.id === product.id); return found ? current.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item) : [...current, { ...product, quantity: 1 }] }); flash(`${product.name} added to your bag`) }
   const updateQty = (id: number, delta: number) => setCart(items => items.map(item => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item))
-  const togglePublished = (id: number) => setProducts(items => items.map(item => item.id === id ? { ...item, published: !item.published } : item))
+  const togglePublished = async (id: number) => {
+    const current = products.find((item) => item.id === id)
+    if (!current) return
+    const published = !current.published
+    setProducts(items => items.map(item => item.id === id ? { ...item, published } : item))
+    if (supabase) await supabase.from('products').update({ is_published: published }).eq('id', id)
+  }
+
+  const createOrder = async () => {
+    const orderNumber = `#TM-${1050 + orders.length}`
+    if (supabase) {
+      const { data: order, error } = await supabase.from('orders').insert({ order_number: orderNumber, customer_name: 'New customer', customer_phone: 'Pending', delivery_address: 'Provided at checkout', total_amount: subtotal, payment_method: 'Cash on delivery' }).select('id').single()
+      if (!error && order) await supabase.from('order_items').insert(cart.map((item) => ({ order_id: order.id, product_id: item.id, quantity: item.quantity, unit_price: item.price })))
+    }
+    setOrders(current => [{ id: orderNumber, customer: 'New customer', phone: 'Pending', total: subtotal, date: 'Today', status: 'Pending', address: 'Provided at checkout', payment: 'Cash on delivery', items: cart.map(item => `${item.name} × ${item.quantity}`) }, ...current])
+    setConfirmation({ id: orderNumber, total: subtotal }); setCheckout(false); setCartOpen(false); setCart([])
+  }
 
   return <main className="app-shell">
     <div className="top-note">Complimentary delivery on orders over 1,500 EGP <span>•</span> Pay securely on delivery</div>
@@ -64,7 +92,7 @@ export default function Page() {
     {notice && <div className="toast" role="status"><Check size={16}/> {notice}</div>}
     {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your bag <small>({cartCount})</small></h2></div><button onClick={() => setCartOpen(false)} aria-label="Close cart"><X/></button></div><div className="cart-items">{cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={28}/><p>Your bag is waiting for something beautiful.</p></div> : cart.map(item => <div className="cart-item" key={item.id}><img src={item.image} alt=""/><div><h3>{item.name}</h3><span>{item.color}</span><strong>{money(item.price)}</strong><div className="qty"><button onClick={() => updateQty(item.id, -1)}>-</button><span>{item.quantity}</span><button onClick={() => updateQty(item.id, 1)}>+</button></div></div></div>)}</div><div className="cart-total"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><small>Delivery calculated at checkout</small><button className="dark-button full" disabled={!cart.length} onClick={() => setCheckout(true)}>Proceed to checkout <ArrowRight size={15}/></button></div></aside></div>}
     {quickView && <div className="overlay" onClick={() => setQuickView(null)}><div className="quick-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setQuickView(null)} aria-label="Close product preview"><X/></button><img src={quickView.image} alt={quickView.name}/><div><span className="eyebrow">{quickView.category}</span><h2>{quickView.name}</h2><Stars rating={quickView.rating}/><p>Soft, fluid and made for all-day ease. A considered essential for your wardrobe.</p><strong className="modal-price">{money(quickView.price)}</strong><button className="dark-button full" onClick={() => { addToCart(quickView); setQuickView(null) }}>Add to bag <Plus size={15}/></button></div></div></div>}
-    {checkout && <Checkout total={money(subtotal)} onClose={() => setCheckout(false)} onDone={() => { const id = `#TM-${1050 + orders.length}`; setOrders(current => [{ id, customer: 'New customer', phone: 'Pending', total: subtotal, date: 'Today', status: 'Pending', address: 'Provided at checkout', payment: 'Cash on delivery', items: cart.map(item => `${item.name} × ${item.quantity}`) }, ...current]); setConfirmation({ id, total: subtotal }); setCheckout(false); setCartOpen(false); setCart([]) }} />}
+    {checkout && <Checkout total={money(subtotal)} onClose={() => setCheckout(false)} onDone={() => void createOrder()} />}
     {confirmation && <div className="overlay" onClick={() => setConfirmation(null)}><div className="confirmation-modal" onClick={e => e.stopPropagation()}><div className="success-mark"><Check size={24}/></div><span className="eyebrow">ORDER CONFIRMED</span><h2>Thank you for your order.</h2><p>Your Cash on Delivery order is on its way to being prepared.</p><div className="confirmation-detail"><span>Order number</span><strong>{confirmation.id}</strong><span>Total</span><strong>{money(confirmation.total)}</strong><span>Payment</span><strong>Cash on delivery</strong></div><button className="dark-button full" onClick={() => setConfirmation(null)}>Continue shopping <ArrowRight size={15}/></button></div></div>}
     {productModal && <ProductModal onClose={() => setProductModal(false)} onSave={() => { setProductModal(false); flash('Product added to catalogue') }} />}
   </main>

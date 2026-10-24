@@ -182,20 +182,30 @@ function ProductModal({ onClose, onSave }: { onClose: () => void; onSave: (produ
     setBusy(true); setError('')
     try {
       let uploadedImageUrl = imageUrl.trim() || '/taj-menna-hero.png'
-      if (imageFile) {
-        if (!supabase) throw new Error('Supabase is not configured')
+      if (imageFile && supabase) {
         setUploading(true)
         const extension = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-        const path = `products/${crypto.randomUUID()}.${extension}`
-        const { error: uploadError } = await supabase.storage.from('product-images').upload(path, imageFile, { cacheControl: '3600', upsert: false, contentType: imageFile.type })
-        if (uploadError) throw uploadError
-        const { data } = supabase.storage.from('product-images').getPublicUrl(path)
-        uploadedImageUrl = data.publicUrl
-        setUploading(false)
+        const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-')
+        const path = `products/${Date.now()}-${crypto.randomUUID()}-${safeName || `product.${extension}`}`
+        try {
+          const { error: uploadError } = await supabase.storage.from('product-images').upload(path, imageFile, { cacheControl: '3600', upsert: false, contentType: imageFile.type })
+          if (uploadError) throw uploadError
+          const { data } = supabase.storage.from('product-images').getPublicUrl(path)
+          if (data.publicUrl) uploadedImageUrl = data.publicUrl
+        } catch (uploadError) {
+          console.error('[Taj Menna] Product image upload failed:', uploadError)
+          uploadedImageUrl = imageUrl.trim() || '/taj-menna-hero.png'
+          setError('Image upload failed; the product will use the fallback image. You can add an image URL instead.')
+        } finally {
+          setUploading(false)
+        }
       }
       await onSave({ title: title.trim(), description: description.trim(), price: parsedPrice, category, stock: parsedStock, image_url: uploadedImageUrl, colors })
       setTitle(''); setDescription(''); setPrice(''); setStock(''); setColorsInput(''); setImageUrl(''); setImageFile(null); setPreviewUrl('')
-    } catch { setError('Could not upload or save this product. Check the product-images bucket and try again.') } finally { setUploading(false); setBusy(false) }
+    } catch (saveError) {
+      console.error('[Taj Menna] Product save failed:', saveError)
+      setError('Could not save this product. Please check the product details and try again.')
+    } finally { setUploading(false); setBusy(false) }
   }
   return <div className="overlay" onClick={onClose}><div className="form-modal product-form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2><p className="form-intro">Create a considered addition to your live collection.</p></div><button onClick={onClose} aria-label="Close add product"><X/></button></div><form className="product-form" onSubmit={submit}><div className="product-form-grid"><label>Product title<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Noor Silk Chiffon" /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option>Chiffon</option><option>Crepe</option><option>Jersey</option><option>Cotton</option><option>Silk</option><option>Accessories</option></select></label><label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe the product" rows={4} /></label><div className="product-form-fields"><label>Price<input required type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} placeholder="680" /></label><label>Stock count<input required type="number" min="0" step="1" value={stock} onChange={event => setStock(event.target.value)} placeholder="24" /></label></div><label>Available colors<input value={colorsInput} onChange={event => setColorsInput(event.target.value)} placeholder="Black, Navy, Beige" /><small>Separate color names with commas.</small></label><div className="product-upload-section"><span className="form-section-label">Product image</span><label className="upload-dropzone"><input className="sr-only" type="file" accept="image/*" onChange={handleImageChange} /><span className="upload-icon"><Package size={20}/></span><span><strong>{imageFile ? imageFile.name : 'Upload a product image'}</strong><small>PNG, JPG or WEBP · click to browse</small></span><ArrowRight size={15}/></label><div className="product-image-preview"><img src={previewUrl || imageUrl || '/taj-menna-hero.png'} alt="Product preview" /></div><label className="image-url-field">Image URL <span>(optional)</span><input type="url" value={imageUrl} onChange={event => { setImageUrl(event.target.value); setImageFile(null); setPreviewUrl('') }} placeholder="https://..." /></label></div></div>{error && <p className="auth-error" role="alert">{error}</p>}<div className="product-form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="dark-button" type="submit" disabled={busy}>{uploading ? 'Uploading image…' : busy ? 'Saving…' : 'Save product'} {!busy && <Check size={15}/>}</button></div></form></div></div>
 }

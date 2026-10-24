@@ -1,17 +1,40 @@
 # Taj Menna Supabase setup
 
-1. Create a free project at https://supabase.com/dashboard and wait for the database to finish provisioning.
-2. Open **SQL Editor**, paste `supabase/schema.sql`, and run it once.
-3. Open **Project Settings → API**. Copy the Project URL and the publishable/anon key.
-4. In the project root, create `.env.local`:
+## 1. Create the project
+1. Open [supabase.com](https://supabase.com), create a free project, and save the database password.
+2. In **SQL Editor**, paste and run the complete script in `supabase/schema.sql`.
+3. In **Authentication → Users**, create the staff email/password account. Confirm the email if email confirmation is enabled.
+4. In **Table Editor → profiles**, insert a row using the new Auth user's UUID, email, and `admin` role:
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-anon-key
+```sql
+insert into public.profiles (id, email, role)
+values ('AUTH_USER_UUID', 'admin@example.com', 'admin')
+on conflict (id) do update set email = excluded.email, role = 'admin';
 ```
 
-5. Restart the Next.js dev server. The app gracefully uses its demo catalog until both values exist.
+Never put a service-role key or database password in browser code.
 
-For direct database tools, open **Project Settings → Database**. The connection details include the database user (`postgres`), database password you chose, host, and pooled/direct connection strings. Never expose those server credentials or a service-role key in browser code.
+## 2. Environment configuration
+The app uses the public Supabase URL and publishable/anon key. Copy the values from **Project Settings → API** into `.env.local`:
 
-The storefront inserts an order into `orders`, then its line items into `order_items`. The admin product actions write to `products`. RLS is enabled; create an authenticated profile with role `admin` before using privileged admin queries in production.
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+```
+
+The app also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the Next.js dev server after changing environment variables.
+
+## 3. Where credentials live
+- Project URL: **Project Settings → API → Project URL**.
+- Publishable key: **Project Settings → API → Publishable key** (legacy projects may label this `anon` key).
+- Database user, password, host, and connection strings: **Project Settings → Database → Connection string**. These are for server-side tools/migrations only, not `.env.local` browser code.
+
+## 4. Admin security model
+- Customer storefront queries only published products.
+- Admin sign-in uses Supabase Auth email/password and then verifies `profiles.role = 'admin'`.
+- The dashboard is not rendered without an authorized session.
+- RLS blocks unauthenticated reads and writes for orders, order items, and unpublished inventory. The SQL also grants only the Data API capabilities needed by each role.
+- To revoke access, disable/delete the Auth user and remove their `admin` profile row. Sign out existing sessions when rotating access.
+
+## 5. Verify
+Sign in through **Staff sign in**, confirm the dashboard loads, and verify that customers can still place cash-on-delivery orders. In Supabase Table Editor, confirm rows appear in `orders` and `order_items` after checkout.

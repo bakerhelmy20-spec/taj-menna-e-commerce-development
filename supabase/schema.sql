@@ -65,6 +65,15 @@ drop policy if exists "Customers create order items" on public.order_items;
 create policy "Customers create order items" on public.order_items for insert to anon, authenticated with check (true);
 drop policy if exists "Admins read order items" on public.order_items;
 create policy "Admins read order items" on public.order_items for select to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
+drop policy if exists "Admins update orders" on public.orders;
+create policy "Admins update orders" on public.orders for update to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')) with check (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
+drop policy if exists "Users read own profile" on public.profiles;
+create policy "Users read own profile" on public.profiles for select to authenticated using ((select auth.uid()) = id);
+
+-- The 2026 Data API default no longer exposes new public tables automatically.
+grant select on public.products to anon, authenticated;
+grant insert on public.orders, public.order_items to anon, authenticated;
+grant select, insert, update, delete on public.products, public.orders, public.order_items, public.profiles to authenticated;
 
 create index if not exists products_category_idx on public.products(category);
 create index if not exists orders_created_at_idx on public.orders(created_at desc);

@@ -16,6 +16,8 @@ create table if not exists public.products (
   price numeric(12,2) not null check (price >= 0),
   stock integer not null default 0 check (stock >= 0),
   image_url text not null default '',
+  image_urls text[] not null default '{}',
+  colors text[] not null default '{}',
   is_published boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -37,8 +39,13 @@ create table if not exists public.order_items (
   order_id uuid not null references public.orders(id) on delete cascade,
   product_id bigint not null references public.products(id),
   quantity integer not null check (quantity > 0),
-  unit_price numeric(12,2) not null check (unit_price >= 0)
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  color text not null default ''
 );
+
+alter table public.order_items add column if not exists color text not null default '';
+alter table public.products add column if not exists colors text[] not null default '{}';
+alter table public.products add column if not exists image_urls text[] not null default '{}';
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -78,3 +85,4 @@ grant select, insert, update, delete on public.products, public.orders, public.o
 create index if not exists products_category_idx on public.products(category);
 create index if not exists orders_created_at_idx on public.orders(created_at desc);
 create index if not exists order_items_order_id_idx on public.order_items(order_id);
+create index if not exists products_created_at_idx on public.products(created_at desc);

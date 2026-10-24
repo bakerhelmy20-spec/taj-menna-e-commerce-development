@@ -13,6 +13,14 @@ const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton', 'Silk', 'Acce
 
 function Logo() { return <div className="logo"><span className="logo-mark">T</span><div><div className="logo-name">Taj Menna</div><div className="logo-sub">MODESTLY YOURS</div></div></div> }
 function Stars({ rating }: { rating: number }) { return <span className="stars" aria-label={`${rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} size={12} fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />)}</span> }
+function describeError(error: unknown) {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object') {
+    const details = error as { message?: string; details?: string; hint?: string; code?: string }
+    return [details.message, details.details, details.hint, details.code ? `code ${details.code}` : ''].filter(Boolean).join(' · ') || JSON.stringify(error)
+  }
+  return String(error)
+}
 
 export default function Page() {
   const [view, setView] = useState<'store' | 'admin'>('store')
@@ -130,7 +138,7 @@ export default function Page() {
     {checkout && <Checkout total={money(subtotal)} onClose={() => setCheckout(false)} onDone={() => void createOrder()} />}
     {confirmation && <div className="overlay" onClick={() => setConfirmation(null)}><div className="confirmation-modal" onClick={e => e.stopPropagation()}><div className="success-mark"><Check size={24}/></div><span className="eyebrow">ORDER CONFIRMED</span><h2>Thank you for your order.</h2><p>Your Cash on Delivery order is on its way to being prepared.</p><div className="confirmation-detail"><span>Order number</span><strong>{confirmation.id}</strong><span>Total</span><strong>{money(confirmation.total)}</strong><span>Payment</span><strong>Cash on delivery</strong></div><button className="dark-button full" onClick={() => setConfirmation(null)}>Continue shopping <ArrowRight size={15}/></button></div></div>}
     {adminLoginOpen && <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={async (user) => { setAdminUser(user); setAdminLoginOpen(false); await loadAdminData(user); setView('admin') }} />}
-    {productModal && adminUser && <ProductModal onClose={() => setProductModal(false)} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const { error } = await supabase.from('products').insert({ title: product.title, description: product.description, price: product.price, category: product.category, stock: product.stock, image_url: product.image_url, colors: product.colors, is_published: true }); if (error) throw error; await loadAdminData(); setProductModal(false); flash('Product added to catalogue') }} />}
+    {productModal && adminUser && <ProductModal onClose={() => setProductModal(false)} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: product.image_url || '/taj-menna-hero.png', colors: product.colors, is_published: true }; const { error } = await supabase.from('products').insert(payload); if (error) { const message = describeError(error); console.error('[Taj Menna] Product insert failed:', { message, error, payload }); throw new Error(message || 'Supabase rejected the product insert.'); } await loadAdminData(); setProductModal(false); flash('Product added to catalogue') }} />}
   </main>
 }
 

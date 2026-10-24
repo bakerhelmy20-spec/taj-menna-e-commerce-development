@@ -47,13 +47,14 @@ export default function Page() {
   const [orders, setOrders] = useState(initialOrders)
 
   useEffect(() => {
-    if (!supabase) return
-    void supabase.from('products').select('*').eq('is_published', true).order('created_at', { ascending: false }).then(({ data, error }) => {
+    const client = supabase
+    if (!client) return
+    void client.from('products').select('*').eq('is_published', true).order('created_at', { ascending: false }).then(({ data, error }) => {
       if (!error && data?.length) setProducts(data.map((p) => ({ id: Number(p.id), name: p.title, category: p.category, price: Number(p.price), rating: 4.8, image: p.image_url, stock: p.stock, color: 'Signature', published: p.is_published, createdAt: new Date(p.created_at).getTime() })))
     })
-    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+    void client.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
-      const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      const { data: profile } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle()
       if (profile?.role === 'admin') setAdminUser({ id: user.id, email: user.email })
     })
   }, [])

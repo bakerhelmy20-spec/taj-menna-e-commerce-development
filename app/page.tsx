@@ -62,6 +62,15 @@ export default function Page() {
     if (!orderResult.error && orderResult.data) setOrders(orderResult.data.map((o) => ({ id: o.order_number, customer: o.customer_name, phone: o.customer_phone, total: Number(o.total_amount), date: new Date(o.created_at).toLocaleDateString(), status: o.status, address: o.delivery_address, payment: o.payment_method, items: (o.order_items ?? []).map((item: { quantity: number; products?: { title?: string } }) => `${item.products?.title ?? 'Product'} × ${item.quantity}`) })))
   }
 
+  useEffect(() => {
+    if (!supabase || !adminUser || view !== 'admin') return
+    const channel = supabase.channel('admin-overview-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => void loadAdminData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => void loadAdminData())
+      .subscribe()
+    return () => { void supabase.removeChannel(channel) }
+  }, [adminUser, view])
+
   const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || p.category === category) && p.name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, search, sort])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)

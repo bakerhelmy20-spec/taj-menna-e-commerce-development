@@ -36,5 +36,23 @@ The app also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the Next.js
 - RLS blocks unauthenticated reads and writes for orders, order items, and unpublished inventory. The SQL also grants only the Data API capabilities needed by each role.
 - To revoke access, disable/delete the Auth user and remove their `admin` profile row. Sign out existing sessions when rotating access.
 
-## 5. Verify
+## 5. Product image storage setup
+
+Create the storage bucket used by the Admin Dashboard before uploading products:
+
+1. Open **Storage** in the Supabase dashboard and select **New bucket**.
+2. Name the bucket exactly `product-images`.
+3. Enable **Public bucket**, then create it.
+4. The app uploads files under `products/` and stores the generated public URL in `products.image_url`.
+5. For production, add Storage policies that allow authenticated admin users to insert/update objects in `product-images`; keep the public read policy enabled so storefront thumbnails can load. Never expose a service-role key in the browser.
+
+You can also create the bucket with this SQL in the Supabase SQL Editor:
+
+```sql
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do update set public = true;
+```
+
+## 6. Verify
 Sign in through **Staff sign in**, confirm the dashboard loads, and verify that customers can still place cash-on-delivery orders. In Supabase Table Editor, confirm rows appear in `orders` and `order_items` after checkout.

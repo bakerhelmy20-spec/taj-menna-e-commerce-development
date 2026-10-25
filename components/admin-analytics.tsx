@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { BarChart3, CalendarDays, CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type AnalyticsOrder = { total: number; status: string; createdAt: string }
+type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string }
 type AnalyticsItem = { product: string; category: string; color?: string; quantity: number; revenue: number; createdAt: string }
 export type AnalyticsData = { orders: AnalyticsOrder[]; items: AnalyticsItem[] }
 type Range = 'today' | '7d' | '30d' | 'all'
@@ -21,7 +21,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid'].includes(order.status.toLowerCase()))
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? revenue / revenueOrders.length : 0
-  const statusData = useMemo(() => ['Pending', 'Delivered', 'Cancelled', 'Completed'].map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase() === status.toLowerCase()).length })).filter(item => item.value), [orders])
+  const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Completed'].map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase() === status.toLowerCase()).length })).filter(item => item.value), [orders])
   const topProducts = useMemo(() => { const map = new Map<string, { product: string; category: string; quantity: number; revenue: number }>(); data.items.filter(item => new Date(item.createdAt).getTime() >= cutoff).forEach(item => { const current = map.get(item.product) ?? { product: item.product, category: item.category, quantity: 0, revenue: 0 }; current.quantity += item.quantity; current.revenue += item.revenue; map.set(item.product, current) }); return [...map.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 6) }, [data.items])
   const trendData = useMemo(() => { const grouped = new Map<string, number>(); revenueOrders.forEach(order => { const date = new Date(order.createdAt); let key = date.toLocaleDateString(undefined, trend === 'monthly' ? { month: 'short', year: '2-digit' } : trend === 'weekly' ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' }); if (trend === 'weekly') { const day = new Date(date); day.setDate(day.getDate() - day.getDay()); key = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) } grouped.set(key, (grouped.get(key) ?? 0) + order.total) }); return [...grouped.entries()].map(([date, revenue]) => ({ date, revenue })) }, [revenueOrders, trend])
   const t = isArabic ? { title: 'التحليلات', revenue: 'إجمالي المبيعات', orders: 'إجمالي الطلبات', aov: 'متوسط قيمة الطلب', products: 'الأكثر مبيعاً', trend: 'اتجاه المبيعات', status: 'حالة الطلبات', quantity: 'الكمية', sales: 'المبيعات', noData: 'لا توجد بيانات للفترة المحددة', english: 'English' } : { title: 'Analytics', revenue: 'Total revenue', orders: 'Total orders', aov: 'Average order value', products: 'Top-selling products', trend: 'Revenue trend', status: 'Order status', quantity: 'Units sold', sales: 'Revenue', noData: 'No data for this period', english: 'العربية' }

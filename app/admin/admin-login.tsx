@@ -1,11 +1,9 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 export default function AdminLogin() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -13,7 +11,7 @@ export default function AdminLogin() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!supabase) return setError('Supabase is not configured.')
+    const supabase = createClient()
     setBusy(true)
     setError('')
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
@@ -29,7 +27,8 @@ export default function AdminLogin() {
       setError('This account is not authorized for the admin dashboard.')
       return
     }
-    router.replace('/admin')
+    await supabase.auth.getSession()
+    window.location.assign('/admin')
   }
 
   return <main className="admin-login-page" dir="ltr"><section className="admin-login-card"><p className="eyebrow">TAJ MENNA</p><h1>Admin sign in</h1><p>Authorized staff only.</p><form onSubmit={submit}><label>Email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" /></label><label>Password<input type="password" required value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" /></label>{error && <p className="form-error" role="alert">{error}</p>}<button className="dark-button" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button></form><a href="/">Return to store</a></section></main>

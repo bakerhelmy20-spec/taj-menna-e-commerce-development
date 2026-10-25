@@ -65,11 +65,13 @@ drop policy if exists "Admins manage products" on public.products;
 create policy "Admins manage products" on public.products for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')) with check (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
 
 drop policy if exists "Customers create orders" on public.orders;
-create policy "Customers create orders" on public.orders for insert to anon, authenticated with check (true);
+  drop policy if exists "Allow public insert on orders" on public.orders;
+  create policy "Allow public insert on orders" on public.orders for insert to anon, authenticated with check (true);
 drop policy if exists "Admins read orders" on public.orders;
 create policy "Admins read orders" on public.orders for select to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
 drop policy if exists "Customers create order items" on public.order_items;
-create policy "Customers create order items" on public.order_items for insert to anon, authenticated with check (true);
+  drop policy if exists "Allow public insert on order_items" on public.order_items;
+  create policy "Allow public insert on order_items" on public.order_items for insert to anon, authenticated with check (true);
 drop policy if exists "Admins read order items" on public.order_items;
 create policy "Admins read order items" on public.order_items for select to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
 drop policy if exists "Admins update orders" on public.orders;

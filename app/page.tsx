@@ -144,16 +144,17 @@ export default function Page() {
   }
 
   const createOrder = async (details: { name: string; phone: string; email: string; address: string; city: string; notes: string }) => {
-    const orderNumber = `#TM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+    const orderId = crypto.randomUUID()
+    const orderNumber = `#TM-${orderId.slice(0, 8).toUpperCase()}`
     if (!supabase) { flash('Supabase is not configured'); return }
     if (!cart.length || cart.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) { flash('Please check your cart quantities and try again.'); return }
     try {
-      const orderPayload = { order_number: orderNumber, customer_name: details.name.trim(), customer_email: details.email.trim(), customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, total_amount: cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0), payment_method: 'Cash on delivery', status: 'Pending' }
-      const { data: order, error: orderError } = await supabase.from('orders').insert(orderPayload).select('id').single()
-      if (orderError || !order) { console.error('[v0] Order insert failed:', orderError); flash('We could not save your order. Please try again.'); return }
-      const itemPayload = cart.map((item) => ({ order_id: order.id, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), selected_color: item.selectedColor || null }))
+      const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: details.email.trim(), customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, total_amount: cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0), payment_method: 'Cash on delivery', status: 'Pending' }
+      const { error: orderError } = await supabase.from('orders').insert(orderPayload)
+      if (orderError) { console.error('[v0] Order insert failed:', { code: orderError.code, status: orderError.status, statusText: orderError.statusText, message: orderError.message, details: orderError.details, hint: orderError.hint }); flash('We could not save your order. Please try again.'); return }
+      const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), selected_color: item.selectedColor || null }))
       const { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
-      if (itemsError) { console.error('[v0] Order items insert failed:', { error: itemsError, orderId: order.id, itemPayload }); flash('We could not save your order items. Please try again.'); return }
+      if (itemsError) { console.error('[v0] Order items insert failed:', { code: itemsError.code, status: itemsError.status, statusText: itemsError.statusText, message: itemsError.message, details: itemsError.details, hint: itemsError.hint, orderId, itemPayload }); flash('We could not save your order items. Please try again.'); return }
       setConfirmation({ id: orderNumber, total: orderPayload.total_amount }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
     } catch (error) {
       console.error('[v0] Unexpected checkout failure:', error)

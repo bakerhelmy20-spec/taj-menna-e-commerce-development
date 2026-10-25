@@ -11,7 +11,8 @@ type DashboardMetrics = { revenue: number; orders: number; products: number; cus
 
 const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton', 'Silk', 'Accessories']
 
-function Logo() { return <div className="logo"><span className="logo-mark">T</span><div><div className="logo-name">Taj Menna</div><div className="logo-sub">MODESTLY YOURS</div></div></div> }
+const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/10101010-jJDC3tmwV95QbYPCfYspaLrunMitIX.jpeg'
+function Logo() { return <div className="logo"><img className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" /></div> }
 function Stars({ rating }: { rating: number }) { return <span className="stars" aria-label={`${rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} size={12} fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />)}</span> }
 function describeError(error: unknown) {
   if (error instanceof Error) return error.message

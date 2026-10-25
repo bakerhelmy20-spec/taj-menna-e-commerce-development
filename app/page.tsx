@@ -64,7 +64,7 @@ export default function Page() {
     void client.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
       const { data: profile } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (profile?.role === 'admin') { const authorizedAdmin = { id: user.id, email: user.email }; setAdminUser(authorizedAdmin); if (new URLSearchParams(window.location.search).get('admin') === '1') { setView('admin'); setTimeout(() => void loadAdminData(authorizedAdmin), 0) } }
+      if (profile?.role === 'admin') { const authorizedAdmin = { id: user.id, email: user.email }; setAdminUser(authorizedAdmin); const isAdminRoute = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'; if (isAdminRoute) { setView('admin'); setTimeout(() => void loadAdminData(authorizedAdmin), 0) } }
     })
   }, [])
 

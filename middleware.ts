@@ -13,7 +13,12 @@ export async function middleware(request: NextRequest) {
     },
   })
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.next()
+  if (!user) {
+    const loginUrl = request.nextUrl.clone()
+    loginUrl.pathname = '/admin-login'
+    loginUrl.search = ''
+    return NextResponse.redirect(loginUrl, response)
+  }
 
   const destination = request.nextUrl.clone()
   destination.pathname = '/'

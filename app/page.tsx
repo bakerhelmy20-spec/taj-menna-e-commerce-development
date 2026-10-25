@@ -129,11 +129,19 @@ export default function Page() {
   const createOrder = async () => {
     const orderNumber = `#TM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
     if (!supabase) { flash('Supabase is not configured'); return }
-    const { data: order, error } = await supabase.from('orders').insert({ order_number: orderNumber, customer_name: 'New customer', customer_phone: 'Pending', delivery_address: 'Provided at checkout', total_amount: subtotal, payment_method: 'Cash on delivery' }).select('id').single()
-    if (error || !order) { flash('We could not save your order. Please try again.'); return }
-    const { error: itemsError } = await supabase.from('order_items').insert(cart.map((item) => ({ order_id: order.id, product_id: item.id, quantity: item.quantity, unit_price: item.price, color: item.selectedColor })))
-    if (itemsError) { flash('We could not save your order items. Please try again.'); return }
-    setConfirmation({ id: orderNumber, total: subtotal }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
+    if (!cart.length || cart.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) { flash('Please check your cart quantities and try again.'); return }
+    try {
+      const orderPayload = { order_number: orderNumber, customer_name: 'New customer', customer_phone: 'Pending', delivery_address: 'Provided at checkout', total_amount: cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0), payment_method: 'Cash on delivery' }
+      const { data: order, error: orderError } = await supabase.from('orders').insert(orderPayload).select('id').single()
+      if (orderError || !order) { console.error('[v0] Order insert failed:', orderError); flash('We could not save your order. Please try again.'); return }
+      const itemPayload = cart.map((item) => ({ order_id: order.id, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price) }))
+      const { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
+      if (itemsError) { console.error('[v0] Order items insert failed:', { error: itemsError, orderId: order.id, itemPayload }); flash('We could not save your order items. Please try again.'); return }
+      setConfirmation({ id: orderNumber, total: orderPayload.total_amount }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
+    } catch (error) {
+      console.error('[v0] Unexpected checkout failure:', error)
+      flash('We could not complete checkout. Please try again.')
+    }
   }
 
   return <main className="app-shell">

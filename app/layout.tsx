@@ -7,6 +7,26 @@ import { LanguageProvider } from '@/components/language-provider'
 export const metadata: Metadata = {
   title: 'Taj Menna — Modestly Yours',
   description: 'Thoughtfully crafted scarves for the woman who finds beauty in every detail.',
+  icons: {
+    icon: [
+      {
+        url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Gemini_Generated_Image_apba3capba3capba-jVQLWHgc1hxNHoKWHHMl8FvZPDeKTn.jpg',
+        type: 'image/jpeg',
+      },
+    ],
+    shortcut: [
+      {
+        url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Gemini_Generated_Image_apba3capba3capba-jVQLWHgc1hxNHoKWHHMl8FvZPDeKTn.jpg',
+        type: 'image/jpeg',
+      },
+    ],
+    apple: [
+      {
+        url: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Gemini_Generated_Image_apba3capba3capba-jVQLWHgc1hxNHoKWHHMl8FvZPDeKTn.jpg',
+        type: 'image/jpeg',
+      },
+    ],
+  },
 }
 
 export const viewport: Viewport = {

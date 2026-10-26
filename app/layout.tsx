@@ -8,9 +8,9 @@ export const metadata: Metadata = {
   title: 'Taj Menna — Modestly Yours',
   description: 'Thoughtfully crafted scarves for the woman who finds beauty in every detail.',
   icons: {
-    icon: [{ url: '/taj-menna-icon.svg', type: 'image/svg+xml' }],
-    shortcut: [{ url: '/taj-menna-icon.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/taj-menna-icon.svg', type: 'image/svg+xml' }],
+    icon: '/taj-menna-icon.svg',
+    shortcut: '/taj-menna-icon.svg',
+    apple: '/taj-menna-icon.svg',
   },
 }
 

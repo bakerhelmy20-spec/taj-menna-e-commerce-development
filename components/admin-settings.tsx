@@ -7,12 +7,17 @@ import { supabase } from '@/lib/supabase'
 export type StoreContactSettings = { whatsapp_phone: string; instagram_url: string; facebook_url: string; tiktok_url: string }
 export const defaultStoreContactSettings: StoreContactSettings = { whatsapp_phone: '', instagram_url: '', facebook_url: '', tiktok_url: '' }
 
+type DbError = { code?: string; message?: string; details?: string | null; hint?: string | null }
+const isMissingTable = (error: DbError) => error.code === 'PGRST205' || error.code === '42P01'
+const describeError = (error: DbError) => `${error.code ?? 'unknown'}: ${error.message ?? ''}${error.details ? ` (${error.details})` : ''}${error.hint ? ` hint: ${error.hint}` : ''}`
+
 export function AdminSettings({ email, isArabic, onNotify }: { email?: string; isArabic: boolean; onNotify: (message: string) => void }) {
   const [contact, setContact] = useState<StoreContactSettings>(defaultStoreContactSettings)
   const [contactSaving, setContactSaving] = useState(false)
   const [contactError, setContactError] = useState('')
-  useEffect(() => { if (!supabase) return; void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url').eq('id', 1).maybeSingle().then(({ data }) => { if (data) setContact({ whatsapp_phone: data.whatsapp_phone ?? '', instagram_url: data.instagram_url ?? '', facebook_url: data.facebook_url ?? '', tiktok_url: data.tiktok_url ?? '' }) }) }, [])
-  const saveContact = async (event: FormEvent) => { event.preventDefault(); if (!supabase) return; setContactSaving(true); setContactError(''); const { error } = await supabase.from('store_settings').upsert({ id: 1, ...contact, updated_at: new Date().toISOString() }); setContactSaving(false); if (error) { console.error('[v0] Contact settings update failed:', error); setContactError(isArabic ? 'تعذر حفظ إعدادات التواصل.' : 'Could not save contact settings.'); return } onNotify(isArabic ? 'تم حفظ إعدادات التواصل' : 'Contact settings saved') }
+  const missingTableMessage = isArabic ? 'جدول إعدادات المتجر غير موجود في قاعدة البيانات. شغّل السكربت scripts/store-settings.sql في محرر SQL الخاص بـ Supabase.' : 'The store_settings table is missing in the database. Run scripts/store-settings.sql in the Supabase SQL editor.'
+  useEffect(() => { if (!supabase) return; void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error) { if (isMissingTable(error)) setContactError(missingTableMessage); else console.warn('[v0] Contact settings load failed:', describeError(error)); return } if (data) setContact({ whatsapp_phone: data.whatsapp_phone ?? '', instagram_url: data.instagram_url ?? '', facebook_url: data.facebook_url ?? '', tiktok_url: data.tiktok_url ?? '' }) }) }, [missingTableMessage])
+  const saveContact = async (event: FormEvent) => { event.preventDefault(); if (!supabase) return; setContactSaving(true); setContactError(''); const { error } = await supabase.from('store_settings').upsert({ id: 1, ...contact, updated_at: new Date().toISOString() }); setContactSaving(false); if (error) { if (isMissingTable(error)) { setContactError(missingTableMessage); return } if (error.code === '42501') { setContactError(isArabic ? 'ليس لديك صلاحية المسؤول لحفظ هذه الإعدادات.' : 'Your account does not have admin permission to save these settings.'); return } console.warn('[v0] Contact settings update failed:', describeError(error)); setContactError(isArabic ? 'تعذر حفظ إعدادات التواصل.' : 'Could not save contact settings.'); return } onNotify(isArabic ? 'تم حفظ إعدادات التواصل' : 'Contact settings saved') }
   const updateContact = (key: keyof StoreContactSettings, value: string) => setContact(current => ({ ...current, [key]: value }))
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')

@@ -1,14 +1,15 @@
-const FALLBACK_SUPABASE_URL = 'https://rbbvpnoawqlpghksoqmc.supabase.co'
-const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
+const TAJ_MENNA_SUPABASE_URL = 'https://rbbvpnoawqlpghksoqmc.supabase.co'
+const TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
 
-export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_SUPABASE_URL
+// The URL and key must belong to the same Supabase project. The connected integration's
+// NEXT_PUBLIC_SUPABASE_URL points at a different (empty) project, so it is intentionally not used here.
+// `process.env.Key_2` is server-only; the browser falls through to the identical publishable literal.
+export const supabaseUrl = TAJ_MENNA_SUPABASE_URL
+export const supabaseAnonKey = process.env.Key_2 || TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY
 
-// `process.env.Key` is only readable on the server; browsers fall through to the literal publishable key.
-export const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.Key ||
-  FALLBACK_SUPABASE_ANON_KEY
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error('Missing Supabase environment variables.')
+}
 
 export const NEXT_PUBLIC_SUPABASE_URL = supabaseUrl
 export const NEXT_PUBLIC_SUPABASE_ANON_KEY = supabaseAnonKey

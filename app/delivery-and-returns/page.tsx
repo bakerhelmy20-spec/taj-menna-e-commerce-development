@@ -6,7 +6,7 @@ export default function DeliveryAndReturnsPage() {
     <main className="info-page min-h-screen bg-background text-foreground" dir="rtl">
       {/* الهيدر العلوي */}
       <header className="info-header flex justify-between items-center px-6 py-4 border-b border-border">
-        <a href="/" className="info-back font-bold text-lg">تكساس كيدز / Taj Menna</a>
+        <a href="/" className="info-back font-bold text-lg"> / Taj Menna</a>
         <a href="/" className="text-link flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           العودة للمتجر <ArrowRight size={14} className="rotate-180" />
         </a>

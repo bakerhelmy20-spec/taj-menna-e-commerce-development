@@ -1,0 +1,9 @@
+const FALLBACK_SUPABASE_URL = 'https://rbbvpnoawqlpghksoqmc.supabase.co'
+const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
+
+export const NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_SUPABASE_URL
+
+export const NEXT_PUBLIC_SUPABASE_ANON_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  FALLBACK_SUPABASE_ANON_KEY

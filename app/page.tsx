@@ -1,11 +1,28 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { preload } from 'react-dom'
 import { supabase } from '@/lib/supabase'
 import { useLanguage } from '@/components/language-provider'
-import { AdminAnalytics, type AnalyticsData } from '@/components/admin-analytics'
-import { AdminSettings } from '@/components/admin-settings'
+import type { AnalyticsData } from '@/components/admin-analytics'
 import { ArrowRight, Camera, BarChart3, Pencil, Trash2, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Heart, LayoutDashboard, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
+
+const AdminAnalyticsPanel = dynamic(
+  () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
+  {
+    ssr: false,
+    loading: () => <div className="admin-card" role="status" aria-label="Loading analytics" aria-busy="true" />,
+  },
+)
+
+const AdminSettingsPanel = dynamic(
+  () => import('@/components/admin-settings').then(({ AdminSettings }) => AdminSettings),
+  {
+    ssr: false,
+    loading: () => <div className="settings-stack" role="status" aria-label="Loading settings" aria-busy="true" />,
+  },
+)
 
 type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
 
@@ -27,7 +44,7 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
     }
   }, [])
 
-  return <video ref={videoRef} muted loop playsInline poster={poster} preload="metadata" aria-label={label}><source src={src} type="video/mp4" /></video>
+  return <video ref={videoRef} muted loop playsInline poster={poster} preload="none" aria-label={label}><source src={src} type="video/mp4" /></video>
 }
 
 function parseColors(value: unknown): string[] { if (Array.isArray(value)) return value.filter((color): color is string => typeof color === 'string').map(color => color.trim()).filter(Boolean); if (typeof value !== 'string' || !value.trim()) return []; try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parseColors(parsed) } catch {} return value.split(',').map(color => color.trim()).filter(Boolean) }
@@ -36,6 +53,10 @@ const PRODUCT_IMAGE_BUCKET = 'product-images'
 const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
+const PRODUCT_UPLOAD_CONCURRENCY = 3
+const PRODUCT_COLUMNS = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,order_items(quantity,unit_price,color,products(title,category))'
+const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%A4-7AY1qBluQ59z2f8fF1qJomsSmX3F4F.jpeg'
 
 function validateProductImageFile(file: File): string | null {
   if (!PRODUCT_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) return `${file.name || 'Selected file'} is not a supported image. Choose JPEG, PNG, WebP, GIF, or AVIF.`
@@ -59,6 +80,9 @@ function normalizeProductImageUrl(value: string): string | null {
 
 type CartItem = Product & { quantity: number; selectedColor: string; selected_color: string }
 type Order = { id: string; customer: string; email?: string; phone: string; subtotal?: number; shippingFee: number; total: number; date: string; status: string; address: string; city?: string; notes?: string; payment: string; items: string[] }
+type OrderItemProduct = { title?: string; category?: string }
+type OrderItemRow = { quantity: number; unit_price: number; color?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
+const getOrderItemProduct = (products: OrderItemRow['products']) => Array.isArray(products) ? products[0] : products
 type DashboardMetrics = { revenue: number; orders: number; products: number; customers: number }
 
 const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton', 'Silk', 'Accessories']
@@ -76,6 +100,7 @@ function describeError(error: unknown) {
 }
 
 export default function Page() {
+  preload(HERO_IMAGE_URL, { as: 'image', fetchPriority: 'high' })
   const { isArabic, t } = useLanguage()
   const ui = { shop: t('shop'), story: t('story'), search: t('search'), collection: t('collection'), bag: t('yourBag'), selection: t('yourSelection'), emptyBag: t('emptyBag'), checkout: t('checkout'), contact: t('contact') }
   const [view, setView] = useState<'store' | 'admin'>('store')
@@ -103,52 +128,82 @@ export default function Page() {
   const [metricsReady, setMetricsReady] = useState(false)
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({ orders: [], items: [] })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const adminRefreshTimer = useRef<number | null>(null)
 
   useEffect(() => {
     const client = supabase
     const adminRoute = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'
     setIsAdminRoute(adminRoute)
     if (!client) { if (adminRoute) setAdminLoginOpen(true); return }
-    void client.from('products').select('*').eq('is_published', true).order('created_at', { ascending: false }).then(({ data, error }) => {
+    if (!adminRoute) void client.from('products').select(PRODUCT_COLUMNS).eq('is_published', true).order('created_at', { ascending: false }).then(({ data, error }) => {
       if (!error && data) setProducts(data.map((p) => ({ id: Number(p.id), name: p.title, description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: p.image_url, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published, createdAt: new Date(p.created_at).getTime() })))
     })
     void client.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { if (adminRoute) setAdminLoginOpen(true); return }
       const { data: profile } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (profile?.role === 'admin') { const authorizedAdmin = { id: user.id, email: user.email }; setAdminUser(authorizedAdmin); const isAdminRoute = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'; if (isAdminRoute) { setView('admin'); setTimeout(() => void loadAdminData(authorizedAdmin), 0) } }
+      if (profile?.role === 'admin') { const authorizedAdmin = { id: user.id, email: user.email }; setAdminUser(authorizedAdmin); const isAdminRoute = window.location.pathname === '/admin' || new URLSearchParams(window.location.search).get('admin') === '1'; if (isAdminRoute) { setView('admin'); void loadAdminData(authorizedAdmin) } }
     })
   }, [])
 
   const loadAdminData = async (userOverride = adminUser) => {
     if (!supabase || !userOverride) return
+    if (adminRefreshTimer.current !== null) {
+      window.clearTimeout(adminRefreshTimer.current)
+      adminRefreshTimer.current = null
+    }
     setMetricsReady(false)
-    const [productResult, orderResult, publishedCount, revenueResult, customerResult] = await Promise.all([
-      supabase.from('products').select('*').order('created_at', { ascending: false }),
-      supabase.from('orders').select('*, order_items(quantity, unit_price, selected_color, products(title))').order('created_at', { ascending: false }),
+    const [productResult, orderResult, publishedCount] = await Promise.all([
+      supabase.from('products').select(PRODUCT_COLUMNS).order('created_at', { ascending: false }),
+      supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_published', true),
-      supabase.from('orders').select('total_amount'),
-      supabase.from('orders').select('customer_email, customer_phone'),
     ])
-    const uniqueCustomers = new Set((customerResult.data ?? []).map((row) => `${row.customer_email ?? ''}|${row.customer_phone ?? ''}`).filter((key) => key !== '|')).size
-    setMetrics({ revenue: revenueResult.error ? 0 : (revenueResult.data ?? []).reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0), orders: orderResult.error ? 0 : orderResult.data?.length ?? 0, products: publishedCount.error ? 0 : publishedCount.count ?? 0, customers: customerResult.error ? 0 : uniqueCustomers })
-    setMetricsReady(!revenueResult.error && !orderResult.error && !publishedCount.error && !customerResult.error)
-    if (!productResult.error && productResult.data) setProducts(productResult.data.map((p) => ({ id: Number(p.id), name: p.title, description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: p.image_url, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published, createdAt: new Date(p.created_at).getTime() })))
-    if (!orderResult.error && orderResult.data) { setOrders(orderResult.data.map((o) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), total: Number(o.total_amount), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, items: (o.order_items ?? []).map((item: { quantity: number; unit_price: number; color?: string; selected_color?: string; products?: { title?: string } }) => `${item.products?.title ?? 'Product'}${item.selected_color ? ` · Color: ${item.selected_color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`) })))
-      setAnalyticsData({ orders: orderResult.data.map((o) => ({ orderNumber: o.order_number, total: Number(o.total_amount ?? 0), status: o.status ?? 'Pending', createdAt: o.created_at })), items: orderResult.data.flatMap((o) => (o.order_items ?? []).map((item: { quantity: number; unit_price: number; color?: string; products?: { title?: string; category?: string } }) => ({ product: item.products?.title ?? 'Product', category: item.products?.category ?? 'Other', color: item.selected_color || item.color, quantity: Number(item.quantity), revenue: Number(item.unit_price) * Number(item.quantity), createdAt: o.created_at }))) })
+    const productRows = productResult.data ?? []
+    const orderRows = orderResult.data ?? []
+    const uniqueCustomers = new Set(orderRows.map((row) => `${row.customer_email ?? ''}|${row.customer_phone ?? ''}`).filter((key) => key !== '|')).size
+
+    setMetrics({
+      revenue: orderResult.error ? 0 : orderRows.reduce((sum, row) => sum + Number(row.total_amount ?? 0), 0),
+      orders: orderResult.error ? 0 : orderRows.length,
+      products: publishedCount.error ? 0 : publishedCount.count ?? 0,
+      customers: orderResult.error ? 0 : uniqueCustomers,
+    })
+    setMetricsReady(!publishedCount.error && !orderResult.error)
+
+    if (!productResult.error && productResult.data) {
+      setProducts(productRows.map((p) => ({ id: Number(p.id), name: p.title, description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: p.image_url, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published, createdAt: new Date(p.created_at).getTime() })))
+    }
+
+    if (!orderResult.error && orderResult.data) {
+      setOrders(orderRows.map((o) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), total: Number(o.total_amount), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`) })))
+      setAnalyticsData({ orders: orderRows.map((o) => ({ orderNumber: o.order_number, total: Number(o.total_amount ?? 0), status: o.status ?? 'Pending', createdAt: o.created_at })), items: orderRows.flatMap((o) => (o.order_items ?? []).map((item: OrderItemRow) => ({ product: getOrderItemProduct(item.products)?.title ?? 'Product', category: getOrderItemProduct(item.products)?.category ?? 'Other', color: item.color, quantity: Number(item.quantity), revenue: Number(item.unit_price) * Number(item.quantity), createdAt: o.created_at }))) })
     }
   }
 
   useEffect(() => {
     const client = supabase
     if (!client || !adminUser || view !== 'admin') return
+    const scheduleAdminRefresh = () => {
+      if (adminRefreshTimer.current !== null) window.clearTimeout(adminRefreshTimer.current)
+      adminRefreshTimer.current = window.setTimeout(() => {
+        adminRefreshTimer.current = null
+        void loadAdminData(adminUser)
+      }, 150)
+    }
     const channel = client.channel('admin-overview-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => void loadAdminData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => void loadAdminData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, scheduleAdminRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, scheduleAdminRefresh)
       .subscribe()
-    return () => { void client.removeChannel(channel) }
+    return () => {
+      if (adminRefreshTimer.current !== null) {
+        window.clearTimeout(adminRefreshTimer.current)
+        adminRefreshTimer.current = null
+      }
+      void client.removeChannel(channel)
+    }
   }, [adminUser, view])
 
-  const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || p.category === category) && p.name.toLowerCase().includes(search.toLowerCase())).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, search, sort])
+  const normalizedSearch = search.toLowerCase()
+  const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || p.category === category) && p.name.toLowerCase().includes(normalizedSearch)).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, normalizedSearch, sort])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingFeeFor = (city: string, amount: number) => amount >= 1500 ? 0 : /cairo|القاهرة/i.test(city) ? 60 : /giza|الجيزة/i.test(city) ? 65 : /alexandria|الإسكندرية/i.test(city) ? 75 : 85
@@ -191,7 +246,7 @@ export default function Page() {
     flash('Product deleted')
   }
 
-  const createOrder = async (details: { name: string; phone: string; email: string; address: string; city: string; notes: string; shippingFee: number }) => {
+  const createOrder = async (details: { name: string; phone: string; address: string; city: string; notes: string; shippingFee: number }) => {
     const orderId = crypto.randomUUID()
     const orderNumber = `#TM-${orderId.slice(0, 8).toUpperCase()}`
     if (!supabase) { flash('Supabase is not configured'); return }
@@ -201,10 +256,10 @@ export default function Page() {
       const shippingFee = Math.max(0, Number(details.shippingFee) || 0)
       const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: `${details.phone.trim().replace(/\D/g, '') || 'guest'}@tajmenna.local`, customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, subtotal_amount: subtotalAmount, shipping_fee: shippingFee, total_amount: subtotalAmount + shippingFee, payment_method: 'Cash on delivery', status: 'Pending' }
       const { error: orderError } = await supabase.from('orders').insert(orderPayload)
-      if (orderError) { console.error('[v0] Order insert failed:', { code: orderError.code, status: orderError.status, statusText: orderError.statusText, message: orderError.message, details: orderError.details, hint: orderError.hint }); flash('We could not save your order. Please try again.'); return }
-      const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), selected_color: item.selected_color || item.selectedColor || null }))
+      if (orderError) { console.error('[v0] Order insert failed:', describeError(orderError)); flash('We could not save your order. Please try again.'); return }
+      const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '' }))
       const { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
-      if (itemsError) { console.error('[v0] Order items insert failed:', { code: itemsError.code, status: itemsError.status, statusText: itemsError.statusText, message: itemsError.message, details: itemsError.details, hint: itemsError.hint, orderId, itemPayload }); flash('We could not save your order items. Please try again.'); return }
+      if (itemsError) { console.error('[v0] Order items insert failed:', describeError(itemsError)); flash('We could not save your order items. Please try again.'); return }
       setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
     } catch (error) {
       console.error('[v0] Unexpected checkout failure:', error)
@@ -218,7 +273,7 @@ export default function Page() {
     {mobileMenuOpen && <div className="mobile-menu-overlay" onClick={() => setMobileMenuOpen(false)}><aside className="mobile-menu-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation menu"><X/></button></div><nav className="mobile-menu-links"><button onClick={() => { setView('store'); setMobileMenuOpen(false) }}>Storefront home</button><button onClick={() => { document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' }); setMobileMenuOpen(false) }}>Shop categories</button><button onClick={() => { setCartOpen(true); setMobileMenuOpen(false) }}>Cart <span>{cartCount}</span></button></nav></aside></div>}
     {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={async (user) => { setAdminUser(user); setAdminLoginOpen(false); setView('admin'); await loadAdminData(user) }} /> : view === 'store' ? <>
       <section className="hero"><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2026</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div><div className="hero-aside"><span aria-hidden="true"/><div className="hero-line"/><span>Quiet luxury</span></div></section>
-      <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">حكاية تُرتدى</h2></div><p>تفاصيل هادئة، حضور لا يُنسى.<br/>اكتشفي مجموعة صُممت لترافقكِ بأناقة.</p></div><div className="lookbook-grid"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>أناقة تنبض بالسكينة</h3></div></article><div className="lookbook-stills"><article><img crossOrigin="anonymous" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" alt="عارضة ترتدي إطلالة تاج منة بدرجات فاتحة"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>ضوء يلامس التفاصيل</h3></div></article><article><img crossOrigin="anonymous" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%A4-7AY1qBluQ59z2f8fF1qJomsSmX3F4F.jpeg" alt="عارضة ترتدي حجاباً كحلياً ووشاحاً ذهبياً من تاج منة أمام باب خشبي مزخرف" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>حضوركِ، بطريقتكِ</h3></div></article><article><img crossOrigin="anonymous" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="عارضة بإطلالة تاج منة بلون رمادي ناعم"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>بساطة تترك أثراً</h3></div></article><article><img crossOrigin="anonymous" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna3-y4kUkEA3g12dJVqUevQ19gH3bpBO3D.jpg" alt="عارضة بإطلالة تاج منة مع وشاح بني داكن"/><div className="lookbook-caption"><span>05 / AFTER HOURS</span><h3>للحظات التي تخصكِ</h3></div></article></div></div></section>
+      <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">حكاية تُرتدى</h2></div><p>تفاصيل هادئة، حضور لا يُنسى.<br/>اكتشفي مجموعة صُممت لترافقكِ بأناقة.</p></div><div className="lookbook-grid"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>أناقة تنبض بالسكينة</h3></div></article><div className="lookbook-stills"><article><img crossOrigin="anonymous" loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" alt="عارضة ترتدي إطلالة تاج منة بدرجات فاتحة"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>ضوء يلامس التفاصيل</h3></div></article><article><img crossOrigin="anonymous" loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%A4-7AY1qBluQ59z2f8fF1qJomsSmX3F4F.jpeg" alt="عارضة ترتدي حجاباً كحلياً ووشاحاً ذهبياً من تاج منة أمام باب خشبي مزخرف" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>حضوركِ، بطريقتكِ</h3></div></article><article><img crossOrigin="anonymous" loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="عارضة بإطلالة تاج منة بلون رمادي ناعم"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>بساطة تترك أثراً</h3></div></article><article><img crossOrigin="anonymous" loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna3-y4kUkEA3g12dJVqUevQ19gH3bpBO3D.jpg" alt="عارضة بإطلالة تاج منة مع وشاح بني داكن"/><div className="lookbook-caption"><span>05 / AFTER HOURS</span><h3>للحظات التي تخصكِ</h3></div></article></div></div></section>
       <section className="collection" id="collection"><div className="section-heading"><div><span className="eyebrow">CURATED FOR YOU</span><h2>The collection</h2></div><p>Pieces designed to move with you,<br/>from morning light to evening glow.</p></div><div className="catalog-tools"><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'selected' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div><label className="sort-control"><SlidersHorizontal size={14}/><span>Sort</span><select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="newest">Newest arrivals</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><div className="product-grid">{filtered.length === 0 ? <div className="empty-state"><Package size={28}/><h3>No products available yet</h3><p>Published products will appear here once they are added in the admin dashboard.</p></div> : filtered.map(product => <article className="product-card" key={product.id}><div className="product-image"><ProductGallery product={product} compact/><button className="heart" aria-label={`Save ${product.name}`} onClick={() => flash(`${product.name} saved to wishlist`)}><Heart size={17}/></button>{product.oldPrice && <span className="sale-badge">SALE</span>}<button className="quick-view" onClick={() => setQuickView(product)}>Quick view</button></div><div className="product-info"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3>{product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`Available colors for ${product.name}`}>{parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}><span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}</button>)}</div>}</div><div className="product-meta"><div><Stars rating={product.rating}/><span className="rating">{product.rating}</span></div><strong>{money(product.price)}</strong></div><button className="add-button" onClick={() => addToCart(product)}>Add to bag <Plus size={15}/></button></div></article>)}</div></section>
       <section className="values"><div className="section-heading centered"><span className="eyebrow">{t('promise')}</span><h2>{t('cherished')}</h2></div><div className="value-grid"><div><Package size={25}/><h3>{t('premium')}</h3><p>{t('premiumBody')}</p></div><div><Truck size={25}/><h3>{t('express')}</h3><p>{t('expressBody')}</p></div><div><Heart size={25}/><h3>{t('returns')}</h3><p>{t('returnsBody')}</p></div></div></section>
           </> : adminUser ? <Admin adminEmail={adminUser.email} metrics={metrics} metricsReady={metricsReady} analyticsData={analyticsData} isArabic={isArabic} orders={orders} products={products} onTogglePublished={togglePublished} onEdit={(product) => { setEditingProduct(product); setProductModal(true) }} onDelete={(id) => void deleteProduct(id)} onBack={() => setView('store')} onSignOut={() => void signOutAdmin()} tab={adminTab} setTab={setAdminTab} money={money} onAdd={() => { setEditingProduct(null); setProductModal(true) }} onNotify={(message) => flash(message ?? 'You are all caught up')} onStatusChange={(orderNumber, status) => void updateOrderStatus(orderNumber, status)} /> : null}
@@ -253,7 +308,31 @@ function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u
 
 function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { cart: CartItem[]; subtotal: number; shippingFeeFor: (city: string, amount: number) => number; money: (amount: number) => string; onClose: () => void; onDone: (details: { name: string; phone: string; address: string; city: string; notes: string; shippingFee: number }) => void }) { const [step, setStep] = useState(1); const [details, setDetails] = useState({ name: '', phone: '', address: '', city: '', notes: '' }); const [error, setError] = useState(''); const update = (key: keyof typeof details, value: string) => setDetails(current => ({ ...current, [key]: value })); const next = () => { if (step === 1 && (!details.name.trim() || !details.city.trim() || !details.address.trim())) { setError('Please enter your name, city, and full shipping address.'); return } if (step === 2 && !details.phone.trim()) { setError('Please enter a valid phone number.'); return } setError(''); setStep(current => current + 1) }; const shippingFee = shippingFeeFor(details.city, subtotal); const grandTotal = subtotal + shippingFee; return <div className="overlay" onClick={onClose}><div className="checkout-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close checkout"><X/></button><span className="eyebrow">CHECKOUT · 0{step} / 03</span><h2>{step === 1 ? 'Where shall we deliver?' : step === 2 ? 'How can we reach you?' : 'One last detail.'}</h2><div className="progress"><i className={step >= 1 ? 'on' : ''}/><i className={step >= 2 ? 'on' : ''}/><i className={step >= 3 ? 'on' : ''}/></div>{step === 3 && <div className="checkout-summary"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><div><span>Shipping</span><strong>{shippingFee ? money(shippingFee) : 'Free'}</strong></div><div><span>Total</span><strong>{money(grandTotal)}</strong></div></div>}{step === 1 && <div className="field-grid"><label>Full name<input required value={details.name} onChange={e => update('name', e.target.value)} placeholder="Your full name"/></label><label>City / governorate<input required value={details.city} onChange={e => update('city', e.target.value)} placeholder="Cairo"/></label><label className="wide">Full shipping address<input required value={details.address} onChange={e => update('address', e.target.value)} placeholder="Street, building, apartment"/></label></div>}{step === 2 && <div className="field-grid"><label className="wide">Phone number<input required value={details.phone} onChange={e => update('phone', e.target.value)} placeholder="+20 1XX XXX XXXX"/></label></div>}{step === 3 && <><section className="checkout-order-summary" aria-labelledby="checkout-summary-title"><div className="checkout-section-heading"><span className="eyebrow">ORDER SUMMARY</span><h3 id="checkout-summary-title">ملخص الطلب</h3></div><div className="checkout-items">{cart.map(item => <div className="checkout-item" key={`${item.id}-${item.selected_color}`}><div><strong>{item.name}</strong><small>{item.selected_color || 'Default color'} · Qty {item.quantity}</small></div><strong>{money(item.price * item.quantity)}</strong></div>)}</div></section><div className="payment-choice"><CreditCard size={22}/><div><strong>Cash on delivery</strong><p>Pay when your Taj Menna parcel arrives.</p></div><Check size={18}/></div><label className="checkout-notes">Optional notes<textarea value={details.notes} onChange={e => update('notes', e.target.value)} placeholder="Special instructions" rows={3}/></label></>}{error && <p className="form-error" role="alert">{error}</p>}<div className="checkout-foot"><span>Total <strong>{money(grandTotal)}</strong></span><button className="dark-button" onClick={() => step < 3 ? next() : onDone({ ...details, shippingFee: shippingFeeFor(details.city, subtotal) })}>{step < 3 ? 'Continue' : 'Place order'} <ArrowRight size={15}/></button></div></div></div> }
 
-function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) { const images = product.imageUrls.length ? product.imageUrls : [product.image || '/taj-menna-hero.png']; const [active, setActive] = useState(0); const move = (direction: number) => setActive(current => (current + direction + images.length) % images.length); return <div className={`product-gallery ${compact ? 'compact' : ''}`}><div className="gallery-main"><img crossOrigin="anonymous" src={images[active] || '/taj-menna-hero.png'} alt={`${product.name} view ${active + 1}`}/>{images.length > 1 && <><button type="button" className="gallery-arrow previous" onClick={() => move(-1)} aria-label="Previous product image"><ChevronLeft size={16}/></button><button type="button" className="gallery-arrow next" onClick={() => move(1)} aria-label="Next product image"><ChevronLeft size={16}/></button></>}</div>{images.length > 1 && <div className="gallery-thumbs">{images.map((src, index) => <button type="button" className={active === index ? 'active' : ''} key={`${src}-${index}`} onClick={() => setActive(index)}><img crossOrigin="anonymous" src={src} alt={`${product.name} thumbnail ${index + 1}`}/></button>)}</div>}</div> }
+const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {
+  const images = product.imageUrls.length ? product.imageUrls : [product.image || '/taj-menna-hero.png']
+  const [active, setActive] = useState(0)
+  const move = (direction: number) => setActive(current => (current + direction + images.length) % images.length)
+
+  return (
+    <div className={`product-gallery ${compact ? 'compact' : ''}`}>
+      <div className="gallery-main">
+        <img
+          crossOrigin="anonymous"
+          src={images[active] || '/taj-menna-hero.png'}
+          alt={`${product.name} view ${active + 1}`}
+          loading={compact ? 'lazy' : 'eager'}
+          decoding="async"
+          fetchPriority={compact ? 'low' : 'auto'}
+        />
+        {images.length > 1 && <>
+          <button type="button" className="gallery-arrow previous" onClick={() => move(-1)} aria-label="Previous product image"><ChevronLeft size={16}/></button>
+          <button type="button" className="gallery-arrow next" onClick={() => move(1)} aria-label="Next product image"><ChevronLeft size={16}/></button>
+        </>}
+      </div>
+      {images.length > 1 && <div className="gallery-thumbs">{images.map((src, index) => <button type="button" className={active === index ? 'active' : ''} key={`${src}-${index}`} onClick={() => setActive(index)}><img crossOrigin="anonymous" src={src} alt={`${product.name} thumbnail ${index + 1}`} loading="lazy" decoding="async" /></button>)}</div>}
+    </div>
+  )
+})
 
 function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void; onSave: (product: { id?: number; title: string; description: string; price: number; category: string; stock: number; imageUrls: string[]; colors: string[] }) => Promise<void>; initialProduct?: Product | null }) {
   const [title, setTitle] = useState(initialProduct?.name ?? '')
@@ -302,22 +381,35 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
         if (filePreviewUrls.length !== imageFiles.length) throw new Error('The selected images could not be matched to their previews. Remove them and choose them again.')
         setUploading(true)
         const storage = supabase.storage.from(PRODUCT_IMAGE_BUCKET)
-        for (let index = 0; index < imageFiles.length; index += 1) {
-          const file = imageFiles[index]
-          const previewUrl = filePreviewUrls[index]
-          if (!previewUrl || !previewUrls.includes(previewUrl)) throw new Error(`The selected image "${file.name}" is missing from the product gallery.`)
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').slice(-120) || `product-image-${index + 1}`
-          const path = `products/${crypto.randomUUID()}-${safeName}`
-          const { data, error: uploadError } = await storage.upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
-          if (uploadError) throw new Error(`Could not upload "${file.name}": ${describeError(uploadError)}`)
-          const uploadedPath = data?.path ?? path
-          uploadedObjectPaths.push(uploadedPath)
-          if (!data?.path) throw new Error(`Supabase did not confirm the upload for "${file.name}".`)
-          const publicUrl = storage.getPublicUrl(uploadedPath).data.publicUrl
-          const normalizedPublicUrl = normalizeProductImageUrl(publicUrl)
-          if (!normalizedPublicUrl || !/^https?:\/\//i.test(normalizedPublicUrl)) throw new Error(`Supabase did not return a valid public URL for "${file.name}".`)
-          uploadedByPreview.set(previewUrl, normalizedPublicUrl)
+        let nextUploadIndex = 0
+        let uploadFailure: Error | null = null
+        const uploadWorker = async () => {
+          while (!uploadFailure) {
+            const index = nextUploadIndex++
+            if (index >= imageFiles.length) return
+            const file = imageFiles[index]
+            const previewUrl = filePreviewUrls[index]
+            try {
+              if (!previewUrl || !previewUrls.includes(previewUrl)) throw new Error(`The selected image "${file.name}" is missing from the product gallery.`)
+              const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').slice(-120) || `product-image-${index + 1}`
+              const path = `products/${crypto.randomUUID()}-${safeName}`
+              const { data, error: storageError } = await storage.upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
+              if (storageError) throw new Error(`Could not upload "${file.name}": ${describeError(storageError)}`)
+              const uploadedPath = data?.path ?? path
+              uploadedObjectPaths.push(uploadedPath)
+              if (!data?.path) throw new Error(`Supabase did not confirm the upload for "${file.name}".`)
+              const publicUrl = storage.getPublicUrl(uploadedPath).data.publicUrl
+              const normalizedPublicUrl = normalizeProductImageUrl(publicUrl)
+              if (!normalizedPublicUrl || !/^https?:\/\//i.test(normalizedPublicUrl)) throw new Error(`Supabase did not return a valid public URL for "${file.name}".`)
+              uploadedByPreview.set(previewUrl, normalizedPublicUrl)
+            } catch (error) {
+              uploadFailure ??= error instanceof Error ? error : new Error(String(error))
+            }
+          }
         }
+        const uploadWorkerCount = Math.min(PRODUCT_UPLOAD_CONCURRENCY, imageFiles.length)
+        await Promise.all(Array.from({ length: uploadWorkerCount }, () => uploadWorker()))
+        if (uploadFailure) throw uploadFailure
       }
       const orderedImageUrls = previewUrls.map((previewUrl) => {
         const candidateUrl = uploadedByPreview.get(previewUrl) ?? previewUrl
@@ -382,7 +474,7 @@ function CustomerTable({ orders }: { orders: Order[] }) {
   return <div className="admin-card customer-card"><div className="admin-card-head"><div><span className="eyebrow">TAJ MENNA / CUSTOMERS</span><h2>Customers</h2></div><span className="admin-count">{customers.length}</span></div><div className="table-scroll customer-table-scroll" role="region" aria-label="Customer list" tabIndex={0}><table className="customer-table"><thead><tr><th>Customer Name</th><th>Phone Number</th><th>Governorate / City</th><th>Full Address</th><th>Total Orders</th></tr></thead><tbody>{customers.length === 0 ? <tr><td colSpan={5} className="empty-table">No customers found yet</td></tr> : customers.map(customer => <tr key={customer.key}><td><strong className="customer-name">{customer.name}</strong></td><td className="customer-phone"><strong>{customer.phone}</strong></td><td><span className="customer-badge">{customer.governorate}</span></td><td className="customer-address" title={customer.address}>{customer.address}</td><td><span className="orders-badge">{customer.orderCount}</span></td></tr>)}</tbody></table></div></div>
 }
 
-function Admin({ adminEmail, metrics, metricsReady, analyticsData, isArabic, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange }: { adminEmail?: string; metrics: DashboardMetrics; metricsReady: boolean; analyticsData: AnalyticsData; isArabic: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void }) { const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Analytics', icon: BarChart3 }, { name: 'Settings', icon: Settings }]; const [orderSearch, setOrderSearch] = useState(''); const [selectedOrder, setSelectedOrder] = useState<Order | null>(null); const [productSearch, setProductSearch] = useState(''); const [mobileAdminOpen, setMobileAdminOpen] = useState(false); const filteredProducts = products.filter(p => p.name.toLowerCase().includes(productSearch.toLowerCase())); return <section className="admin-layout"><aside className={`admin-sidebar ${mobileAdminOpen ? 'open' : ''}`}><Logo/><div className="admin-nav">{nav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name}</button>)}</div><button className="store-link" onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button className="store-link" onClick={onSignOut}><X size={16}/> {isArabic ? 'تسجيل الخروج' : 'Sign out securely'}</button><div className="admin-user"><div className="avatar">AM</div><div><strong>Admin Menna</strong><span>Store manager</span></div></div></aside>{mobileAdminOpen && <div className="mobile-menu-overlay admin-mobile-overlay" onClick={() => setMobileAdminOpen(false)}><aside className="mobile-menu-drawer admin-mobile-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileAdminOpen(false)} aria-label="Close admin navigation"><X/></button></div><nav className="mobile-menu-links">{nav.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => { setTab(name); setMobileAdminOpen(false) }}><Icon size={16}/>{name}</button>)}<button onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button onClick={onSignOut}><X size={16}/> Sign out securely</button></nav></aside></div>}<div className="admin-main"><header className="admin-header"><button className="admin-mobile-menu-button" aria-label="Open admin navigation" aria-expanded={mobileAdminOpen} onClick={() => setMobileAdminOpen(true)}><Menu size={18}/></button><div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab}</h1></div><div className="admin-head-actions"><button className="notification-button" onClick={() => onNotify()} aria-label="New order notifications"><Bell size={18}/></button><div className="date-pill">Oct 18 – Oct 24, 2024 <ChevronDown size={14}/></div><button className="icon-button" onClick={() => setTab('Settings')} aria-label="Open settings"><Settings size={18}/></button></div></header><div className="quick-actions"><button onClick={onAdd}><Plus size={15}/> Quick add product</button><button onClick={() => { downloadOrders(orders); printOrdersReport(orders, money) }}><Download size={15}/> Export orders CSV</button><label><Search size={15}/><input aria-label="Search admin" placeholder="Search orders or products" value={tab === 'Products' ? productSearch : orderSearch} onChange={e => tab === 'Products' ? setProductSearch(e.target.value) : setOrderSearch(e.target.value)}/></label></div>{tab === 'Overview' && <><div className="metric-grid"><Metric label="Total revenue" value={money(metrics.revenue)} icon={CreditCard}/><Metric label="Total orders" value={String(metrics.orders)} icon={ShoppingBag}/><Metric label="Products in stock" value={String(metrics.products)} icon={Package}/><Metric label="Active customers" value={String(metrics.customers)} icon={Users}/></div><div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Latest orders</h2></div><button className="text-button" onClick={() => setTab('Orders')}>View all <ArrowRight size={14}/></button></div><OrderTable orders={orders.slice(0, 4)} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} isArabic={isArabic}/></div></>}{tab === 'Products' && <div className="admin-card products-admin"><div className="card-head"><div><span className="eyebrow">CATALOGUE</span><h2>Product management</h2></div><button className="dark-button" onClick={onAdd}><Plus size={15}/> Add product</button></div><div className="table-scroll"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock status</th><th>Published</th><th>Actions</th></tr></thead><tbody>{filteredProducts.length === 0 ? <tr><td colSpan={6} className="empty-table">No products found</td></tr> : filteredProducts.map(p => <tr key={p.id}><td><div className="admin-table-product"><img crossOrigin="anonymous" src={p.image || '/taj-menna-hero.png'} alt=""/><strong>{p.name}</strong></div></td><td>{p.category}</td><td>{money(p.price)}</td><td><span className={`stock-status ${p.stock === 0 ? 'out' : p.stock < 12 ? 'low' : 'in'}`}><i/>{p.stock === 0 ? 'Out of stock' : p.stock < 12 ? `Low stock · ${p.stock}` : `In stock · ${p.stock}`}</span></td><td><button className="publish-toggle" onClick={() => onTogglePublished(p.id)} aria-label={`${p.published ? 'Unpublish' : 'Publish'} ${p.name}`}>{p.published ? <ToggleRight size={28}/> : <ToggleLeft size={28}/>}<span>{p.published ? 'Live' : 'Draft'}</span></button></td><td><div className="product-row-actions"><button className="table-action edit" onClick={() => onEdit(p)} title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`}><Pencil size={14}/></button><button className="table-action delete" onClick={() => onDelete(p.id)} title={`Delete ${p.name}`} aria-label={`Delete ${p.name}`}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div></div>}{tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrderTable orders={orders.filter(o => `${o.id} ${o.customer}`.toLowerCase().includes(orderSearch.toLowerCase()))} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} isArabic={isArabic}/></div>}{tab === 'Analytics' && <AdminAnalytics data={analyticsData} money={money} isArabic={isArabic}/>} {tab === 'Settings' && <AdminSettings email={adminEmail} isArabic={isArabic} onNotify={(message) => onNotify(message)}/>} {tab === 'Customers' && <CustomerTable orders={orders}/>}{selectedOrder && <OrderDetails order={selectedOrder} products={products} money={money} onClose={() => setSelectedOrder(null)}/>}</div></section> }
+function Admin({ adminEmail, metrics, metricsReady, analyticsData, isArabic, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange }: { adminEmail?: string; metrics: DashboardMetrics; metricsReady: boolean; analyticsData: AnalyticsData; isArabic: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void }) { const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Analytics', icon: BarChart3 }, { name: 'Settings', icon: Settings }]; const [orderSearch, setOrderSearch] = useState(''); const [selectedOrder, setSelectedOrder] = useState<Order | null>(null); const [productSearch, setProductSearch] = useState(''); const [mobileAdminOpen, setMobileAdminOpen] = useState(false); const normalizedProductSearch = productSearch.toLowerCase(); const normalizedOrderSearch = orderSearch.toLowerCase(); const filteredProducts = useMemo(() => products.filter(product => product.name.toLowerCase().includes(normalizedProductSearch)), [products, normalizedProductSearch]); const filteredOrders = useMemo(() => orders.filter(order => `${order.id} ${order.customer}`.toLowerCase().includes(normalizedOrderSearch)), [orders, normalizedOrderSearch]); return <section className="admin-layout"><aside className={`admin-sidebar ${mobileAdminOpen ? 'open' : ''}`}><Logo/><div className="admin-nav">{nav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name}</button>)}</div><button className="store-link" onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button className="store-link" onClick={onSignOut}><X size={16}/> {isArabic ? 'تسجيل الخروج' : 'Sign out securely'}</button><div className="admin-user"><div className="avatar">AM</div><div><strong>Admin Menna</strong><span>Store manager</span></div></div></aside>{mobileAdminOpen && <div className="mobile-menu-overlay admin-mobile-overlay" onClick={() => setMobileAdminOpen(false)}><aside className="mobile-menu-drawer admin-mobile-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileAdminOpen(false)} aria-label="Close admin navigation"><X/></button></div><nav className="mobile-menu-links">{nav.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => { setTab(name); setMobileAdminOpen(false) }}><Icon size={16}/>{name}</button>)}<button onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button onClick={onSignOut}><X size={16}/> Sign out securely</button></nav></aside></div>}<div className="admin-main"><header className="admin-header"><button className="admin-mobile-menu-button" aria-label="Open admin navigation" aria-expanded={mobileAdminOpen} onClick={() => setMobileAdminOpen(true)}><Menu size={18}/></button><div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab}</h1></div><div className="admin-head-actions"><button className="notification-button" onClick={() => onNotify()} aria-label="New order notifications"><Bell size={18}/></button><div className="date-pill">Oct 18 – Oct 24, 2024 <ChevronDown size={14}/></div><button className="icon-button" onClick={() => setTab('Settings')} aria-label="Open settings"><Settings size={18}/></button></div></header><div className="quick-actions"><button onClick={onAdd}><Plus size={15}/> Quick add product</button><button onClick={() => { downloadOrders(orders); printOrdersReport(orders, money) }}><Download size={15}/> Export orders CSV</button><label><Search size={15}/><input aria-label="Search admin" placeholder="Search orders or products" value={tab === 'Products' ? productSearch : orderSearch} onChange={e => tab === 'Products' ? setProductSearch(e.target.value) : setOrderSearch(e.target.value)}/></label></div>{tab === 'Overview' && <><div className="metric-grid"><Metric label="Total revenue" value={money(metrics.revenue)} icon={CreditCard}/><Metric label="Total orders" value={String(metrics.orders)} icon={ShoppingBag}/><Metric label="Products in stock" value={String(metrics.products)} icon={Package}/><Metric label="Active customers" value={String(metrics.customers)} icon={Users}/></div><div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Latest orders</h2></div><button className="text-button" onClick={() => setTab('Orders')}>View all <ArrowRight size={14}/></button></div><OrderTable orders={orders.slice(0, 4)} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} isArabic={isArabic}/></div></>}{tab === 'Products' && <div className="admin-card products-admin"><div className="card-head"><div><span className="eyebrow">CATALOGUE</span><h2>Product management</h2></div><button className="dark-button" onClick={onAdd}><Plus size={15}/> Add product</button></div><div className="table-scroll"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock status</th><th>Published</th><th>Actions</th></tr></thead><tbody>{filteredProducts.length === 0 ? <tr><td colSpan={6} className="empty-table">No products found</td></tr> : filteredProducts.map(p => <tr key={p.id}><td><div className="admin-table-product"><img crossOrigin="anonymous" src={p.image || '/taj-menna-hero.png'} alt=""/><strong>{p.name}</strong></div></td><td>{p.category}</td><td>{money(p.price)}</td><td><span className={`stock-status ${p.stock === 0 ? 'out' : p.stock < 12 ? 'low' : 'in'}`}><i/>{p.stock === 0 ? 'Out of stock' : p.stock < 12 ? `Low stock · ${p.stock}` : `In stock · ${p.stock}`}</span></td><td><button className="publish-toggle" onClick={() => onTogglePublished(p.id)} aria-label={`${p.published ? 'Unpublish' : 'Publish'} ${p.name}`}>{p.published ? <ToggleRight size={28}/> : <ToggleLeft size={28}/>}<span>{p.published ? 'Live' : 'Draft'}</span></button></td><td><div className="product-row-actions"><button className="table-action edit" onClick={() => onEdit(p)} title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`}><Pencil size={14}/></button><button className="table-action delete" onClick={() => onDelete(p.id)} title={`Delete ${p.name}`} aria-label={`Delete ${p.name}`}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div></div>}{tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrderTable orders={filteredOrders} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} isArabic={isArabic}/></div>}{tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>} {tab === 'Settings' && <AdminSettingsPanel email={adminEmail} isArabic={isArabic} onNotify={(message) => onNotify(message)}/>} {tab === 'Customers' && <CustomerTable orders={orders}/>}{selectedOrder && <OrderDetails order={selectedOrder} products={products} money={money} onClose={() => setSelectedOrder(null)}/>}</div></section> }
 
 function Metric({ label, value, icon: Icon }: { label: string; value: string; change?: string; icon: typeof CreditCard }) { return <div className="metric"><div className="metric-icon"><Icon size={18}/></div><span>{label}</span><strong>{value}</strong></div> }
 function OrderTable({ orders, money, onSelect, onStatusChange, isArabic }: { orders: Order[]; money: (n: number) => string; onSelect: (order: Order) => void; onStatusChange: (orderNumber: string, status: string) => void; isArabic: boolean }) { return <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Subtotal</th><th>Shipping</th><th>Total</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>{orders.length === 0 ? <tr><td colSpan={8} className="empty-table">No orders found</td></tr> : orders.map(o => <tr key={o.id}><td><strong>{o.id}</strong></td><td>{o.customer}</td><td>{money(o.subtotal ?? Math.max(0, o.total - o.shippingFee))}</td><td>{o.shippingFee ? money(o.shippingFee) : 'Free'}</td><td>{money(o.total)}</td><td>{o.date}</td><td><select className={`status-select status-${o.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${o.id}`} value={o.status} onChange={event => onStatusChange(o.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td><td><button className="row-action" onClick={() => onSelect(o)} aria-label={`View ${o.id}`}><Eye size={16}/></button></td></tr>)}</tbody></table></div> }

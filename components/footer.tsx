@@ -3,7 +3,7 @@
 import { Globe, Music2, MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { defaultStoreContactSettings, type StoreContactSettings } from '@/components/admin-settings'
+import { defaultStoreContactSettings, type StoreContactSettings } from '@/lib/store-settings'
 
 function InstagramIcon({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
@@ -13,7 +13,7 @@ import { useLanguage } from '@/components/language-provider'
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/10101010-CCyyZSLgpFrIKri7cWYOoMysCHP786.jpeg'
 
 function Logo() {
-  return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={logo} alt="Taj Menna" /><span className="brand-name">TAj Menna</span></div>
+  return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={logo} alt="Taj Menna" loading="lazy" decoding="async" /><span className="brand-name">TAj Menna</span></div>
 }
 
 export function Footer() {

@@ -13,7 +13,7 @@ import { useLanguage } from '@/components/language-provider'
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/10101010-CCyyZSLgpFrIKri7cWYOoMysCHP786.jpeg'
 
 function Logo() {
-  return <div className="logo"><img className="brand-logo" src={logo} alt="Taj Menna" /><span className="brand-name">TAj Menna</span></div>
+  return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={logo} alt="Taj Menna" /><span className="brand-name">TAj Menna</span></div>
 }
 
 export function Footer() {

@@ -5,8 +5,9 @@ import { Footer } from '@/components/footer'
 import { LanguageProvider } from '@/components/language-provider'
 
 export const metadata: Metadata = {
-  title: 'Taj Menna — Modestly Yours',
-  description: 'Thoughtfully crafted scarves for the woman who finds beauty in every detail.',
+  title: 'تاج منة — Taj Menna',
+  description: 'أوشحة مصممة بعناية للمرأة التي ترى الجمال في كل تفصيلة.',
+  openGraph: { locale: 'ar_EG', alternateLocale: ['en_US'] },
   icons: {
     icon: '/logo.jpg',
     shortcut: '/logo.jpg',
@@ -28,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body className="antialiased">
         <LanguageProvider>
           {children}

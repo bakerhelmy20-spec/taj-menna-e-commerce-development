@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation'
+
 export default function AdminRoute() {
-  return null
+  redirect('/?admin=1')
 }

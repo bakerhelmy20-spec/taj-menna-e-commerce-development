@@ -3,9 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Check, LockKeyhole, MessageCircle, Globe, Music2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-
-export type StoreContactSettings = { whatsapp_number: string; instagram_url: string; facebook_url: string; tiktok_url: string }
-export const defaultStoreContactSettings: StoreContactSettings = { whatsapp_number: '', instagram_url: '', facebook_url: '', tiktok_url: '' }
+import { defaultStoreContactSettings, type StoreContactSettings } from '@/lib/store-settings'
 
 type DbError = { code?: string; message?: string; details?: string | null; hint?: string | null }
 const isMissingTable = (error: DbError) => error.code === 'PGRST205' || error.code === '42P01'

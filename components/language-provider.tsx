@@ -16,13 +16,19 @@ const translations = {
   }
 } as const
 
+// New key so visitors who were silently saved as 'en' under the old default now see Arabic first.
+const LANGUAGE_STORAGE_KEY = 'taj-menna-language-preference'
+
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>('en')
-  useEffect(() => { const saved = window.localStorage.getItem('taj-menna-language'); if (saved === 'ar' || saved === 'en') setLanguage(saved) }, [])
-  useEffect(() => { window.localStorage.setItem('taj-menna-language', language); document.documentElement.lang = language; document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr' }, [language])
-  const value = useMemo(() => ({ language, setLanguage, toggleLanguage: () => setLanguage(current => current === 'en' ? 'ar' : 'en'), isArabic: language === 'ar', t: (key: TranslationKey) => translations[language][key] }), [language])
+  const [language, setLanguageState] = useState<Language>('ar')
+  useEffect(() => { const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY); if (saved === 'ar' || saved === 'en') setLanguageState(saved) }, [])
+  useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr' }, [language])
+  const value = useMemo(() => {
+    const setLanguage = (next: Language) => { window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next); setLanguageState(next) }
+    return { language, setLanguage, toggleLanguage: () => setLanguage(language === 'en' ? 'ar' : 'en'), isArabic: language === 'ar', t: (key: TranslationKey) => translations[language][key] }
+  }, [language])
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
 

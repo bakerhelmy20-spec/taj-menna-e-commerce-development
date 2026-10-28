@@ -31,6 +31,32 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
 }
 
 function parseColors(value: unknown): string[] { if (Array.isArray(value)) return value.filter((color): color is string => typeof color === 'string').map(color => color.trim()).filter(Boolean); if (typeof value !== 'string' || !value.trim()) return []; try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parseColors(parsed) } catch {} return value.split(',').map(color => color.trim()).filter(Boolean) }
+
+const PRODUCT_IMAGE_BUCKET = 'product-images'
+const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
+const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
+const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
+
+function validateProductImageFile(file: File): string | null {
+  if (!PRODUCT_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) return `${file.name || 'Selected file'} is not a supported image. Choose JPEG, PNG, WebP, GIF, or AVIF.`
+  if (file.size <= 0) return `${file.name || 'Selected image'} is empty.`
+  if (file.size > PRODUCT_IMAGE_MAX_BYTES) return `${file.name || 'Selected image'} is larger than 10 MB.`
+  return null
+}
+
+function normalizeProductImageUrl(value: string): string | null {
+  const candidate = value.trim()
+  if (!candidate || /^(?:blob|data):/i.test(candidate)) return null
+  if (candidate.startsWith('/') && !candidate.startsWith('//')) return candidate
+  try {
+    const url = new URL(candidate)
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) return null
+    return url.href
+  } catch {
+    return null
+  }
+}
+
 type CartItem = Product & { quantity: number; selectedColor: string; selected_color: string }
 type Order = { id: string; customer: string; email?: string; phone: string; subtotal?: number; shippingFee: number; total: number; date: string; status: string; address: string; city?: string; notes?: string; payment: string; items: string[] }
 type DashboardMetrics = { revenue: number; orders: number; products: number; customers: number }
@@ -201,10 +227,10 @@ export default function Page() {
     {quickView && <div className="overlay" onClick={() => setQuickView(null)}><div className="quick-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setQuickView(null)} aria-label="Close product preview"><X/></button><ProductGallery product={quickView}/><div><span className="eyebrow">{quickView.category}</span><h2>{quickView.name}</h2><Stars rating={quickView.rating}/><p>{quickView.description || 'Soft, fluid and made for all-day ease. A considered essential for your wardrobe.'}</p><strong className="modal-price">{money(quickView.price)}</strong>{parseColors(quickView.colors).length > 0 && <div className="quick-colors"><span className="form-section-label">{isArabic ? 'اختاري اللون' : 'Select color'}</span><div className="color-options">{parseColors(quickView.colors).map(color => <button type="button" className={`color-pill ${selectedColors[quickView.id] === color ? 'active' : ''}`} key={color} onClick={() => setSelectedColors(current => ({ ...current, [quickView.id]: color }))}><span className="color-dot" aria-hidden="true"/>{color}</button>)}</div></div>}<button className="dark-button full" disabled={parseColors(quickView.colors).length > 0 && !selectedColors[quickView.id]} onClick={() => { addToCart(quickView, selectedColors[quickView.id] ?? ''); if (!quickView.colors.length || selectedColors[quickView.id]) setQuickView(null) }}>Add to bag <Plus size={15}/></button></div></div></div>}
     {checkout && <Checkout cart={cart} subtotal={subtotal} shippingFeeFor={shippingFeeFor} money={money} onClose={() => setCheckout(false)} onDone={(details) => void createOrder(details)} />}
     {confirmation && <div className="overlay" onClick={() => setConfirmation(null)}><div className="confirmation-modal" onClick={e => e.stopPropagation()}><div className="success-mark"><Check size={24}/></div><span className="eyebrow">ORDER CONFIRMED</span><h2>Thank you for your order.</h2><p>Your Cash on Delivery order is on its way to being prepared.</p><div className="confirmation-detail"><span>Order number</span><strong>{confirmation.id}</strong><span>Subtotal</span><strong>{money(confirmation.subtotal)}</strong><span>Shipping</span><strong>{confirmation.shippingFee ? money(confirmation.shippingFee) : 'Free'}</strong><span>Total</span><strong>{money(confirmation.total)}</strong><span>Payment</span><strong>Cash on delivery</strong></div><a className="whatsapp-button full" href={`https://wa.me/201024331893?text=${encodeURIComponent(`مرحباً Taj Menna، أريد تأكيد طلبي.\nرقم الطلب: ${confirmation.id}\nالاسم: ${confirmation.customer}\nالهاتف: ${confirmation.phone}\nالمحافظة/المدينة: ${confirmation.city}\nالعنوان: ${confirmation.address}\nالمنتجات:\n${confirmation.items}\nالإجمالي: ${money(confirmation.total)}`)}`} target="_blank" rel="noreferrer"><MessageCircle size={17}/> تأكيد الطلب عبر الواتساب</a><button className="dark-button full" onClick={() => setConfirmation(null)}>Continue shopping <ArrowRight size={15}/></button></div></div>}
-      {productModal && adminUser && <ProductModal initialProduct={editingProduct} onClose={() => { setProductModal(false); setEditingProduct(null) }} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const formattedColors = parseColors(product.colors)
-      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: product.image_url || '/taj-menna-hero.png', image_urls: product.image_urls, images: product.images, colors: formattedColors, is_published: editingProduct?.published ?? true }
-      console.log('[v0] Saving payload:', payload)
-      let { error } = editingProduct ? await supabase.from('products').update(payload).eq('id', editingProduct.id) : await supabase.from('products').insert(payload); if (error?.code === 'PGRST204' && /(images|image_urls)/i.test(error.message ?? '')) { const legacyPayload = { title: payload.title, description: payload.description, price: payload.price, category: payload.category, stock: payload.stock, image_url: payload.image_url, image_urls: payload.image_urls, colors: payload.colors, is_published: payload.is_published }; ({ error } = editingProduct ? await supabase.from('products').update(legacyPayload).eq('id', editingProduct.id) : await supabase.from('products').insert(legacyPayload)); } if (error) { const message = describeError(error); console.error('[Taj Menna] Product save failed:', { message, error, payload }); throw new Error(message || 'Supabase rejected the product save.'); } await loadAdminData(); setProductModal(false); setEditingProduct(null); flash(editingProduct ? 'Product updated' : 'Product added to catalogue') }} />}
+      {productModal && adminUser && <ProductModal initialProduct={editingProduct} onClose={() => { setProductModal(false); setEditingProduct(null) }} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const imageUrls = product.imageUrls.map((url) => { const normalizedUrl = normalizeProductImageUrl(url); if (!normalizedUrl) throw new Error('Every product image must have a valid URL.'); return normalizedUrl }); if (!imageUrls.length) throw new Error('A product must have at least one valid image.'); const formattedColors = parseColors(product.colors)
+      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], image_urls: imageUrls, images: imageUrls, colors: formattedColors, is_published: editingProduct?.published ?? true }
+      if (editingProduct) { const { data, error } = await supabase.from('products').update(payload).eq('id', editingProduct.id).select('id').maybeSingle(); if (error) throw new Error(describeError(error) || 'Supabase rejected the product update.'); if (!data) throw new Error('No product row was updated. Refresh the admin dashboard and try again.') } else { const { error } = await supabase.from('products').insert(payload); if (error) throw new Error(describeError(error) || 'Supabase rejected the product insert.') }
+      let refreshFailed = false; try { await loadAdminData() } catch (refreshError) { refreshFailed = true; console.error('[Taj Menna] Product saved but admin refresh failed:', refreshError) } setProductModal(false); setEditingProduct(null); flash(refreshFailed ? 'Product saved, but the admin catalogue could not refresh.' : editingProduct ? 'Product updated' : 'Product added to catalogue') }} />}
   </main>
 }
 
@@ -229,7 +255,7 @@ function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { 
 
 function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) { const images = product.imageUrls.length ? product.imageUrls : [product.image || '/taj-menna-hero.png']; const [active, setActive] = useState(0); const move = (direction: number) => setActive(current => (current + direction + images.length) % images.length); return <div className={`product-gallery ${compact ? 'compact' : ''}`}><div className="gallery-main"><img crossOrigin="anonymous" src={images[active] || '/taj-menna-hero.png'} alt={`${product.name} view ${active + 1}`}/>{images.length > 1 && <><button type="button" className="gallery-arrow previous" onClick={() => move(-1)} aria-label="Previous product image"><ChevronLeft size={16}/></button><button type="button" className="gallery-arrow next" onClick={() => move(1)} aria-label="Next product image"><ChevronLeft size={16}/></button></>}</div>{images.length > 1 && <div className="gallery-thumbs">{images.map((src, index) => <button type="button" className={active === index ? 'active' : ''} key={`${src}-${index}`} onClick={() => setActive(index)}><img crossOrigin="anonymous" src={src} alt={`${product.name} thumbnail ${index + 1}`}/></button>)}</div>}</div> }
 
-function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void; onSave: (product: { id?: number; title: string; description: string; price: number; category: string; stock: number; image_url: string; image_urls: string[]; images: string[]; colors: string[] }) => Promise<void>; initialProduct?: Product | null }) {
+function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void; onSave: (product: { id?: number; title: string; description: string; price: number; category: string; stock: number; imageUrls: string[]; colors: string[] }) => Promise<void>; initialProduct?: Product | null }) {
   const [title, setTitle] = useState(initialProduct?.name ?? '')
   const [description, setDescription] = useState(initialProduct?.description ?? '')
   const [category, setCategory] = useState(initialProduct?.category ?? 'Chiffon')
@@ -244,15 +270,17 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? [])
+    const input = event.currentTarget
+    const files = Array.from(input.files ?? [])
     if (!files.length) return
-    if (files.some(file => !file.type.startsWith('image/'))) { setError('Please choose image files only.'); return }
+    const fileError = files.map(validateProductImageFile).find((message): message is string => Boolean(message))
+    if (fileError) { setError(fileError); input.value = ''; return }
     const newPreviewUrls = files.map(file => URL.createObjectURL(file))
     setImageFiles(current => [...current, ...files]); setFilePreviewUrls(current => [...current, ...newPreviewUrls]); setImageUrl(''); setError('')
     setPreviewUrls(current => [...current, ...newPreviewUrls])
-    event.target.value = ''
+    input.value = ''
   }
-  const removeImage = (index: number) => { setPreviewUrls(current => current.filter((_, itemIndex) => itemIndex !== index)); const removedUrl = previewUrls[index]; const fileIndex = filePreviewUrls.indexOf(removedUrl); if (fileIndex >= 0) { setFilePreviewUrls(current => current.filter((_, itemIndex) => itemIndex !== fileIndex)); setImageFiles(current => current.filter((_, itemIndex) => itemIndex !== fileIndex)) } }
+  const removeImage = (index: number) => { const removedUrl = previewUrls[index]; const remainingUrls = previewUrls.filter((_, itemIndex) => itemIndex !== index); setPreviewUrls(remainingUrls); if (removedUrl?.startsWith('blob:')) { URL.revokeObjectURL(removedUrl); const fileIndex = filePreviewUrls.indexOf(removedUrl); if (fileIndex >= 0) { setFilePreviewUrls(current => current.filter((_, itemIndex) => itemIndex !== fileIndex)); setImageFiles(current => current.filter((_, itemIndex) => itemIndex !== fileIndex)) } } if (removedUrl === imageUrl) setImageUrl(remainingUrls.find(url => !url.startsWith('blob:')) ?? '') }
   const moveImage = (index: number, direction: number) => setPreviewUrls(current => { const target = index + direction; if (target < 0 || target >= current.length) return current; const next = [...current]; [next[index], next[target]] = [next[target], next[index]]; return next })
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -260,40 +288,71 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
     const parsedStock = Number(stock)
     const colors = parseColors(colorsInput)
     if (!title.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0 || !Number.isInteger(parsedStock) || parsedStock < 0) { setError('Enter a title, a valid price, and a whole-number stock count.'); return }
+    const fileError = imageFiles.map(validateProductImageFile).find((message): message is string => Boolean(message))
+    if (fileError) { setError(fileError); return }
+    const enteredImageUrl = imageUrl.trim()
+    const normalizedEnteredImageUrl = enteredImageUrl ? normalizeProductImageUrl(enteredImageUrl) : null
+    if (enteredImageUrl && !normalizedEnteredImageUrl) { setError('Enter a valid HTTP(S) image URL or a root-relative image path.'); return }
     setBusy(true); setError('')
+    const uploadedByPreview = new Map<string, string>()
+    const uploadedObjectPaths: string[] = []
     try {
-      let uploadedByPreview = new Map<string, string>()
-      if (imageFiles.length && supabase) {
-        const storage = supabase.storage
+      if (imageFiles.length) {
+        if (!supabase) throw new Error('Supabase is not configured, so product images cannot be uploaded.')
+        if (filePreviewUrls.length !== imageFiles.length) throw new Error('The selected images could not be matched to their previews. Remove them and choose them again.')
         setUploading(true)
-        try {
-          const uploaded = await Promise.all(imageFiles.map(async (file, index) => {
-            const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-')
-            const path = `products/${Date.now()}-${index}-${crypto.randomUUID()}-${safeName || `product.${extension}`}`
-            const { error: uploadError } = await storage.from('product-images').upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
-            if (uploadError) throw uploadError
-            return storage.from('product-images').getPublicUrl(path).data.publicUrl
-          }))
-          uploaded.forEach((url, index) => { if (url) uploadedByPreview.set(filePreviewUrls[index], url) })
-        } catch (uploadError) {
-          console.error('[Taj Menna] Product image gallery upload failed:', uploadError)
-          uploadedByPreview = new Map()
-          setError('One or more images failed to upload; the available image URL was kept.')
-        } finally { setUploading(false) }
+        const storage = supabase.storage.from(PRODUCT_IMAGE_BUCKET)
+        for (let index = 0; index < imageFiles.length; index += 1) {
+          const file = imageFiles[index]
+          const previewUrl = filePreviewUrls[index]
+          if (!previewUrl || !previewUrls.includes(previewUrl)) throw new Error(`The selected image "${file.name}" is missing from the product gallery.`)
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').slice(-120) || `product-image-${index + 1}`
+          const path = `products/${crypto.randomUUID()}-${safeName}`
+          const { data, error: uploadError } = await storage.upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
+          if (uploadError) throw new Error(`Could not upload "${file.name}": ${describeError(uploadError)}`)
+          const uploadedPath = data?.path ?? path
+          uploadedObjectPaths.push(uploadedPath)
+          if (!data?.path) throw new Error(`Supabase did not confirm the upload for "${file.name}".`)
+          const publicUrl = storage.getPublicUrl(uploadedPath).data.publicUrl
+          const normalizedPublicUrl = normalizeProductImageUrl(publicUrl)
+          if (!normalizedPublicUrl || !/^https?:\/\//i.test(normalizedPublicUrl)) throw new Error(`Supabase did not return a valid public URL for "${file.name}".`)
+          uploadedByPreview.set(previewUrl, normalizedPublicUrl)
+        }
       }
-      const fallbackImages = imageUrl.trim() ? [imageUrl.trim()] : (initialProduct?.imageUrls ?? []).filter(Boolean)
-      const uploadedImageUrls = previewUrls.map((url) => uploadedByPreview.get(url) ?? url).filter(url => !url.startsWith('blob:'))
-      const images = (uploadedImageUrls.length ? uploadedImageUrls : fallbackImages).filter(Boolean)
-      const finalImages = images.length ? images : ['/taj-menna-hero.png']
-      await onSave({ title: title.trim(), description: description.trim(), price: parsedPrice, category, stock: parsedStock, image_url: finalImages[0], image_urls: finalImages, images: finalImages, colors })
+      const orderedImageUrls = previewUrls.map((previewUrl) => {
+        const candidateUrl = uploadedByPreview.get(previewUrl) ?? previewUrl
+        const normalizedUrl = normalizeProductImageUrl(candidateUrl)
+        if (!normalizedUrl) throw new Error('A product image is missing a valid URL. Upload it again or remove it before saving.')
+        return normalizedUrl
+      })
+      const initialCoverUrl = initialProduct?.image ? normalizeProductImageUrl(initialProduct.image) : null
+      let finalImageUrls = orderedImageUrls
+      if (normalizedEnteredImageUrl && normalizedEnteredImageUrl !== initialCoverUrl) {
+        finalImageUrls = [normalizedEnteredImageUrl, ...orderedImageUrls.filter(url => url !== initialCoverUrl && url !== normalizedEnteredImageUrl)]
+      }
+      if (!finalImageUrls.length && normalizedEnteredImageUrl) finalImageUrls = [normalizedEnteredImageUrl]
+      if (!finalImageUrls.length) finalImageUrls = [PRODUCT_IMAGE_FALLBACK]
+      finalImageUrls = [...new Set(finalImageUrls)]
+      await onSave({ title: title.trim(), description: description.trim(), price: parsedPrice, category, stock: parsedStock, imageUrls: finalImageUrls, colors })
+      filePreviewUrls.forEach(URL.revokeObjectURL)
       setTitle(''); setDescription(''); setPrice(''); setStock(''); setColorsInput(''); setImageUrl(''); setImageFiles([]); setFilePreviewUrls([]); setPreviewUrls([])
     } catch (saveError) {
       console.error('[Taj Menna] Product save failed:', saveError)
-      setError('Could not save this product. Please check the product details and try again.')
+      let message = describeError(saveError) || 'Could not save this product. Please check the product details and try again.'
+      if (uploadedObjectPaths.length && supabase) {
+        try {
+          const { error: cleanupError } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove(uploadedObjectPaths)
+          if (cleanupError) throw cleanupError
+        } catch (cleanupError) {
+          console.error('[Taj Menna] Product image cleanup failed:', cleanupError)
+          message = `${message} Uploaded image cleanup also failed: ${describeError(cleanupError) || 'unknown storage error.'}`
+        }
+      }
+      setError(message)
     } finally { setUploading(false); setBusy(false) }
   }
-  return <div className="overlay" onClick={onClose}><div className="form-modal product-form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2><p className="form-intro">Create a considered addition to your live collection.</p></div><button onClick={onClose} aria-label="Close add product"><X/></button></div><form className="product-form" onSubmit={submit}><div className="product-form-grid"><label>Product title<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Noor Silk Chiffon" /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option>Chiffon</option><option>Crepe</option><option>Jersey</option><option>Cotton</option><option>Silk</option><option>Accessories</option></select></label><label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe the product" rows={4} /></label><div className="product-form-fields"><label>Price<input required type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} placeholder="680" /></label><label>Stock count<input required type="number" min="0" step="1" value={stock} onChange={event => setStock(event.target.value)} placeholder="24" /></label></div><div className="image-manager">{previewUrls.length > 0 && <div className="image-preview-grid">{previewUrls.map((src, index) => <div className="image-preview-card" key={`${src}-${index}`}><img crossOrigin="anonymous" src={src} alt={`Product preview ${index + 1}`} loading="lazy"/><span>{index === 0 ? 'Cover' : `Image ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label="Move image left">‹</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === previewUrls.length - 1} aria-label="Move image right">›</button><button type="button" onClick={() => removeImage(index)} aria-label="Remove image">×</button></div></div>)}</div>}<div className="color-manager"><label>Product colors<input value={colorsInput} onChange={event => setColorsInput(event.target.value)} placeholder="Black, Navy, Beige" /><small>Separate color names with commas.</small></label><div className="color-presets">{['Beige', 'Black', 'Dusty Rose', 'Olive', 'Navy'].map(color => <button type="button" className="color-pill" key={color} onClick={() => setColorsInput(current => Array.from(new Set([...current.split(',').map(item => item.trim()).filter(Boolean), color])).join(', '))}><span className="color-dot" aria-hidden="true"/>{color}</button>)}</div>{colorsInput.split(',').map(color => color.trim()).filter(Boolean).map(color => <button type="button" className="color-chip" key={color} onClick={() => setColorsInput(current => current.split(',').map(item => item.trim()).filter(item => item && item !== color).join(', '))}>{color} ×</button>)}</div><div className="product-upload-section"><span className="form-section-label">Product image</span><label className="upload-dropzone"><input className="sr-only" type="file" accept="image/*" multiple onChange={handleImageChange} /><span className="upload-icon"><Package size={20}/></span><span><strong>{imageFiles.length ? `${imageFiles.length} image${imageFiles.length === 1 ? '' : 's'} selected` : 'Upload product images'}</strong><small>PNG, JPG or WEBP · choose from your device. The first image is the cover.</small></span><ArrowRight size={15}/></label></div></div></div>{error && <p className="auth-error" role="alert">{error}</p>}<div className="product-form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="dark-button" type="submit" disabled={busy}>{uploading ? 'Uploading image…' : busy ? 'Saving…' : 'Save product'} {!busy && <Check size={15}/>}</button></div></form></div></div>
+  const closeModal = () => { filePreviewUrls.forEach(URL.revokeObjectURL); onClose() }
+  return <div className="overlay" onClick={closeModal}><div className="form-modal product-form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2><p className="form-intro">Create a considered addition to your live collection.</p></div><button onClick={closeModal} aria-label="Close add product"><X/></button></div><form className="product-form" onSubmit={submit}><div className="product-form-grid"><label>Product title<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Noor Silk Chiffon" /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option>Chiffon</option><option>Crepe</option><option>Jersey</option><option>Cotton</option><option>Silk</option><option>Accessories</option></select></label><label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe the product" rows={4} /></label><div className="product-form-fields"><label>Price<input required type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} placeholder="680" /></label><label>Stock count<input required type="number" min="0" step="1" value={stock} onChange={event => setStock(event.target.value)} placeholder="24" /></label></div><div className="image-manager">{previewUrls.length > 0 && <div className="image-preview-grid">{previewUrls.map((src, index) => <div className="image-preview-card" key={`${src}-${index}`}><img crossOrigin="anonymous" src={src} alt={`Product preview ${index + 1}`} loading="lazy"/><span>{index === 0 ? 'Cover' : `Image ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label="Move image left">‹</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === previewUrls.length - 1} aria-label="Move image right">›</button><button type="button" onClick={() => removeImage(index)} aria-label="Remove image">×</button></div></div>)}</div>}<div className="color-manager"><label>Product colors<input value={colorsInput} onChange={event => setColorsInput(event.target.value)} placeholder="Black, Navy, Beige" /><small>Separate color names with commas.</small></label><div className="color-presets">{['Beige', 'Black', 'Dusty Rose', 'Olive', 'Navy'].map(color => <button type="button" className="color-pill" key={color} onClick={() => setColorsInput(current => Array.from(new Set([...current.split(',').map(item => item.trim()).filter(Boolean), color])).join(', '))}><span className="color-dot" aria-hidden="true"/>{color}</button>)}</div>{colorsInput.split(',').map(color => color.trim()).filter(Boolean).map(color => <button type="button" className="color-chip" key={color} onClick={() => setColorsInput(current => current.split(',').map(item => item.trim()).filter(item => item && item !== color).join(', '))}>{color} ×</button>)}</div><div className="product-upload-section"><span className="form-section-label">Product image</span><label className="upload-dropzone"><input className="sr-only" type="file" accept="image/*" multiple onChange={handleImageChange} /><span className="upload-icon"><Package size={20}/></span><span><strong>{imageFiles.length ? `${imageFiles.length} image${imageFiles.length === 1 ? '' : 's'} selected` : 'Upload product images'}</strong><small>PNG, JPG or WEBP · choose from your device. The first image is the cover.</small></span><ArrowRight size={15}/></label></div></div></div>{error && <p className="auth-error" role="alert">{error}</p>}<div className="product-form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="dark-button" type="submit" disabled={busy}>{uploading ? 'Uploading image…' : busy ? 'Saving…' : 'Save product'} {!busy && <Check size={15}/>}</button></div></form></div></div>
 }
 
 

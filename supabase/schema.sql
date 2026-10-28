@@ -178,6 +178,28 @@ with check (
   )
 );
 
+drop policy if exists "Admins update product images" on storage.objects;
+create policy "Admins update product images" on storage.objects
+for update to authenticated
+using (
+  bucket_id = 'product-images'
+  and exists (
+    select 1
+    from public.profiles
+    where profiles.id = (select auth.uid())
+      and profiles.role = 'admin'
+  )
+)
+with check (
+  bucket_id = 'product-images'
+  and exists (
+    select 1
+    from public.profiles
+    where profiles.id = (select auth.uid())
+      and profiles.role = 'admin'
+  )
+);
+
 drop policy if exists "Admins delete product images" on storage.objects;
 create policy "Admins delete product images" on storage.objects
 for delete to authenticated

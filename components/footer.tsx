@@ -10,7 +10,7 @@ function InstagramIcon({ size = 16 }: { size?: number }) {
 }
 import { useLanguage } from '@/components/language-provider'
 
-const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/10101010-CCyyZSLgpFrIKri7cWYOoMysCHP786.jpeg'
+const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 
 function Logo() {
   return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={logo} alt="Taj Menna" loading="lazy" decoding="async" /><span className="brand-name">TAJ MENNA</span></div>

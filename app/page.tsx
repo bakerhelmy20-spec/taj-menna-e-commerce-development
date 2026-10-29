@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
 import { preload } from 'react-dom'
 import { supabase } from '@/lib/supabase'
 import { useDeploymentRefreshProtection } from '@/components/deployment-refresh'
@@ -353,6 +354,37 @@ function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u
 function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { cart: CartItem[]; subtotal: number; shippingFeeFor: (city: string, amount: number) => number; money: (amount: number) => string; onClose: () => void; onDone: (details: { name: string; phone: string; address: string; city: string; notes: string; shippingFee: number }) => void }) { const [step, setStep] = useState(1); const [details, setDetails] = useState({ name: '', phone: '', address: '', city: '', notes: '' }); const [error, setError] = useState(''); const update = (key: keyof typeof details, value: string) => setDetails(current => ({ ...current, [key]: value })); const next = () => { if (step === 1 && (!details.name.trim() || !details.city.trim() || !details.address.trim())) { setError('Please enter your name, governorate, and full shipping address.'); return } if (step === 2 && !details.phone.trim()) { setError('Please enter a valid phone number.'); return } setError(''); setStep(current => current + 1) }; const shippingFee = shippingFeeFor(details.city, subtotal); const grandTotal = subtotal + shippingFee;
   return <div className="overlay" onClick={onClose}><div className="checkout-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close checkout"><X/></button><span className="eyebrow">CHECKOUT · 0{step} / 03</span><h2>{step === 1 ? 'Where shall we deliver?' : step === 2 ? 'How can we reach you?' : 'One last detail.'}</h2><div className="progress"><i className={step >= 1 ? 'on' : ''}/><i className={step >= 2 ? 'on' : ''}/><i className={step >= 3 ? 'on' : ''}/></div>{step === 3 && <div className="checkout-summary"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><div><span>Shipping</span><strong>{shippingFee ? money(shippingFee) : 'Free'}</strong></div><div><span>Total</span><strong>{money(grandTotal)}</strong></div></div>}{step === 1 && <div className="field-grid"><label>Full name<input required value={details.name} onChange={e => update('name', e.target.value)} placeholder="Your full name"/></label><label>Governorate / المحافظة<select required value={details.city} onChange={e => update('city', e.target.value)}><option value="" disabled>Select a governorate / اختر المحافظة</option>{EGYPTIAN_GOVERNORATES.map(({ name, arabicName }) => <option key={name} value={name}>{name} / {arabicName}</option>)}</select></label><label className="wide">Full shipping address<input required value={details.address} onChange={e => update('address', e.target.value)} placeholder="Street, building, apartment"/></label></div>}{step === 2 && <div className="field-grid"><label className="wide">Phone number<input required value={details.phone} onChange={e => update('phone', e.target.value)} placeholder="+20 1XX XXX XXXX"/></label></div>}{step === 3 && <><section className="checkout-order-summary" aria-labelledby="checkout-summary-title"><div className="checkout-section-heading"><span className="eyebrow">ORDER SUMMARY</span><h3 id="checkout-summary-title">ملخص الطلب</h3></div><div className="checkout-items">{cart.map(item => <div className="checkout-item" key={`${item.id}-${item.selected_color}`}><div><strong>{item.name}</strong><small>{item.selected_color || 'Default color'} · Qty {item.quantity}</small></div><strong>{money(item.price * item.quantity)}</strong></div>)}</div></section><div className="payment-choice"><CreditCard size={22}/><div><strong>Cash on delivery</strong><p>Pay when your Taj Menna parcel arrives.</p></div><Check size={18}/></div><label className="checkout-notes">Optional notes<textarea value={details.notes} onChange={e => update('notes', e.target.value)} placeholder="Special instructions" rows={3}/></label></>}{error && <p className="form-error" role="alert">{error}</p>}<div className="checkout-foot"><span>Total <strong>{money(grandTotal)}</strong></span><button className="dark-button" onClick={() => step < 3 ? next() : onDone({ ...details, shippingFee: shippingFeeFor(details.city, subtotal) })}>{step < 3 ? 'Continue' : 'Place order'} <ArrowRight size={15}/></button></div></div></div> }
 
+const PRODUCT_IMAGE_STORAGE_PREFIX = 'https://rbbvpnoawqlpghksoqmc.supabase.co/storage/v1/object/public/product-images/'
+
+function canOptimizeProductImage(src: string) {
+  if (src.startsWith('/') && !src.startsWith('//')) return true
+
+  try {
+    const url = new URL(src)
+    return url.protocol === 'https:' && url.search === '' && url.hash === '' && url.href.startsWith(PRODUCT_IMAGE_STORAGE_PREFIX)
+  } catch {
+    return false
+  }
+}
+
+type ProductGalleryImageProps = {
+  alt: string
+  fetchPriority: 'high' | 'low' | 'auto'
+  height: number
+  loading: 'eager' | 'lazy'
+  sizes: string
+  src: string
+  width: number
+}
+
+function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, width }: ProductGalleryImageProps) {
+  if (!canOptimizeProductImage(src)) {
+    return <img crossOrigin="anonymous" src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} />
+  }
+
+  return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} quality={75} loading={loading} decoding="async" fetchPriority={fetchPriority} />
+}
+
 const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {
   const images = product.imageUrls.length ? product.imageUrls : [product.image || '/taj-menna-hero.png']
   const [active, setActive] = useState(0)
@@ -361,12 +393,13 @@ const ProductGallery = memo(function ProductGallery({ product, compact = false }
   return (
     <div className={`product-gallery ${compact ? 'compact' : ''}`}>
       <div className="gallery-main">
-        <img
-          crossOrigin="anonymous"
+        <ProductGalleryImage
           src={images[active] || '/taj-menna-hero.png'}
           alt={`${product.name} view ${active + 1}`}
+          width={800}
+          height={1000}
+          sizes={compact ? '(max-width: 600px) 46vw, (max-width: 1100px) 30vw, 24vw' : '(max-width: 760px) 90vw, 42vw'}
           loading={compact ? 'lazy' : 'eager'}
-          decoding="async"
           fetchPriority={compact ? 'low' : 'auto'}
         />
         {images.length > 1 && <>
@@ -374,7 +407,7 @@ const ProductGallery = memo(function ProductGallery({ product, compact = false }
           <button type="button" className="gallery-arrow next" onClick={() => move(1)} aria-label="Next product image"><ChevronLeft size={16}/></button>
         </>}
       </div>
-      {images.length > 1 && <div className="gallery-thumbs">{images.map((src, index) => <button type="button" className={active === index ? 'active' : ''} key={`${src}-${index}`} onClick={() => setActive(index)}><img crossOrigin="anonymous" src={src} alt={`${product.name} thumbnail ${index + 1}`} loading="lazy" decoding="async" /></button>)}</div>}
+      {images.length > 1 && <div className="gallery-thumbs">{images.map((src, index) => <button type="button" className={active === index ? 'active' : ''} key={`${src}-${index}`} onClick={() => setActive(index)}><ProductGalleryImage src={src} alt={`${product.name} thumbnail ${index + 1}`} width={54} height={54} sizes="54px" loading="lazy" fetchPriority="low" /></button>)}</div>}
     </div>
   )
 })

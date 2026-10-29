@@ -2,8 +2,10 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { preconnect } from 'react-dom'
 import './globals.css'
+import { DeploymentRefreshProvider } from '@/components/deployment-refresh'
 import { Footer } from '@/components/footer'
 import { LanguageProvider } from '@/components/language-provider'
+import { getDeploymentVersion } from '@/lib/deployment-version'
 
 export const metadata: Metadata = {
   title: 'تاج منة — Taj Menna',
@@ -39,10 +41,12 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <body className="antialiased">
-        <LanguageProvider>
-          {children}
-          <Footer />
-        </LanguageProvider>
+        <DeploymentRefreshProvider currentVersion={getDeploymentVersion()}>
+          <LanguageProvider>
+            {children}
+            <Footer />
+          </LanguageProvider>
+        </DeploymentRefreshProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

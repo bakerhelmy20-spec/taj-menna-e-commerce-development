@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { preload } from 'react-dom'
 import { supabase } from '@/lib/supabase'
+import { useDeploymentRefreshProtection } from '@/components/deployment-refresh'
 import { useLanguage } from '@/components/language-provider'
 import type { AnalyticsData } from '@/components/admin-analytics'
 import { ArrowRight, Camera, BarChart3, Pencil, Trash2, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Heart, LayoutDashboard, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
@@ -159,6 +160,19 @@ export default function Page() {
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({ orders: [], items: [] })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const adminRefreshTimer = useRef<number | null>(null)
+
+  useDeploymentRefreshProtection(
+    cart.length > 0 ||
+      cartOpen ||
+      checkout ||
+      confirmation !== null ||
+      quickView !== null ||
+      productModal ||
+      editingProduct !== null ||
+      adminLoginOpen ||
+      mobileMenuOpen ||
+      (view === 'admin' && adminTab === 'Settings'),
+  )
 
   useEffect(() => {
     const client = supabase

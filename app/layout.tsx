@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { preconnect } from 'react-dom'
 import './globals.css'
+import { AppToaster } from '@/components/app-toaster'
 import { DeploymentRefreshProvider } from '@/components/deployment-refresh'
 import { Footer } from '@/components/footer'
 import { LanguageProvider } from '@/components/language-provider'
@@ -45,6 +46,7 @@ export default function RootLayout({
           <LanguageProvider>
             {children}
             <Footer />
+            <AppToaster />
           </LanguageProvider>
         </DeploymentRefreshProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

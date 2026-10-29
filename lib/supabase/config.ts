@@ -22,7 +22,12 @@ export const loggingFetch: typeof fetch = async (input, init) => {
     if (isDev && !response.ok) {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       const body = await response.clone().text().catch(() => '')
-      console.error(`[v0] Supabase ${response.status} ${response.statusText} on ${init?.method ?? 'GET'} ${url.replace(supabaseUrl, '')}: ${body.slice(0, 500)}`)
+      const optionalProductColorsMismatch = response.status === 400 && url.includes('/rest/v1/products') && body.includes('"code":"42703"') && body.includes('column products.colors does not exist')
+      if (optionalProductColorsMismatch) {
+        console.warn('[v0] Product table has no optional colors column; retrying the catalog request without it.')
+      } else {
+        console.error(`[v0] Supabase ${response.status} ${response.statusText} on ${init?.method ?? 'GET'} ${url.replace(supabaseUrl, '')}: ${body.slice(0, 500)}`)
+      }
     }
     return response
   } catch (error) {

@@ -9,6 +9,7 @@ import { useDeploymentRefreshProtection } from '@/components/deployment-refresh'
 import { useLanguage } from '@/components/language-provider'
 import type { AnalyticsData } from '@/components/admin-analytics'
 import { ArrowRight, Camera, BarChart3, Pencil, Trash2, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Heart, LayoutDashboard, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
+import { toast } from 'sonner'
 
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
@@ -154,7 +155,6 @@ export default function Page() {
   const [search, setSearch] = useState('')
   const [productModal, setProductModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [notice, setNotice] = useState('')
   const [orders, setOrders] = useState<Order[]>([])
   const [metrics, setMetrics] = useState<DashboardMetrics>({ revenue: 0, orders: 0, products: 0, customers: 0 })
   const [metricsReady, setMetricsReady] = useState(false)
@@ -253,8 +253,14 @@ export default function Page() {
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingFeeFor = (city: string, amount: number) => amount >= 1500 ? 0 : /cairo|القاهرة/i.test(city) ? 60 : /giza|الجيزة/i.test(city) ? 65 : /alexandria|الإسكندرية/i.test(city) ? 75 : 85
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
-  const flash = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2200) }
-  const addToCart = (product: Product, selectedColor = selectedColors[product.id] ?? '') => { if (parseColors(product.colors).length > 0 && !selectedColor) { setColorRequired(product.id); flash(isArabic ? 'برجاء اختيار المقاس أولاً' : 'Please select a size first'); return } setCart(current => { const found = current.find(item => item.id === product.id && item.selectedColor === selectedColor); return found ? current.map(item => item.id === product.id && item.selectedColor === selectedColor ? { ...item, quantity: item.quantity + 1 } : item) : [...current, { ...product, quantity: 1, selectedColor, selected_color: selectedColor }] }); flash(`${product.name} added to your bag`) }
+  const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
+    const options = { duration: 4000 }
+    if (type === 'error') toast.error(message, options)
+    else if (type === 'warning') toast.warning(message, options)
+    else if (type === 'info') toast.info(message, options)
+    else toast.success(message, options)
+  }
+  const addToCart = (product: Product, selectedColor = selectedColors[product.id] ?? '') => { if (parseColors(product.colors).length > 0 && !selectedColor) { setColorRequired(product.id); flash(isArabic ? 'برجاء اختيار المقاس أولاً' : 'Please select a size first', 'warning'); return } setCart(current => { const found = current.find(item => item.id === product.id && item.selectedColor === selectedColor); return found ? current.map(item => item.id === product.id && item.selectedColor === selectedColor ? { ...item, quantity: item.quantity + 1 } : item) : [...current, { ...product, quantity: 1, selectedColor, selected_color: selectedColor }] }); flash(`${product.name} added to your bag`) }
   const updateQty = (id: number, delta: number) => setCart(items => items.map(item => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item))
   const signOutAdmin = async () => {
     await supabase?.auth.signOut()
@@ -278,7 +284,7 @@ export default function Page() {
     setAnalyticsData(current => ({ ...current, orders: current.orders.map(order => order.orderNumber === orderNumber ? { ...order, status } : order) }))
     if (!supabase) return
     const { error } = await supabase.from('orders').update({ status }).eq('order_number', orderNumber)
-    if (error) { console.error('[v0] Order status update failed:', error); setOrders(current => current.map(order => order.id === orderNumber ? { ...order, status: previous ?? order.status } : order)); flash('Could not update order status.') ; return }
+    if (error) { console.error('[v0] Order status update failed:', error); setOrders(current => current.map(order => order.id === orderNumber ? { ...order, status: previous ?? order.status } : order)); flash('Could not update order status.', 'error') ; return }
     flash(isArabic ? 'تم تحديث حالة الطلب' : 'Order status updated')
   }
 
@@ -287,28 +293,28 @@ export default function Page() {
     if (!product || !supabase || !window.confirm(`Delete ${product.name}? This cannot be undone.`)) return
     setProducts(items => items.filter(item => item.id !== id))
     const { error } = await supabase.from('products').delete().eq('id', id)
-    if (error) { await loadAdminData(); flash('Could not delete the product.'); return }
+    if (error) { await loadAdminData(); flash('Could not delete the product.', 'error'); return }
     flash('Product deleted')
   }
 
   const createOrder = async (details: { name: string; phone: string; address: string; city: string; notes: string; shippingFee: number }) => {
     const orderId = crypto.randomUUID()
     const orderNumber = `#TM-${orderId.slice(0, 8).toUpperCase()}`
-    if (!supabase) { flash('Supabase is not configured'); return }
-    if (!cart.length || cart.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) { flash('Please check your cart quantities and try again.'); return }
+    if (!supabase) { flash('Supabase is not configured', 'error'); return }
+    if (!cart.length || cart.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) { flash('Please check your cart quantities and try again.', 'error'); return }
     try {
       const subtotalAmount = cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0)
       const shippingFee = Math.max(0, Number(details.shippingFee) || 0)
       const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: `${details.phone.trim().replace(/\D/g, '') || 'guest'}@tajmenna.local`, customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, subtotal_amount: subtotalAmount, shipping_fee: shippingFee, total_amount: subtotalAmount + shippingFee, payment_method: 'Cash on delivery', status: 'Pending' }
       const { error: orderError } = await supabase.from('orders').insert(orderPayload)
-      if (orderError) { console.error('[v0] Order insert failed:', describeError(orderError)); flash('We could not save your order. Please try again.'); return }
+      if (orderError) { console.error('[v0] Order insert failed:', describeError(orderError)); flash('We could not save your order. Please try again.', 'error'); return }
       const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '' }))
       const { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
-      if (itemsError) { console.error('[v0] Order items insert failed:', describeError(itemsError)); flash('We could not save your order items. Please try again.'); return }
+      if (itemsError) { console.error('[v0] Order items insert failed:', describeError(itemsError)); flash('We could not save your order items. Please try again.', 'error'); return }
       setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
     } catch (error) {
       console.error('[v0] Unexpected checkout failure:', error)
-      flash('We could not complete checkout. Please try again.')
+      flash('We could not complete checkout. Please try again.', 'error')
     }
   }
 
@@ -322,7 +328,6 @@ export default function Page() {
       <section className="collection" id="collection"><div className="section-heading"><div><span className="eyebrow">CURATED FOR YOU</span><h2>The collection</h2></div><p>Pieces designed to move with you,<br/>from morning light to evening glow.</p></div><div className="catalog-tools"><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'selected' : ''} onClick={() => setCategory(item)}>{item}</button>)}</div><label className="sort-control"><SlidersHorizontal size={14}/><span>Sort</span><select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="newest">Newest arrivals</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><div className="product-grid">{filtered.length === 0 ? <div className="empty-state"><Package size={28}/><h3>No products available yet</h3><p>Published products will appear here once they are added in the admin dashboard.</p></div> : filtered.map(product => <article className="product-card" key={product.id}><div className="product-image"><ProductGallery product={product} compact/><button className="heart" aria-label={`Save ${product.name}`} onClick={() => flash(`${product.name} saved to wishlist`)}><Heart size={17}/></button>{product.oldPrice && <span className="sale-badge">SALE</span>}<button className="quick-view" onClick={() => setQuickView(product)}>Quick view</button></div><div className="product-info"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3>{product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`Available colors for ${product.name}`}>{parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}><span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}</button>)}</div>}</div><div className="product-meta"><div><Stars rating={product.rating}/><span className="rating">{product.rating}</span></div><strong>{money(product.price)}</strong></div><button className="add-button" onClick={() => addToCart(product)}>Add to bag <Plus size={15}/></button></div></article>)}</div></section>
       <section className="values"><div className="section-heading centered"><span className="eyebrow">{t('promise')}</span><h2>{t('cherished')}</h2></div><div className="value-grid"><div><Package size={25}/><h3>{t('premium')}</h3><p>{t('premiumBody')}</p></div><div><Truck size={25}/><h3>{t('express')}</h3><p>{t('expressBody')}</p></div></div></section>
           </> : adminUser ? <Admin adminEmail={adminUser.email} metrics={metrics} metricsReady={metricsReady} analyticsData={analyticsData} isArabic={isArabic} orders={orders} products={products} onTogglePublished={togglePublished} onEdit={(product) => { setEditingProduct(product); setProductModal(true) }} onDelete={(id) => void deleteProduct(id)} onBack={() => setView('store')} onSignOut={() => void signOutAdmin()} tab={adminTab} setTab={setAdminTab} money={money} onAdd={() => { setEditingProduct(null); setProductModal(true) }} onNotify={(message) => flash(message ?? 'You are all caught up')} onStatusChange={(orderNumber, status) => void updateOrderStatus(orderNumber, status)} /> : null}
-    {notice && <div className="toast" role="status"><Check size={16}/> {notice}</div>}
     {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">{ui.selection}</span><h2>{ui.bag} <small>({cartCount})</small></h2></div><button onClick={() => setCartOpen(false)} aria-label="Close cart"><X/></button></div><div className="cart-items">{cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={28}/><p>Your bag is waiting for something beautiful.</p></div> : cart.map(item => <div className="cart-item" key={item.id}><img crossOrigin="anonymous" src={item.image || '/taj-menna-hero.png'} alt=""/><div><h3>{item.name}</h3><span>{item.selectedColor || 'Default color'}</span><strong>{money(item.price)}</strong><div className="qty"><button onClick={() => updateQty(item.id, -1)}>-</button><span>{item.quantity}</span><button onClick={() => updateQty(item.id, 1)}>+</button></div></div></div>)}</div><div className="cart-total"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><small>Delivery calculated at checkout</small><button className="dark-button full" disabled={!cart.length} onClick={() => setCheckout(true)}>Proceed to checkout <ArrowRight size={15}/></button></div></aside></div>}
     {quickView && <div className="overlay" onClick={() => setQuickView(null)}><div className="quick-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setQuickView(null)} aria-label="Close product preview"><X/></button><ProductGallery product={quickView}/><div><span className="eyebrow">{quickView.category}</span><h2>{quickView.name}</h2><Stars rating={quickView.rating}/><p>{quickView.description || 'Soft, fluid and made for all-day ease. A considered essential for your wardrobe.'}</p><strong className="modal-price">{money(quickView.price)}</strong>{parseColors(quickView.colors).length > 0 && <div className="quick-colors"><span className="form-section-label">{isArabic ? 'اختاري اللون' : 'Select color'}</span><div className="color-options">{parseColors(quickView.colors).map(color => <button type="button" className={`color-pill ${selectedColors[quickView.id] === color ? 'active' : ''}`} key={color} onClick={() => setSelectedColors(current => ({ ...current, [quickView.id]: color }))}><span className="color-dot" aria-hidden="true"/>{color}</button>)}</div></div>}<button className="dark-button full" disabled={parseColors(quickView.colors).length > 0 && !selectedColors[quickView.id]} onClick={() => { addToCart(quickView, selectedColors[quickView.id] ?? ''); if (!quickView.colors.length || selectedColors[quickView.id]) setQuickView(null) }}>Add to bag <Plus size={15}/></button></div></div></div>}
     {checkout && <Checkout cart={cart} subtotal={subtotal} shippingFeeFor={shippingFeeFor} money={money} onClose={() => setCheckout(false)} onDone={(details) => void createOrder(details)} />}
@@ -330,7 +335,7 @@ export default function Page() {
       {productModal && adminUser && <ProductModal initialProduct={editingProduct} onClose={() => { setProductModal(false); setEditingProduct(null) }} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const imageUrls = product.imageUrls.map((url) => { const normalizedUrl = normalizeProductImageUrl(url); if (!normalizedUrl) throw new Error('Every product image must have a valid URL.'); return normalizedUrl }); if (!imageUrls.length) throw new Error('A product must have at least one valid image.'); const formattedColors = parseColors(product.colors)
       const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], image_urls: imageUrls, images: imageUrls, colors: formattedColors, is_published: editingProduct?.published ?? true }
       if (editingProduct) { const { data, error } = await supabase.from('products').update(payload).eq('id', editingProduct.id).select('id').maybeSingle(); if (error) throw new Error(describeError(error) || 'Supabase rejected the product update.'); if (!data) throw new Error('No product row was updated. Refresh the admin dashboard and try again.') } else { const { error } = await supabase.from('products').insert(payload); if (error) throw new Error(describeError(error) || 'Supabase rejected the product insert.') }
-      let refreshFailed = false; try { await loadAdminData() } catch (refreshError) { refreshFailed = true; console.error('[Taj Menna] Product saved but admin refresh failed:', refreshError) } setProductModal(false); setEditingProduct(null); flash(refreshFailed ? 'Product saved, but the admin catalogue could not refresh.' : editingProduct ? 'Product updated' : 'Product added to catalogue') }} />}
+      let refreshFailed = false; try { await loadAdminData() } catch (refreshError) { refreshFailed = true; console.error('[Taj Menna] Product saved but admin refresh failed:', refreshError) } setProductModal(false); setEditingProduct(null); flash(refreshFailed ? 'Product saved, but the admin catalogue could not refresh.' : editingProduct ? 'Product updated' : 'Product added to catalogue', refreshFailed ? 'warning' : 'success') }} />}
   </main>
 }
 

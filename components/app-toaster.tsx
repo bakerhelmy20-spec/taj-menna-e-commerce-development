@@ -31,6 +31,7 @@ export function AppToaster() {
     <Toaster
       containerAriaLabel={isArabic ? 'الإشعارات' : 'Notifications'}
       closeButton
+      className="!fixed !top-1/2 !right-4 !bottom-auto !-translate-y-1/2 !z-50"
       dir={isArabic ? 'rtl' : 'ltr'}
       duration={4000}
       expand={false}
@@ -47,6 +48,7 @@ export function AppToaster() {
           lineHeight: 1.6,
           padding: '15px 18px',
           boxShadow: '0 12px 32px rgba(40, 31, 28, 0.15)',
+          animation: 'toast-center-in 300ms ease-out both',
         },
       }}
       style={toastThemeStyle}

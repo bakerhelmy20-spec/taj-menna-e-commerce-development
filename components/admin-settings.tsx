@@ -11,7 +11,7 @@ const describeError = (error: DbError) => `${error.code ?? 'unknown'}: ${error.m
 
 export function AdminSettings({ email, isArabic, onNotify }: { email?: string; isArabic: boolean; onNotify: (message: string) => void }) {
   const [contact, setContact] = useState<StoreContactSettings>(defaultStoreContactSettings)
-  const [shippingCost, setShippingCost] = useState(String(initialSettings.shipping_cost))
+  const [shippingCost, setShippingCost] = useState('85')
   const [contactSaving, setContactSaving] = useState(false)
   const [shippingSaving, setShippingSaving] = useState(false)
   const [contactError, setContactError] = useState('')

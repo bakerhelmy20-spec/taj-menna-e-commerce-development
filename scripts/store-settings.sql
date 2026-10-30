@@ -4,9 +4,11 @@ create table if not exists public.store_settings (
   instagram_url text not null default '',
   facebook_url text not null default '',
   tiktok_url text not null default '',
+  shipping_cost numeric(12,2) not null default 85 check (shipping_cost >= 0),
   updated_at timestamptz not null default now()
 );
 
+alter table public.store_settings add column if not exists shipping_cost numeric(12,2) not null default 85 check (shipping_cost >= 0);
 alter table public.store_settings enable row level security;
 
 drop policy if exists "Public can read store settings" on public.store_settings;

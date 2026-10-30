@@ -3,6 +3,11 @@
 @import 'tw-animate-css';
 
 @import 'shadcn/tailwind.css';
+
+@keyframes toast-center-in {
+  from { opacity: 0; transform: translateX(12px) scale(.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
 @custom-variant dark (&:is(.dark *));
 header.site-header > .logo > .brand-name{color:#3e322b;font-family:"Oswald",sans-serif}
 footer .footer-brand .brand-name{color:#3e322b;font-family:"Poppins",sans-serif;font-kerning:normal;font-variant-ligatures:common-ligatures}

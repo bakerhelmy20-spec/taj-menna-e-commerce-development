@@ -14,8 +14,11 @@ import { useLanguage } from '@/components/language-provider'
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 const whatsappMessage = 'مرحباً، أريد الاستفسار عن منتجاتكم'
 const normalizeWhatsappNumber = (phone: unknown) => {
-  if (!phone) return ''
-  return phone.toString().replace(/\D/g, '')
+  const digits = phone?.toString().replace(/\D/g, '') ?? ''
+  if (!digits) return ''
+  if (digits.startsWith('00')) return digits.slice(2)
+  if (digits.startsWith('01') && digits.length === 11) return `20${digits.slice(1)}`
+  return digits
 }
 
 function Logo() {
@@ -33,7 +36,7 @@ export function Footer() {
         console.warn('[v0] Contact settings load failed:', error)
         return
       }
-      if (data) setContact({ whatsapp_number: String(data.whatsapp_number ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? '') })
+      if (data) setContact({ whatsapp_number: String(data.whatsapp_number ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? ''), shipping_cost: contact.shipping_cost })
       const normalizedNumber = normalizeWhatsappNumber(data?.whatsapp_number)
       if (normalizedNumber) setWhatsappNumber(normalizedNumber)
     })

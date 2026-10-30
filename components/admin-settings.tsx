@@ -9,9 +9,9 @@ type DbError = { code?: string; message?: string; details?: string | null; hint?
 const isMissingTable = (error: DbError) => error.code === 'PGRST205' || error.code === '42P01'
 const describeError = (error: DbError) => `${error.code ?? 'unknown'}: ${error.message ?? ''}${error.details ? ` (${error.details})` : ''}${error.hint ? ` hint: ${error.hint}` : ''}`
 
-export function AdminSettings({ email, isArabic, onNotify }: { email?: string; isArabic: boolean; onNotify: (message: string) => void }) {
-  const [contact, setContact] = useState<StoreContactSettings>(defaultStoreContactSettings)
-  const [shippingCost, setShippingCost] = useState('85')
+export function AdminSettings({ email, isArabic, onNotify, initialSettings = defaultStoreContactSettings }: { email?: string; isArabic: boolean; onNotify: (message: string) => void; initialSettings?: StoreContactSettings }) {
+  const [contact, setContact] = useState<StoreContactSettings>(initialSettings)
+  const [shippingCost, setShippingCost] = useState(String(initialSettings.shipping_cost))
   const [contactSaving, setContactSaving] = useState(false)
   const [shippingSaving, setShippingSaving] = useState(false)
   const [contactError, setContactError] = useState('')

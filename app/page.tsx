@@ -51,8 +51,10 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
   return <video ref={videoRef} muted loop playsInline poster={poster} preload="none" aria-label={label}><source src={src} type="video/mp4" /></video>
 }
 
-const FALLBACK_WHATSAPP_NUMBER = '201024331893'
-const normalizeWhatsappNumber = (value: unknown) => String(value ?? '').replace(/\D/g, '') || FALLBACK_WHATSAPP_NUMBER
+const normalizeWhatsappNumber = (value: unknown) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits.replace(/^00/, '')
+}
 
 function parseColors(_value: unknown): string[] { return [] }
 

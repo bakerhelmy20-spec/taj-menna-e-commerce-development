@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { Globe, Music2, MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -13,7 +14,7 @@ import { useLanguage } from '@/components/language-provider'
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 
 function Logo() {
-  return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={logo} alt="Taj Menna" loading="lazy" decoding="async" /><span className="brand-name">TAJ MENNA</span></div>
+  return <div className="logo"><Image className="brand-logo" src={logo} alt="Taj Menna" width={48} height={48} sizes="48px" loading="lazy" unoptimized /><span className="brand-name">TAJ MENNA</span></div>
 }
 
 export function Footer() {

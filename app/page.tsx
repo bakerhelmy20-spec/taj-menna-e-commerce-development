@@ -125,7 +125,7 @@ const EGYPTIAN_GOVERNORATES = [
 ] as const
 
 const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
-function Logo() { return <div className="logo"><img crossOrigin="anonymous" className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" /><span className="brand-name">TAJ MENNA</span></div> }
+function Logo() { return <div className="logo"><Image className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" width={48} height={48} sizes="48px" priority unoptimized /><span className="brand-name">TAJ MENNA</span></div> }
 function Stars({ rating }: { rating: number }) { return <span className="stars" aria-label={`${rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} size={12} fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />)}</span> }
 function describeError(error: unknown) {
   if (error instanceof Error) return error.message
@@ -432,7 +432,7 @@ type ProductGalleryImageProps = {
 
 function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, width }: ProductGalleryImageProps) {
   if (!canOptimizeProductImage(src)) {
-    return <img crossOrigin="anonymous" src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} />
+    return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized />
   }
 
   return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} quality={75} loading={loading} decoding="async" fetchPriority={fetchPriority} />

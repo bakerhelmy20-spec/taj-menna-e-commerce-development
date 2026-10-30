@@ -6,12 +6,21 @@ const nextConfig = {
   experimental: {
     agentUpgrade: 'security',
   },
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production',
+  },
+  optimizePackageImports: ['lucide-react', 'recharts'],
   images: {
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'rbbvpnoawqlpghksoqmc.supabase.co',
         pathname: '/storage/v1/object/public/product-images/**',
+        search: '',
+      },
+      {
+        protocol: 'https',
+        hostname: 'hebbkx1anhila5yf.public.blob.vercel-storage.com',
         search: '',
       },
     ],

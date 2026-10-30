@@ -26,13 +26,13 @@ export function Footer() {
   const [whatsappNumber, setWhatsappNumber] = useState(fallbackWhatsappNumber)
   useEffect(() => {
     if (!supabase) return
-    void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url').eq('id', 1).maybeSingle().then((result: { data: { whatsapp_phone?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
+    void supabase.from('store_settings').select('whatsapp_number, instagram_url, facebook_url').eq('id', 1).maybeSingle().then((result: { data: { whatsapp_number?: unknown; instagram_url?: unknown; facebook_url?: unknown } | null; error: unknown }) => { const { data, error } = result
       if (error) {
         console.warn('[v0] Contact settings load failed:', error)
         return
       }
-      if (data) setContact({ whatsapp_number: String(data.whatsapp_phone ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? '') })
-      const normalizedNumber = normalizeWhatsappNumber(data?.whatsapp_phone)
+      if (data) setContact({ whatsapp_number: String(data.whatsapp_number ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? '') })
+      const normalizedNumber = normalizeWhatsappNumber(data?.whatsapp_number)
       if (normalizedNumber) setWhatsappNumber(normalizedNumber)
     })
   }, [])

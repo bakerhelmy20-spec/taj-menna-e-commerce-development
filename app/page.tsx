@@ -210,13 +210,13 @@ export default function Page() {
 
   useEffect(() => {
     if (!supabase) return
-    void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url, shipping_cost').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_phone?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
+    void supabase.from('store_settings').select('whatsapp_number, instagram_url, facebook_url, shipping_cost').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_number?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
       if (error) {
         console.warn('[v0] Store settings load failed:', describeError(error))
         return
       }
   const value = Number(data?.shipping_cost)
-  setStoreSettings(current => ({ ...current, shipping_cost: Number.isFinite(value) && value >= 0 ? value : current.shipping_cost, whatsapp_number: String(data?.whatsapp_phone ?? current.whatsapp_number), instagram_url: String(data?.instagram_url ?? current.instagram_url), facebook_url: String(data?.facebook_url ?? current.facebook_url), tiktok_url: String(data?.tiktok_url ?? current.tiktok_url) }))
+  setStoreSettings(current => ({ ...current, shipping_cost: Number.isFinite(value) && value >= 0 ? value : current.shipping_cost, whatsapp_number: String(data?.whatsapp_number ?? current.whatsapp_number), instagram_url: String(data?.instagram_url ?? current.instagram_url), facebook_url: String(data?.facebook_url ?? current.facebook_url), tiktok_url: String(data?.tiktok_url ?? current.tiktok_url) }))
     })
   }, [])
 

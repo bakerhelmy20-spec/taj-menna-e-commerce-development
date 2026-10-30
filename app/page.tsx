@@ -51,10 +51,12 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
   return <video ref={videoRef} muted loop playsInline poster={poster} preload="none" aria-label={label}><source src={src} type="video/mp4" /></video>
 }
 
-const FALLBACK_WHATSAPP_NUMBER = '201024331893'
-const normalizeWhatsappNumber = (value: unknown) => String(value ?? '').replace(/\D/g, '') || FALLBACK_WHATSAPP_NUMBER
+const normalizeWhatsappNumber = (value: unknown) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits.replace(/^00/, '')
+}
 
-function parseColors(value: unknown): string[] { if (Array.isArray(value)) return value.filter((color): color is string => typeof color === 'string').map(color => color.trim()).filter(Boolean); if (typeof value !== 'string' || !value.trim()) return []; try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parseColors(parsed) } catch {} return value.split(',').map(color => color.trim()).filter(Boolean) }
+function parseColors(_value: unknown): string[] { return [] }
 
 const PRODUCT_IMAGE_BUCKET = 'product-images'
 const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'

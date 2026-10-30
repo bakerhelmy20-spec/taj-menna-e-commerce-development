@@ -62,7 +62,7 @@ const PRODUCT_UPLOAD_CONCURRENCY = 3
 const PRODUCT_COLUMNS = 'id,title,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
 const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,order_items(quantity,unit_price,color,products(title,category))'
-const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%A4-7AY1qBluQ59z2f8fF1qJomsSmX3F4F.jpeg'
+const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/34-NP8qTI3Cuvws67uwEb6u2obSqh1HSJ.jpeg'
 
 function validateProductImageFile(file: File): string | null {
   if (!PRODUCT_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) return `${file.name || 'Selected file'} is not a supported image. Choose JPEG, PNG, WebP, GIF, or AVIF.`

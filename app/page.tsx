@@ -51,6 +51,9 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
   return <video ref={videoRef} muted loop playsInline poster={poster} preload="none" aria-label={label}><source src={src} type="video/mp4" /></video>
 }
 
+const FALLBACK_WHATSAPP_NUMBER = '201024331893'
+const normalizeWhatsappNumber = (value: unknown) => String(value ?? '').replace(/\D/g, '') || FALLBACK_WHATSAPP_NUMBER
+
 function parseColors(value: unknown): string[] { if (Array.isArray(value)) return value.filter((color): color is string => typeof color === 'string').map(color => color.trim()).filter(Boolean); if (typeof value !== 'string' || !value.trim()) return []; try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parseColors(parsed) } catch {} return value.split(',').map(color => color.trim()).filter(Boolean) }
 
 const PRODUCT_IMAGE_BUCKET = 'product-images'
@@ -168,7 +171,7 @@ export default function Page() {
   const [currency, setCurrency] = useState('EGP')
   const [storeSettings, setStoreSettings] = useState<StoreContactSettings>(defaultStoreContactSettings)
   const shippingCost = storeSettings.shipping_cost
-  const whatsappNumber = storeSettings.whatsapp_number
+  const whatsappNumber = normalizeWhatsappNumber(storeSettings.whatsapp_number)
   const [search, setSearch] = useState('')
   const [productModal, setProductModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)

@@ -3,6 +3,7 @@ export type StoreContactSettings = {
   instagram_url: string
   facebook_url: string
   tiktok_url: string
+  shipping_cost: number
 }
 
 export const defaultStoreContactSettings: StoreContactSettings = {
@@ -10,4 +11,5 @@ export const defaultStoreContactSettings: StoreContactSettings = {
   instagram_url: '',
   facebook_url: '',
   tiktok_url: '',
+  shipping_cost: 85,
 }

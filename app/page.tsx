@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import useSWR from 'swr'
 import { supabase } from '@/lib/supabase'
+import { defaultStoreContactSettings, type StoreContactSettings } from '@/lib/store-settings'
 import { useDeploymentRefreshProtection } from '@/components/deployment-refresh'
 import { useLanguage } from '@/components/language-provider'
 import type { AnalyticsData } from '@/components/admin-analytics'
@@ -165,8 +166,9 @@ export default function Page() {
   const [confirmation, setConfirmation] = useState<{ id: string; subtotal: number; shippingFee: number; total: number; customer: string; phone: string; address: string; city: string; items: string } | null>(null)
   const [adminTab, setAdminTab] = useState('Overview')
   const [currency, setCurrency] = useState('EGP')
-  const [shippingCost, setShippingCost] = useState(85)
-  const [whatsappNumber, setWhatsappNumber] = useState('201024331893')
+  const [storeSettings, setStoreSettings] = useState<StoreContactSettings>(defaultStoreContactSettings)
+  const shippingCost = storeSettings.shipping_cost
+  const whatsappNumber = storeSettings.whatsapp_number
   const [search, setSearch] = useState('')
   const [productModal, setProductModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -201,16 +203,20 @@ export default function Page() {
   }
 
   useEffect(() => {
+    const handleSettingsUpdate = (event: Event) => { const detail = (event as CustomEvent<StoreContactSettings>).detail; if (detail) setStoreSettings(detail) }
+    window.addEventListener('store-settings-updated', handleSettingsUpdate)
+    return () => window.removeEventListener('store-settings-updated', handleSettingsUpdate)
+  }, [])
+
+  useEffect(() => {
     if (!supabase) return
-    void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url, shipping_cost').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_phone?: unknown } | null; error: unknown }) => { const { data, error } = result
+    void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url, shipping_cost').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_phone?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
       if (error) {
         console.warn('[v0] Store settings load failed:', describeError(error))
         return
       }
-      const value = Number(data?.shipping_cost)
-      if (Number.isFinite(value) && value >= 0) setShippingCost(value)
-      const normalizedWhatsappNumber = String(data?.whatsapp_phone ?? '').replace(/\D/g, '')
-      if (normalizedWhatsappNumber) setWhatsappNumber(normalizedWhatsappNumber)
+  const value = Number(data?.shipping_cost)
+  setStoreSettings(current => ({ ...current, shipping_cost: Number.isFinite(value) && value >= 0 ? value : current.shipping_cost, whatsapp_number: String(data?.whatsapp_phone ?? current.whatsapp_number), instagram_url: String(data?.instagram_url ?? current.instagram_url), facebook_url: String(data?.facebook_url ?? current.facebook_url), tiktok_url: String(data?.tiktok_url ?? current.tiktok_url) }))
     })
   }, [])
 

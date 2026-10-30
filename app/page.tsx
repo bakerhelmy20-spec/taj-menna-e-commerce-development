@@ -202,7 +202,7 @@ export default function Page() {
 
   useEffect(() => {
     if (!supabase) return
-    void supabase.from('store_settings').select('shipping_cost, whatsapp_phone').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_phone?: unknown } | null; error: unknown }) => { const { data, error } = result
+    void supabase.from('store_settings').select('whatsapp_phone').eq('id', 1).maybeSingle().then((result: { data: { shipping_cost?: unknown; whatsapp_phone?: unknown } | null; error: unknown }) => { const { data, error } = result
       if (error) {
         console.warn('[v0] Store settings load failed:', describeError(error))
         return

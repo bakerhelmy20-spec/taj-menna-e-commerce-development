@@ -13,10 +13,9 @@ import { useLanguage } from '@/components/language-provider'
 
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 const whatsappMessage = 'مرحباً، أريد الاستفسار عن منتجاتكم'
-const normalizeWhatsappNumber = (value: unknown) => {
-  if (!value) return ''
-  const digits = value.toString().replace(/\D/g, '')
-  return digits.replace(/^00+/, '')
+const normalizeWhatsappNumber = (phone: unknown) => {
+  if (!phone) return ''
+  return phone.toString().replace(/\D/g, '')
 }
 
 function Logo() {

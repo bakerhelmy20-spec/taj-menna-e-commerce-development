@@ -14,7 +14,7 @@ import { useLanguage } from '@/components/language-provider'
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 
 function Logo() {
-  return <div className="logo"><Image className="brand-logo" src={logo} alt="Taj Menna" width={48} height={48} sizes="48px" loading="lazy" unoptimized /><span className="brand-name">TAJ MENNA</span></div>
+  return <div className="logo"><Image className="brand-logo" src={logo} alt="Taj Menna" width={48} height={48} sizes="48px" loading="lazy" /><span className="brand-name">TAJ MENNA</span></div>
 }
 
 export function Footer() {

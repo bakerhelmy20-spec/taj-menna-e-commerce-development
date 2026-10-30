@@ -37,7 +37,7 @@ export function Footer() {
         return
       }
       if (data) setContact({ whatsapp_number: String(data.whatsapp_number ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? ''), shipping_cost: contact.shipping_cost })
-      const normalizedNumber = normalizeWhatsappNumber(data?.whatsapp_number)
+      const normalizedNumber = normalizeWhatsappNumber(data?.whatsapp_number || defaultStoreContactSettings.whatsapp_number)
       if (normalizedNumber) setWhatsappNumber(normalizedNumber)
     })
   }, [])

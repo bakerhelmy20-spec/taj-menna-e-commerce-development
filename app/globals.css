@@ -36,3 +36,10 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 @keyframes drawer-in-rtl{from{transform:translateX(100%);opacity:.7}to{transform:translateX(0);opacity:1}}
 @media (max-width:1100px){html[dir='rtl'] .main-nav{margin-right:0}}
 @media (max-width:760px){html[dir='rtl'] .header-actions{margin-left:0;margin-right:auto}}
+
+.product-form .product-colors,
+.product-form .colors-field,
+.product-form .color-field,
+.product-form label:has(input[placeholder*="black" i]),
+.product-form label:has(input[placeholder*="color" i]),
+.product-form label:has(input[placeholder*="colour" i]) { display: none !important; }

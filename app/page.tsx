@@ -162,6 +162,7 @@ export default function Page() {
   const [confirmation, setConfirmation] = useState<{ id: string; subtotal: number; shippingFee: number; total: number; customer: string; phone: string; address: string; city: string; items: string } | null>(null)
   const [adminTab, setAdminTab] = useState('Overview')
   const [currency, setCurrency] = useState('EGP')
+  const [shippingCost, setShippingCost] = useState(85)
   const [search, setSearch] = useState('')
   const [productModal, setProductModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -194,6 +195,8 @@ export default function Page() {
 
     return result
   }
+
+  useEffect(() => { if (!supabase) return; void supabase.from('store_settings').select('shipping_cost').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error) { console.warn('[v0] Shipping settings load failed:', describeError(error)); return } const value = Number(data?.shipping_cost); if (Number.isFinite(value) && value >= 0) setShippingCost(value) }) }, [])
 
   const storefrontProductsKey = typeof window !== 'undefined' && supabase && window.location.pathname !== '/admin' && new URLSearchParams(window.location.search).get('admin') !== '1'
     ? 'storefront-products'
@@ -295,7 +298,7 @@ export default function Page() {
   const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || getDisplayCategory(p.category) === category) && p.name.toLowerCase().includes(normalizedSearch)).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, normalizedSearch, sort])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
-  const shippingFeeFor = (city: string, amount: number) => amount >= 1500 ? 0 : /cairo|القاهرة/i.test(city) ? 60 : /giza|الجيزة/i.test(city) ? 65 : /alexandria|الإسكندرية/i.test(city) ? 75 : 85
+  const shippingFeeFor = (_city: string, amount: number) => amount >= 1500 ? 0 : shippingCost
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
   const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
     const options = { duration: 4000 }

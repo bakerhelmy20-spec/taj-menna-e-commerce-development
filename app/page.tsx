@@ -52,7 +52,8 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
 }
 
 const normalizeWhatsappNumber = (value: unknown) => {
-  const digits = String(value ?? '').replace(/\D/g, '')
+  if (!value) return ''
+  const digits = value.toString().replace(/\D/g, '')
   return digits.replace(/^00+/, '')
 }
 

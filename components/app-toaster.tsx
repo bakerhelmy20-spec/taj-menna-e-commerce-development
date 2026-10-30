@@ -34,12 +34,16 @@ export function AppToaster() {
       dir={isArabic ? 'rtl' : 'ltr'}
       duration={4000}
       expand={false}
-      mobileOffset={{ top: 14, left: 14, right: 14 }}
+      mobileOffset={{ bottom: 14, left: 14, right: 14 }}
       offset={18}
-      position={isArabic ? 'top-right' : 'top-left'}
+      position="bottom-right"
       richColors
       theme="light"
       toastOptions={{
+        classNames: {
+          toast:
+            'notification-toast animate-in slide-in-from-right-5 fade-in duration-300 data-[removed=true]:animate-out data-[removed=true]:slide-out-to-right-5 data-[removed=true]:fade-out data-[removed=true]:duration-300',
+        },
         closeButtonAriaLabel: isArabic ? 'إغلاق التنبيه' : 'Close notification',
         style: {
           fontFamily: 'Cairo, sans-serif',

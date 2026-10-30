@@ -90,9 +90,9 @@ type OrderItemRow = { quantity: number; unit_price: number; color?: string | nul
 const getOrderItemProduct = (products: OrderItemRow['products']) => Array.isArray(products) ? products[0] : products
 type DashboardMetrics = { revenue: number; orders: number; products: number; customers: number }
 
-const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton Likra', 'Silk', 'Accessories']
+const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton Lycra', 'Silk', 'Accessories']
 const productCategories = categories.slice(1)
-const getDisplayCategory = (value: string) => value === 'Cotton' ? 'Cotton Likra' : value
+const getDisplayCategory = (value: string) => value === 'Cotton' ? 'Cotton Lycra' : value
 
 const EGYPTIAN_GOVERNORATES = [
   { name: 'Cairo', arabicName: 'القاهرة' },

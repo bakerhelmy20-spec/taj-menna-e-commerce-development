@@ -1,6 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
+import { Cairo, Oswald, Poppins } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import { preconnect } from 'react-dom'
+
+const cairo = Cairo({ subsets: ['arabic', 'latin'], variable: '--font-cairo', display: 'swap' })
+const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald', display: 'swap' })
+const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-poppins', display: 'swap' })
 import './globals.css'
 import { AppToaster } from '@/components/app-toaster'
 import { DeploymentRefreshProvider } from '@/components/deployment-refresh'
@@ -32,8 +37,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  preconnect('https://fonts.googleapis.com')
-  preconnect('https://fonts.gstatic.com', { crossOrigin: 'anonymous' })
   preconnect('https://hebbkx1anhila5yf.public.blob.vercel-storage.com')
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     preconnect(process.env.NEXT_PUBLIC_SUPABASE_URL, { crossOrigin: 'anonymous' })
@@ -41,7 +44,7 @@ export default function RootLayout({
 
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body className="antialiased">
+      <body className={`${cairo.variable} ${oswald.variable} ${poppins.variable} antialiased`}>
         <DeploymentRefreshProvider currentVersion={getDeploymentVersion()}>
           <LanguageProvider>
             {children}

@@ -15,7 +15,7 @@ const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9
 const whatsappMessage = 'مرحباً، أريد الاستفسار عن منتجاتكم'
 const normalizeWhatsappNumber = (value: unknown) => {
   const digits = String(value ?? '').replace(/\D/g, '')
-  return digits.replace(/^00/, '')
+  return digits.replace(/^00+/, '')
 }
 
 function Logo() {

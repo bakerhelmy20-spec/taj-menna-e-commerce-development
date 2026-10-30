@@ -53,7 +53,7 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
 
 const normalizeWhatsappNumber = (value: unknown) => {
   const digits = String(value ?? '').replace(/\D/g, '')
-  return digits.replace(/^00/, '')
+  return digits.replace(/^00+/, '')
 }
 
 function parseColors(_value: unknown): string[] { return [] }
@@ -499,7 +499,7 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
   const [price, setPrice] = useState(initialProduct ? String(initialProduct.price) : '')
   const [stock, setStock] = useState(initialProduct ? String(initialProduct.stock) : '')
   const [imageUrl, setImageUrl] = useState(initialProduct?.image ?? '')
-  const [colorsInput, setColorsInput] = useState(initialProduct?.colors.join(', ') ?? '')
+  const [colorsInput, setColorsInput] = useState('')
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [filePreviewUrls, setFilePreviewUrls] = useState<string[]>([])
   const [previewUrls, setPreviewUrls] = useState<string[]>(initialProduct?.imageUrls ?? (initialProduct?.image ? [initialProduct.image] : []))
@@ -523,7 +523,7 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
     event.preventDefault()
     const parsedPrice = Number(price)
     const parsedStock = Number(stock)
-    const colors = parseColors(colorsInput)
+    const colors: string[] = []
     if (!title.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0 || !Number.isInteger(parsedStock) || parsedStock < 0) { setError('Enter a title, a valid price, and a whole-number stock count.'); return }
     const fileError = imageFiles.map(validateProductImageFile).find((message): message is string => Boolean(message))
     if (fileError) { setError(fileError); return }
@@ -585,7 +585,7 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
       finalImageUrls = [...new Set(finalImageUrls)]
       await onSave({ title: title.trim(), description: description.trim(), price: parsedPrice, category, stock: parsedStock, imageUrls: finalImageUrls, colors })
       filePreviewUrls.forEach(URL.revokeObjectURL)
-      setTitle(''); setDescription(''); setPrice(''); setStock(''); setColorsInput(''); setImageUrl(''); setImageFiles([]); setFilePreviewUrls([]); setPreviewUrls([])
+      setTitle(''); setDescription(''); setPrice(''); setStock(''); setImageUrl(''); setImageFiles([]); setFilePreviewUrls([]); setPreviewUrls([])
     } catch (saveError) {
       console.error('[Taj Menna] Product save failed:', saveError)
       let message = describeError(saveError) || 'Could not save this product. Please check the product details and try again.'

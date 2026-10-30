@@ -7,7 +7,7 @@ export type StoreContactSettings = {
 }
 
 export const defaultStoreContactSettings: StoreContactSettings = {
-  whatsapp_number: '',
+  whatsapp_number: '201043939610',
   instagram_url: '',
   facebook_url: '',
   tiktok_url: '',

@@ -65,7 +65,7 @@ const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg
 const PRODUCT_UPLOAD_CONCURRENCY = 3
 const PRODUCT_COLUMNS = 'id,title,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
 const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,discount_amount,coupon_code,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method'
 const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 

@@ -65,7 +65,8 @@ const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg
 const PRODUCT_UPLOAD_CONCURRENCY = 3
 const PRODUCT_COLUMNS = 'id,title,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
 const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,discount_amount,coupon_code,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,order_items(quantity,unit_price,color,products(title,category))'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,discount_amount,coupon_code,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method'
+const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
 function validateProductImageFile(file: File): string | null {
@@ -274,13 +275,18 @@ export default function Page() {
       adminRefreshTimer.current = null
     }
     setMetricsReady(false)
-    const [productResult, orderResult, publishedCount] = await Promise.all([
+    const [productResult, orderResult, orderItemsResult, publishedCount] = await Promise.all([
       loadProductRows(false),
       supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
+      supabase.from('order_items').select(ADMIN_ORDER_ITEMS_COLUMNS),
       supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_published', true),
     ])
     const productRows = productResult.data ?? []
-    const orderRows = orderResult.data ?? []
+    const orderItems = orderItemsResult.data ?? []
+    const orderRows = (orderResult.data ?? []).map((order) => ({
+      ...order,
+      order_items: orderItems.filter((item) => item.order_id === order.id),
+    }))
     const uniqueCustomers = new Set(orderRows.map((row) => `${row.customer_email ?? ''}|${row.customer_phone ?? ''}`).filter((key) => key !== '|')).size
 
     setMetrics({

@@ -43,3 +43,15 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .product-form label:has(input[placeholder*="black" i]),
 .product-form label:has(input[placeholder*="color" i]),
 .product-form label:has(input[placeholder*="colour" i]) { display: none !important; }
+
+.cart-item{position:relative;max-height:200px;overflow:hidden;animation:cart-item-in .32s ease both;transition:max-height .32s ease,opacity .26s ease,transform .32s ease,padding .32s ease,border-color .32s ease}
+.cart-item-info{flex:1;min-width:0;padding-inline-end:28px}
+.cart-item.removing{max-height:0;opacity:0;transform:translateX(28px);padding-block:0;border-bottom-color:transparent;pointer-events:none}
+[dir="rtl"] .cart-item.removing{transform:translateX(-28px)}
+.cart-remove{position:absolute;top:14px;inset-inline-end:0;display:grid;place-items:center;width:30px;height:30px;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:color .2s ease,background-color .2s ease,border-color .2s ease,transform .2s ease}
+.cart-remove:hover{color:#b3261e;background:rgba(179,38,30,.08);border-color:rgba(179,38,30,.2)}
+.cart-remove:active{transform:scale(.9)}
+.cart-remove:focus-visible{outline:2px solid #b3261e;outline-offset:2px}
+.cart-remove:disabled{cursor:default}
+@keyframes cart-item-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cart-item,.cart-remove{animation:none;transition:none}}

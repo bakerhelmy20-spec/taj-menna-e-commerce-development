@@ -1,7 +1,7 @@
 'use client'
 
 import type { MouseEvent, ReactNode } from 'react'
-import { buildAppWhatsappUrl, buildWebWhatsappUrl, isIOSDevice, sanitizeWhatsappNumber } from '@/lib/whatsapp'
+import { buildWebWhatsappUrl, sanitizeWhatsappNumber } from '@/lib/whatsapp'
 
 const DEFAULT_MESSAGE = 'مرحباً، أريد الاستفسار عن منتجاتكم'
 
@@ -19,13 +19,11 @@ export function WhatsAppButton({ phone, message = DEFAULT_MESSAGE, className, ar
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
+    const whatsappUrl = buildWebWhatsappUrl(cleanPhone, message)
 
-    if (isIOSDevice()) {
-      window.location.href = buildAppWhatsappUrl(cleanPhone, message)
-      return
-    }
-
-    window.open(buildWebWhatsappUrl(cleanPhone, message), '_blank', 'noopener,noreferrer')
+    // Use the canonical HTTPS URL on every device. It lets iOS Safari and in-app browsers
+    // hand off to WhatsApp without relying on the less compatible whatsapp:// scheme.
+    window.location.href = whatsappUrl
   }
 
   return (

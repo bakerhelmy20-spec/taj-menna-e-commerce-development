@@ -18,6 +18,3 @@ export function buildWebWhatsappUrl(phone: string, message: string): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
 }
 
-export function buildAppWhatsappUrl(phone: string, message: string): string {
-  return `whatsapp://send?phone=${phone}&text=${encodeURIComponent(message)}`
-}

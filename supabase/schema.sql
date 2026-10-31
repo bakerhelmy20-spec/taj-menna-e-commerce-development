@@ -119,6 +119,18 @@ create index if not exists orders_created_at_idx on public.orders(created_at des
 create index if not exists order_items_order_id_idx on public.order_items(order_id);
 create index if not exists products_created_at_idx on public.products(created_at desc);
 
+create table if not exists public.coupons (id uuid primary key default gen_random_uuid(), code text not null unique check (code = upper(code)), discount_type text not null check (discount_type in ('percentage','fixed','free_shipping')), discount_value numeric(12,2) not null default 0 check (discount_value >= 0), min_order_amount numeric(12,2) not null default 0 check (min_order_amount >= 0), max_uses integer check (max_uses is null or max_uses > 0), uses_count integer not null default 0 check (uses_count >= 0), expires_at timestamptz, is_active boolean not null default true, created_at timestamptz not null default now());
+alter table public.orders add column if not exists coupon_code text;
+alter table public.orders add column if not exists discount_amount numeric(12,2) not null default 0 check (discount_amount >= 0);
+alter table public.coupons enable row level security;
+drop policy if exists "Public can view active coupons" on public.coupons;
+create policy "Public can view active coupons" on public.coupons for select to anon, authenticated using (is_active = true);
+drop policy if exists "Admins manage coupons" on public.coupons;
+create policy "Admins manage coupons" on public.coupons for all to authenticated using (exists (select 1 from public.profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')) with check (exists (select 1 from public.profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+grant select on public.coupons to anon, authenticated;
+grant insert, update, delete on public.coupons to authenticated;
+grant update on public.orders to authenticated;
+
 create table if not exists public.store_settings (
   id integer primary key check (id = 1),
   whatsapp_phone text not null default '',

@@ -27,7 +27,7 @@ function serviceRoleKey() {
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Courier management is temporarily unavailable. Please try again later.')
+  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: neither TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY nor JWT is configured.')
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
@@ -49,7 +49,16 @@ export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined
 }
 
 export function errorResponse(error: unknown) {
-  if (error instanceof AdminApiError) return Response.json({ error: error.message }, { status: error.status })
-  console.error('[v0] Courier admin API failed:', error)
-  return Response.json({ error: 'Unexpected server error.' }, { status: 500 })
+  if (error instanceof AdminApiError && error.status < 500) {
+    return Response.json({ error: error.message }, { status: error.status })
+  }
+
+  const message = error instanceof Error ? error.message : String(error)
+  console.error('[v0] Courier admin API failed:', message)
+  const status = error instanceof AdminApiError ? error.status : 500
+
+  return Response.json(
+    { error: 'Courier management is temporarily unavailable. Please try again later.' },
+    { status },
+  )
 }

@@ -154,6 +154,12 @@ function isMissingProductColorsColumn(error: unknown) {
   return (code === '42703' || code === 'PGRST204') && typeof message === 'string' && (/products\.colors/i.test(message) || /colors.*schema cache/i.test(message))
 }
 
+function isMissingOrderItemColorColumn(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+  const { code, message } = error as { code?: string; message?: string }
+  return (code === '42703' || code === 'PGRST204') && typeof message === 'string' && (/order_items\.color/i.test(message) || /color.*schema cache/i.test(message))
+}
+
 export default function Page() {
   const { isArabic, t } = useLanguage()
   const ui = { shop: t('shop'), story: t('story'), search: t('search'), collection: t('collection'), bag: t('yourBag'), selection: t('yourSelection'), emptyBag: t('emptyBag'), checkout: t('checkout'), contact: t('contact') }
@@ -406,7 +412,14 @@ export default function Page() {
       const { error: orderError } = await supabase.from('orders').insert(orderPayload)
       if (orderError) { console.error('[v0] Order insert failed:', describeError(orderError)); flash('We could not save your order. Please try again.', 'error'); return }
       const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '' }))
-      const { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
+      let { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
+      // Older deployed schemas may not have the optional color column yet. Retry the
+      // required order fields so checkout remains available while the schema catches up.
+      if (itemsError && isMissingOrderItemColorColumn(itemsError)) {
+        const legacyItemPayload = itemPayload.map(({ color: _color, ...item }) => item)
+        const retry = await supabase.from('order_items').insert(legacyItemPayload)
+        itemsError = retry.error
+      }
       if (itemsError) { console.error('[v0] Order items insert failed:', describeError(itemsError)); flash('We could not save your order items. Please try again.', 'error'); return }
       setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
     } catch (error) {

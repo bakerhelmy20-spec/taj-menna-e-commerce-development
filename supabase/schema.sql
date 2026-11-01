@@ -112,6 +112,16 @@ create policy "Users read own profile" on public.profiles for select to authenti
 -- The 2026 Data API default no longer exposes new public tables automatically.
 grant select on public.products to anon, authenticated;
 grant insert on public.orders, public.order_items to anon, authenticated;
+-- Identity-backed order item IDs require sequence privileges for anonymous checkout inserts.
+do $$
+begin
+  if pg_get_serial_sequence('public.order_items', 'id') is not null then
+    execute format(
+      'grant usage, select on sequence %s to anon, authenticated',
+      pg_get_serial_sequence('public.order_items', 'id')
+    );
+  end if;
+end $$;
 grant select, insert, update, delete on public.products, public.orders, public.order_items, public.profiles to authenticated;
 
 create index if not exists products_category_idx on public.products(category);

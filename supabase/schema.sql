@@ -160,6 +160,26 @@ drop policy if exists "Admins insert store settings" on public.store_settings;
 create policy "Admins insert store settings" on public.store_settings for insert to authenticated with check (exists (select 1 from public.profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
 grant select on public.store_settings to anon, authenticated;
 grant insert, update on public.store_settings to authenticated;
+
+create table if not exists public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id bigint not null references public.products(id) on delete cascade,
+  customer_name text not null,
+  rating smallint not null check (rating between 1 and 5),
+  comment text not null default '',
+  is_approved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.reviews enable row level security;
+drop policy if exists "Public can read approved reviews" on public.reviews;
+create policy "Public can read approved reviews" on public.reviews for select to anon, authenticated using (is_approved = true);
+drop policy if exists "Public can submit pending reviews" on public.reviews;
+create policy "Public can submit pending reviews" on public.reviews for insert to anon, authenticated with check (is_approved = false);
+drop policy if exists "Admins manage reviews" on public.reviews;
+create policy "Admins manage reviews" on public.reviews for all to authenticated using (exists (select 1 from public.profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin')) with check (exists (select 1 from public.profiles where profiles.id = (select auth.uid()) and profiles.role = 'admin'));
+grant select, insert on public.reviews to anon, authenticated;
+grant update, delete on public.reviews to authenticated;
+
 insert into public.store_settings (id) values (1) on conflict (id) do nothing;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

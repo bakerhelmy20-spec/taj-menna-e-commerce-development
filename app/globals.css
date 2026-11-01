@@ -118,3 +118,24 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .courier-contact a{display:inline-flex;align-items:center;gap:6px}
 .courier-collect strong{font-size:20px}
 .courier-status-field{display:flex;flex-direction:column;gap:8px;color:var(--muted);font-size:10px}
+.courier-management{max-width:960px}
+.courier-form-full{grid-column:1/-1}
+.courier-submit{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:12px 20px;border:0;background:#332e2b;color:#fff;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .2s}
+.courier-submit:hover:not(:disabled){background:#4a413c;transform:translateY(-1px)}
+.courier-submit:disabled{opacity:.7;cursor:wait}
+.courier-spin{animation:courier-spin 1s linear infinite}
+@keyframes courier-spin{to{transform:rotate(360deg)}}
+.courier-list{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.courier-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.courier-list-head h3{margin:0;font-size:18px}
+.courier-table{width:100%;min-width:680px}
+.courier-table th,.courier-table td{padding:12px 10px;text-align:start;font-size:12px;vertical-align:middle;border-bottom:1px solid var(--line)}
+.courier-table th{color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.08em}
+.courier-status{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.courier-status.active{background:#eff7ef;color:#285333}
+.courier-status.inactive{background:#fff0ee;color:#8a3028}
+.courier-actions,.courier-reset-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.courier-actions .row-action,.courier-reset-form .row-action{padding:6px 9px;font-size:11px;cursor:pointer}
+.courier-actions .row-action.danger{color:#8a3028;border-color:#edc1ba}
+.courier-reset-form input{min-height:34px;width:150px;padding:6px 10px;border:1px solid var(--line);background:var(--cream);font-size:13px}
+@media (max-width:760px){.courier-management{padding:22px 16px}.courier-management .contact-settings-form{grid-template-columns:1fr}}

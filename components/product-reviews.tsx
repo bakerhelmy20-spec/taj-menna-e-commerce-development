@@ -20,7 +20,10 @@ const REVIEW_SUBMITTED_MESSAGE = 'شكراً لتقييمك! سيتم عرضه �
 
 async function fetchReviewStats(): Promise<ReviewStatsMap> {
   const { data, error } = await supabase.from('reviews').select('product_id, rating').eq('is_approved', true)
-  if (error) throw error
+  if (error) {
+    console.warn('[v0] Review stats load failed:', error)
+    return {}
+  }
   const totals: Record<number, { sum: number; count: number }> = {}
   for (const row of data ?? []) {
     const id = Number(row.product_id)
@@ -100,7 +103,10 @@ export function ProductReviews({ productId }: { productId: number }) {
         .eq('product_id', productId)
         .eq('is_approved', true)
         .order('created_at', { ascending: false })
-      if (queryError) throw queryError
+      if (queryError) {
+        console.warn('[v0] Product reviews load failed:', queryError)
+        return []
+      }
       return (data ?? []) as PublicReview[]
     },
     { revalidateOnFocus: false },

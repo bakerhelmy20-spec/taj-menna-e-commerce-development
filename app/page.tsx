@@ -419,8 +419,10 @@ export default function Page() {
       const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: `${details.phone.trim().replace(/\D/g, '') || 'guest'}@tajmenna.local`, customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, subtotal_amount: subtotalAmount, shipping_fee: shippingFee, coupon_code: details.couponCode || null, discount_amount: discountAmount, total_amount: Math.max(0, subtotalAmount + shippingFee - discountAmount), payment_method: 'Cash on delivery', status: 'Pending' }
       const { error: orderError } = await supabase.from('orders').insert(orderPayload)
       if (orderError) {
-        console.error('[v0] Order insert failed:', { error: describeError(orderError), payloadColumns: Object.keys(orderPayload), orderNumber })
-        flash('We could not save your order. Please try again.', 'error')
+        const errorMessage = describeError(orderError)
+        console.error('SUPABASE ORDER ERROR:', orderError)
+        console.error('[v0] Order insert failed:', { error: errorMessage, payloadColumns: Object.keys(orderPayload), orderNumber })
+        flash(`We could not save your order: ${errorMessage}`, 'error')
         return
       }
       const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '' }))
@@ -433,8 +435,10 @@ export default function Page() {
         itemsError = retry.error
       }
       if (itemsError) {
-        console.error('[v0] Order items insert failed:', { error: describeError(itemsError), payloadColumns: Object.keys(itemPayload[0] ?? {}), itemCount: itemPayload.length, orderId })
-        flash('We could not save your order items. Please try again.', 'error')
+        const errorMessage = describeError(itemsError)
+        console.error('SUPABASE ORDER ERROR:', itemsError)
+        console.error('[v0] Order items insert failed:', { error: errorMessage, payloadColumns: Object.keys(itemPayload[0] ?? {}), itemCount: itemPayload.length, orderId })
+        flash(`We could not save your order items: ${errorMessage}`, 'error')
         return
       }
       setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()

@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { supabaseUrl } from './config'
 
@@ -17,15 +19,15 @@ export class AdminApiError extends Error {
   }
 }
 
-// The connected integration's SUPABASE_SERVICE_ROLE_KEY belongs to a different project,
-// so the Taj Menna project's service role key is stored under its own name.
+// The connected integration's SUPABASE_SERVICE_ROLE_KEY belongs to a different project.
+// Prefer the Taj Menna-specific key; JWT is the configured fallback for the same project.
 function serviceRoleKey() {
-  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY
+  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.JWT?.trim()
 }
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Missing TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY. Add the service role key of the Taj Menna Supabase project in Vars.')
+  if (!key) throw new AdminApiError(503, 'Courier management is temporarily unavailable. Please try again later.')
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 

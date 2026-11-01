@@ -26,13 +26,13 @@ export function Footer() {
   const [whatsappNumber, setWhatsappNumber] = useState('')
   useEffect(() => {
     if (!supabase) return
-    void supabase.from('store_settings').select('whatsapp_phone, instagram_url, facebook_url, tiktok_url').eq('id', 1).maybeSingle().then((result: { data: { whatsapp_phone?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
+    void supabase.from('store_settings').select('whatsapp_number, instagram_url, facebook_url, tiktok_url').eq('id', 1).maybeSingle().then((result: { data: { whatsapp_number?: unknown; instagram_url?: unknown; facebook_url?: unknown; tiktok_url?: unknown } | null; error: unknown }) => { const { data, error } = result
       if (error) {
         console.warn('[v0] Contact settings load failed:', error)
         return
       }
-      if (data) setContact({ whatsapp_number: String(data.whatsapp_phone ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? ''), shipping_cost: contact.shipping_cost })
-      setWhatsappNumber(sanitizeWhatsappNumber(data?.whatsapp_phone))
+      if (data) setContact({ whatsapp_number: String(data.whatsapp_number ?? ''), instagram_url: String(data.instagram_url ?? ''), facebook_url: String(data.facebook_url ?? ''), tiktok_url: String(data.tiktok_url ?? ''), shipping_cost: contact.shipping_cost })
+      setWhatsappNumber(sanitizeWhatsappNumber(data?.whatsapp_number))
     })
   }, [])
   const labels = isArabic ? { tagline: 'ثقة هادئة. جمالك كما هو.', care: 'خدمة العملاء', contact: 'تواصل معنا', faqs: 'الأسئلة الشائعة', delivery: 'التوصيل والاسترجاع', links: 'التسوق والروابط', collection: 'تشكيلتنا', story: 'قصتنا', shipping: 'سياسة الشحن', instagram: 'Taj Menna على إنستغرام', language: 'English', copyright: '© 2026 Taj Menna. جميع الحقوق محفوظة.' } : { tagline: 'Quietly confident. Beautifully you.', care: 'Customer care', contact: 'Contact us', faqs: 'FAQs', delivery: 'Delivery & returns', links: 'Shop & links', collection: 'Shop collection', story: 'Our story', shipping: 'Shipping policy', instagram: 'Taj Menna on Instagram', language: 'العربية', copyright: '© 2026 Taj Menna. All rights reserved.' }

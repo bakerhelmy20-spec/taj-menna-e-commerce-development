@@ -55,6 +55,67 @@ const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
 const FILTERS = ['All', ...COURIER_ORDER_STATUSES] as const
 type Filter = (typeof FILTERS)[number]
 
+function CourierOrderCard({
+  order,
+  isArabic,
+  label,
+  statusOptions,
+  onStatusChange,
+  onView,
+}: {
+  order: CourierOrder
+  isArabic: boolean
+  label: (status: string) => string
+  statusOptions: (current: string) => readonly string[]
+  onStatusChange: (order: CourierOrder, status: string) => void
+  onView: (order: CourierOrder) => void
+}) {
+  return (
+    <article className="courier-mobile-card bg-white rounded-xl p-4 shadow-sm space-y-3 mb-3 border">
+      <div className="courier-card-heading">
+        <h3>{order.orderNumber}</h3>
+      </div>
+      <dl className="courier-card-fields">
+        <div>
+          <dt>{isArabic ? 'العميل' : 'Customer'}</dt>
+          <dd>{order.customer}</dd>
+        </div>
+        <div>
+          <dt>{isArabic ? 'الهاتف' : 'Phone'}</dt>
+          <dd>{order.phone ? <a href={`tel:${order.phone}`}>{order.phone}</a> : '—'}</dd>
+        </div>
+        <div>
+          <dt>{isArabic ? 'منطقة التوصيل' : 'Delivery area'}</dt>
+          <dd>{order.city || '—'}</dd>
+        </div>
+        <div>
+          <dt>{isArabic ? 'التاريخ' : 'Date'}</dt>
+          <dd><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleDateString()}</time></dd>
+        </div>
+      </dl>
+      <div className="courier-card-controls">
+        <label className="courier-status-field">
+          {isArabic ? 'الحالة' : 'Status'}
+          <select
+            className={`status-select status-${order.status.toLowerCase()}`}
+            aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.orderNumber}`}
+            value={order.status}
+            onChange={(event) => onStatusChange(order, event.target.value)}
+          >
+            {statusOptions(order.status).map((status) => (
+              <option key={status} value={status} disabled={!(COURIER_ORDER_STATUSES as readonly string[]).includes(status)}>{label(status)}</option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="row-action courier-card-view" onClick={() => onView(order)} aria-label={`${isArabic ? 'عرض الطلب' : 'View order'} ${order.orderNumber}`}>
+          <Eye size={16} />
+          <span>{isArabic ? 'التفاصيل' : 'View details'}</span>
+        </button>
+      </div>
+    </article>
+  )
+}
+
 const isCashOnDelivery = (payment: string) => !payment || /cash|cod|delivery|الدفع/i.test(payment)
 
 async function fetchCourierOrders(userId: string): Promise<CourierOrder[]> {
@@ -171,7 +232,7 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
   )
 
   return (
-    <section className="admin-layout courier-layout">
+    <section className="admin-layout courier-layout w-full overflow-x-hidden">
       <aside className="admin-sidebar">
         <strong className="courier-brand">TAJ MENNA</strong>
         {sidebar}
@@ -196,7 +257,7 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
         </div>
       )}
 
-      <div className="admin-main">
+      <main className="admin-main courier-main w-full max-w-4xl mx-auto px-4 py-6 overflow-x-hidden">
         <header className="admin-header">
           <button type="button" className="admin-mobile-menu-button" aria-label="Open courier navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}>
             <Menu size={18} />
@@ -228,8 +289,30 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
             </label>
           </div>
 
-          <div className="table-scroll">
-            <table>
+          <section className="courier-mobile-orders md:hidden" aria-label={isArabic ? 'قائمة الطلبات' : 'Order list'}>
+            {error ? (
+              <p className="courier-mobile-message" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.'}</p>
+            ) : isLoading ? (
+              <p className="courier-mobile-message" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</p>
+            ) : visibleOrders.length === 0 ? (
+              <p className="courier-mobile-message" role="status">{isArabic ? 'لا توجد طلبات' : 'No orders found'}</p>
+            ) : (
+              visibleOrders.map((order) => (
+                <CourierOrderCard
+                  key={order.dbId}
+                  order={order}
+                  isArabic={isArabic}
+                  label={label}
+                  statusOptions={statusOptions}
+                  onStatusChange={(selectedOrder, status) => void updateStatus(selectedOrder, status)}
+                  onView={setSelected}
+                />
+              ))
+            )}
+          </section>
+
+          <div className="table-scroll courier-desktop-orders hidden md:block">
+            <table className="courier-table">
               <thead>
                 <tr>
                   <th>{isArabic ? 'الطلب' : 'Order'}</th>
@@ -273,11 +356,11 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
             </table>
           </div>
         </div>
-      </div>
+      </main>
 
       {selected && (
-        <div className="overlay order-overlay" onClick={() => setSelected(null)}>
-          <article className="order-details courier-detail" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
+        <div className="overlay order-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto" onClick={() => setSelected(null)}>
+          <article className="order-details courier-detail w-full max-w-lg bg-white rounded-2xl p-6 shadow-xl relative" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setSelected(null)} aria-label="Close order details"><X /></button>
             <span className="eyebrow">{isArabic ? 'تفاصيل التوصيل' : 'DELIVERY DETAILS'}</span>
             <h2 id="courier-order-title">{selected.orderNumber}</h2>

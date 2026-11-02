@@ -19,15 +19,22 @@ export class AdminApiError extends Error {
   }
 }
 
-// The connected integration's SUPABASE_SERVICE_ROLE_KEY belongs to a different project.
-// Prefer the Taj Menna-specific key; JWT is the configured fallback for the same project.
 function serviceRoleKey() {
-  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.JWT?.trim()
+  return (
+    process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY?.trim()
+  )
 }
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: neither TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY nor JWT is configured.')
+  if (!key) {
+    throw new AdminApiError(
+      503,
+      'Missing Supabase admin credentials: configure TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_ROLE_KEY, or NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY.',
+    )
+  }
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
@@ -57,8 +64,5 @@ export function errorResponse(error: unknown) {
   console.error('[v0] Courier admin API failed:', message)
   const status = error instanceof AdminApiError ? error.status : 500
 
-  return Response.json(
-    { error: 'Courier management is temporarily unavailable. Please try again later.' },
-    { status },
-  )
+  return Response.json({ error: message }, { status })
 }

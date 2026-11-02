@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     })
     if (createError || !created.user) {
       const duplicate = createError?.status === 422 || /already/i.test(createError?.message ?? '')
-      throw new AdminApiError(duplicate ? 409 : 500, duplicate ? 'An account with this email already exists.' : `Could not create auth user: ${createError?.message ?? 'unknown error'}`)
+      throw new AdminApiError(duplicate ? 409 : 500, createError?.message ?? 'Supabase did not return a created user.')
     }
 
     const userId = created.user.id
@@ -66,8 +66,7 @@ export async function POST(request: Request) {
     }
     if (profileError) {
       await admin.auth.admin.deleteUser(userId)
-      const invalidRole = profileError.code === '22P02'
-      throw new AdminApiError(500, invalidRole ? "The profiles.role column does not accept 'courier'. Run scripts/courier-accounts.sql in the Supabase SQL editor." : `Could not save courier profile: ${profileError.message}`)
+      throw new AdminApiError(500, profileError.message)
     }
 
     const courier: CourierAccount = { id: userId, email, full_name: fullName, phone, is_active: true, created_at: created.user.created_at, last_sign_in_at: null }

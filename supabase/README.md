@@ -20,9 +20,11 @@ The app uses the public Supabase URL and publishable/anon key. Copy the values f
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
 ```
 
 The app also accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restart the Next.js dev server after changing environment variables.
+Courier account management requires a server-side service-role key. It checks `TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY`, then `SUPABASE_SERVICE_ROLE_KEY`, then `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY`. Keep service-role keys private and never use a real service-role key with a `NEXT_PUBLIC_` name.
 
 ## 3. Where credentials live
 - Project URL: **Project Settings → API → Project URL**.

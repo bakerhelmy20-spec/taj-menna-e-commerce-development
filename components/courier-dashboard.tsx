@@ -88,7 +88,7 @@ async function fetchCourierOrders(): Promise<CourierOrder[]> {
   })
 }
 
-export function CourierDashboard({ email, isArabic, onSignOut, onBack }: { email?: string; isArabic: boolean; onSignOut: () => void; onBack: () => void }) {
+export function CourierDashboard({ email, isArabic, onSignOut }: { email?: string; isArabic: boolean; onSignOut: () => void }) {
   const { data: orders = [], error, isLoading, mutate } = useSWR('courier-orders', fetchCourierOrders, { revalidateOnFocus: true })
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
@@ -154,9 +154,6 @@ export function CourierDashboard({ email, isArabic, onSignOut, onBack }: { email
           {isArabic ? 'الطلبات' : 'Orders'}
         </button>
       </nav>
-      <button type="button" className="store-link" onClick={onBack}>
-        {isArabic ? 'العودة للمتجر' : 'Back to storefront'}
-      </button>
       <button type="button" className="store-link" onClick={onSignOut}>
         <X size={16} /> {isArabic ? 'تسجيل الخروج' : 'Sign out securely'}
       </button>

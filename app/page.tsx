@@ -285,6 +285,14 @@ export default function Page() {
   )
 
   useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search)
+    const isCourierRoute = window.location.pathname === '/courier' || searchParams.get('staff') === 'courier'
+    if (!isCourierRoute) return
+    document.body.classList.add('courier-app-route')
+    return () => document.body.classList.remove('courier-app-route')
+  }, [])
+
+  useEffect(() => {
     const client = supabase
     const adminRoute = isAdminPath(window.location.pathname, window.location.search)
     setIsAdminRoute(adminRoute)

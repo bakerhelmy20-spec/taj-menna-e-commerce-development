@@ -1,11 +1,49 @@
 import { createSignupClient, errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
 
-type ProfileRow = { id: string; email?: string | null; role: string; created_at?: string | null; full_name?: string | null; phone?: string | null }
+type ProfileRow = {
+  id: string
+  role: string
+  email?: string | null
+  full_name?: string | null
+  name?: string | null
+  phone?: string | null
+  created_at?: string | null
+}
 
 const isMissingColumn = (code?: string) => code === '42703' || code === 'PGRST204'
+const courierProfileSelections = [
+  'id,email,role,created_at,full_name,phone',
+  'id,email,role,created_at,full_name',
+  'id,email,role,created_at,name,phone',
+  'id,email,role,created_at,name',
+  'id,email,role,created_at',
+  'id,email,role',
+  'id,role,name',
+  'id,role,full_name',
+  'id,role',
+]
+
+async function loadCourierProfiles(userClient: SupabaseClient): Promise<ProfileRow[]> {
+  for (const columns of courierProfileSelections) {
+    const { data, error } = await userClient
+      .schema('public').from('profiles')
+      .select(columns)
+      .eq('role', 'courier')
+
+    if (!error) {
+      return ((data ?? []) as unknown as ProfileRow[]).sort((left, right) =>
+        (right.created_at ?? '').localeCompare(left.created_at ?? ''),
+      )
+    }
+    if (!isMissingColumn(error.code)) throw new AdminApiError(500, 'Could not load courier accounts.')
+  }
+
+  throw new AdminApiError(500, 'Could not load courier accounts.')
+}
 
 function signUpError(error: { code?: string; message: string; status?: number }) {
   const code = error.code?.toLowerCase() ?? ''
@@ -34,26 +72,7 @@ function emailRedirectTo(request: Request) {
 export async function GET(request: Request) {
   try {
     const { admin, userClient, hasServiceRole } = await requireAdmin(request, { serviceRole: 'optional' })
-    let profiles: ProfileRow[]
-
-    const extendedResult = await userClient
-      .schema('public').from('profiles')
-      .select('id,email,role,created_at,full_name,phone')
-      .eq('role', 'courier')
-      .order('created_at', { ascending: false })
-
-    if (extendedResult.error && isMissingColumn(extendedResult.error.code)) {
-      const fallbackResult = await userClient
-        .schema('public').from('profiles')
-        .select('id,email,role,created_at')
-        .eq('role', 'courier')
-        .order('created_at', { ascending: false })
-      if (fallbackResult.error) throw new AdminApiError(500, 'Could not load courier accounts.')
-      profiles = (fallbackResult.data ?? []) as ProfileRow[]
-    } else {
-      if (extendedResult.error) throw new AdminApiError(500, 'Could not load courier accounts.')
-      profiles = (extendedResult.data ?? []) as ProfileRow[]
-    }
+    const profiles = await loadCourierProfiles(userClient)
 
     const couriers: CourierAccount[] = await Promise.all(profiles.map(async profile => {
       let user: Awaited<ReturnType<typeof admin.auth.admin.getUserById>>['data']['user'] = null
@@ -62,12 +81,14 @@ export async function GET(request: Request) {
         if (authError) console.error('[v0] Could not load courier Auth metadata:', authError.message)
         user = authData?.user ?? null
       }
-      const metadata = (user?.user_metadata ?? {}) as { full_name?: string; phone?: string }
+      const metadata = (user?.user_metadata ?? {}) as { full_name?: string; name?: string; display_name?: string; phone?: string }
+      const email = profile.email?.trim() || user?.email?.trim() || ''
+      const fullName = profile.full_name?.trim() || profile.name?.trim() || metadata.full_name?.trim() || metadata.name?.trim() || metadata.display_name?.trim() || email
       return {
         id: profile.id,
-        email: profile.email ?? user?.email ?? '',
-        full_name: profile.full_name ?? metadata.full_name ?? '',
-        phone: profile.phone ?? metadata.phone ?? '',
+        email,
+        full_name: fullName,
+        phone: profile.phone?.trim() || metadata.phone?.trim() || '',
         is_active: user ? isUserActive(user) : null,
         created_at: profile.created_at ?? user?.created_at ?? null,
         last_sign_in_at: user?.last_sign_in_at ?? null,

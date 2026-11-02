@@ -167,8 +167,8 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
                   <tr><td colSpan={5} className="empty-table">{t('لا توجد حسابات شحن بعد', 'No courier accounts yet')}</td></tr>
                 ) : couriers.map(courier => (
                   <tr key={courier.id}>
-                    <td><strong>{courier.full_name || '—'}</strong></td>
-                    <td dir="ltr">{courier.email}</td>
+                    <td><strong>{courier.full_name?.trim() || courier.email?.trim() || '—'}</strong></td>
+                    <td dir="ltr">{courier.email?.trim() || '—'}</td>
                     <td dir="ltr">{courier.phone || '—'}</td>
                     <td>
                       <span className={`courier-status ${courier.is_active === null ? 'unknown' : courier.is_active ? 'active' : 'inactive'}`}>

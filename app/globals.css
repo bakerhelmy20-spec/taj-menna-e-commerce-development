@@ -282,6 +282,8 @@ body.courier-app-route .app-shell{min-height:100dvh}
 }
 
 .admin-layout{
+  display:block;
+  position:relative;
   width:100%;
   min-width:0;
   max-width:100%;
@@ -289,14 +291,24 @@ body.courier-app-route .app-shell{min-height:100dvh}
   overflow-x:hidden;
 }
 .admin-layout>.admin-sidebar{
-  flex:0 0 230px;
+  position:fixed;
+  top:114px;
+  bottom:0;
+  inset-inline-start:0;
+  z-index:30;
+  width:16rem;
+  height:auto;
+  flex:none;
   min-width:0;
+  overflow-y:auto;
 }
 .admin-layout>.admin-main{
-  flex:1 1 0;
   width:100%;
+  max-width:1400px;
   min-width:0;
+  min-height:100vh;
   margin-inline:auto;
+  padding:24px 24px 24px 16rem;
   overflow-x:hidden;
 }
 .admin-mobile-menu-button{display:none}
@@ -309,11 +321,12 @@ body.courier-app-route .app-shell{min-height:100dvh}
   overscroll-behavior:contain;
 }
 .settings-stack{
+  display:flex;
+  flex-direction:column;
   width:100%;
   max-width:64rem;
   min-width:0;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:24px;
+  gap:16px;
 }
 .settings-stack .contact-settings-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .settings-stack input,
@@ -365,10 +378,13 @@ body.courier-app-route .app-shell{min-height:100dvh}
     color:var(--rose);
   }
   .admin-mobile-overlay{
+    position:fixed;
+    inset:0;
     display:flex;
     align-items:stretch;
     justify-content:flex-start;
     z-index:40;
+    background:rgba(0,0,0,.5);
     overscroll-behavior:contain;
   }
   .admin-mobile-drawer{height:100%;width:min(86vw,320px)}
@@ -388,17 +404,21 @@ body.courier-app-route .app-shell{min-height:100dvh}
     width:100%;
     justify-content:flex-end;
   }
-  .settings-stack{grid-template-columns:minmax(0,1fr);gap:24px}
+  .settings-stack{gap:16px}
   .settings-stack>.contact-settings-card,
   .settings-stack>.courier-management{grid-column:1/-1}
   .settings-stack>.settings-card{padding:20px 16px}
-  .settings-stack .contact-settings-form{grid-template-columns:minmax(0,1fr);gap:24px}
+  .settings-stack .contact-settings-form{grid-template-columns:minmax(0,1fr);gap:16px}
   .settings-stack input,
   .settings-stack textarea,
   .settings-stack select{font-size:16px}
 }
 
 @media(min-width:768px){
+  .admin-layout>.admin-sidebar{display:flex}
   .admin-mobile-menu-button,
   .admin-mobile-overlay{display:none}
+  .admin-head-actions{display:flex}
+  html[dir="rtl"] .admin-layout>.admin-sidebar{border-right:0;border-left:1px solid var(--line)}
+  html[dir="rtl"] .admin-layout>.admin-main{padding:24px 16rem 24px 24px}
 }

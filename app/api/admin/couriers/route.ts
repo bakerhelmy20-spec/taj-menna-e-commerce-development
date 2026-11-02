@@ -1,33 +1,79 @@
-import { errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
+import { createSignupClient, errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
 
-type ProfileRow = { id: string; email: string; role: string; created_at?: string | null; full_name?: string | null; phone?: string | null }
+type ProfileRow = { id: string; email?: string | null; role: string; created_at?: string | null; full_name?: string | null; phone?: string | null }
 
 const isMissingColumn = (code?: string) => code === '42703' || code === 'PGRST204'
 
+function signUpError(error: { code?: string; message: string; status?: number }) {
+  const code = error.code?.toLowerCase() ?? ''
+  console.error('[v0] Courier sign-up failed:', { status: error.status, code })
+
+  if (error.status === 429 || code.includes('rate_limit')) {
+    return new AdminApiError(429, 'Supabase sign-up is temporarily rate-limited. Wait a moment and try again.')
+  }
+  if (code === 'weak_password') return new AdminApiError(400, 'Password does not meet Supabase requirements.')
+  if (code === 'email_address_invalid') return new AdminApiError(400, 'Enter a valid email address.')
+  if (code === 'email_not_authorized') {
+    return new AdminApiError(400, 'Supabase email delivery is not enabled for this recipient. Configure an allowed sender or SMTP provider.')
+  }
+  if (error.status === 422 || code === 'email_exists' || code === 'user_already_exists' || /already/i.test(error.message)) {
+    return new AdminApiError(409, 'An account with this email already exists.')
+  }
+  if (code === 'signup_disabled') return new AdminApiError(403, 'Email sign-up is disabled for this Supabase project.')
+  return new AdminApiError(500, 'Could not create the courier account. Please try again.')
+}
+
+function emailRedirectTo(request: Request) {
+  return process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL?.trim()
+    || new URL('/auth/callback?next=%2Fadmin%2Flogin', request.url).toString()
+}
+
 export async function GET(request: Request) {
   try {
-    const { admin } = await requireAdmin(request)
-    const { data, error } = await admin.from('profiles').select('*').eq('role', 'courier').order('created_at', { ascending: false })
-    if (error) throw new AdminApiError(500, `Could not load couriers: ${error.message}`)
-    const profiles = (data ?? []) as ProfileRow[]
+    const { admin, userClient, hasServiceRole } = await requireAdmin(request, { serviceRole: 'optional' })
+    let profiles: ProfileRow[]
+
+    const extendedResult = await userClient
+      .from('profiles')
+      .select('id,email,role,created_at,full_name,phone')
+      .eq('role', 'courier')
+      .order('created_at', { ascending: false })
+
+    if (extendedResult.error && isMissingColumn(extendedResult.error.code)) {
+      const fallbackResult = await userClient
+        .from('profiles')
+        .select('id,email,role,created_at')
+        .eq('role', 'courier')
+        .order('created_at', { ascending: false })
+      if (fallbackResult.error) throw new AdminApiError(500, 'Could not load courier accounts.')
+      profiles = (fallbackResult.data ?? []) as ProfileRow[]
+    } else {
+      if (extendedResult.error) throw new AdminApiError(500, 'Could not load courier accounts.')
+      profiles = (extendedResult.data ?? []) as ProfileRow[]
+    }
+
     const couriers: CourierAccount[] = await Promise.all(profiles.map(async profile => {
-      const { data: authData } = await admin.auth.admin.getUserById(profile.id)
-      const user = authData?.user
+      let user: Awaited<ReturnType<typeof admin.auth.admin.getUserById>>['data']['user'] = null
+      if (hasServiceRole) {
+        const { data: authData, error: authError } = await admin.auth.admin.getUserById(profile.id)
+        if (authError) console.error('[v0] Could not load courier Auth metadata:', authError.message)
+        user = authData?.user ?? null
+      }
       const metadata = (user?.user_metadata ?? {}) as { full_name?: string; phone?: string }
       return {
         id: profile.id,
         email: profile.email ?? user?.email ?? '',
         full_name: profile.full_name ?? metadata.full_name ?? '',
         phone: profile.phone ?? metadata.phone ?? '',
-        is_active: user ? isUserActive(user) : false,
+        is_active: user ? isUserActive(user) : null,
         created_at: profile.created_at ?? user?.created_at ?? null,
         last_sign_in_at: user?.last_sign_in_at ?? null,
       }
     }))
-    return Response.json({ couriers })
+    return Response.json({ couriers, authManagementAvailable: hasServiceRole })
   } catch (error) {
     return errorResponse(error)
   }
@@ -35,7 +81,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { admin } = await requireAdmin(request)
+    const { userClient } = await requireAdmin(request, { serviceRole: 'none' })
     const body = (await request.json().catch(() => null)) as { fullName?: unknown; email?: unknown; password?: unknown; phone?: unknown } | null
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : ''
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
@@ -47,43 +93,50 @@ export async function POST(request: Request) {
     if (password.length < 8 || password.length > 72) throw new AdminApiError(400, 'Password must be 8–72 characters.')
     if (phone && !PHONE_PATTERN.test(phone)) throw new AdminApiError(400, 'Enter a valid phone number.')
 
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
+    const signupClient = createSignupClient()
+    const { data: created, error: createError } = await signupClient.auth.signUp({
       email,
       password,
-      email_confirm: true,
-      user_metadata: { full_name: fullName, phone: phone || null, role: 'courier' },
+      options: {
+        emailRedirectTo: emailRedirectTo(request),
+        data: { full_name: fullName, phone: phone || null },
+      },
     })
-    if (createError || !created.user) {
-      if (createError) console.error('[v0] Courier Auth user creation failed:', createError)
-      const duplicate = createError?.status === 422 || /already/i.test(createError?.message ?? '')
-      const message = createError
-        ? duplicate
-          ? 'An account with this email already exists.'
-          : `Could not create auth user: ${createError.message}`
-        : 'Supabase Auth returned no user after createUser completed.'
-      throw new AdminApiError(duplicate ? 409 : 500, message)
+    if (createError) throw signUpError(createError)
+    if (!created.user || created.user.identities?.length === 0) {
+      throw new AdminApiError(409, 'An account with this email already exists or could not be created.')
     }
 
     const userId = created.user.id
     const baseProfile = { id: userId, email, role: 'courier' }
-    let { error: profileError } = await admin.from('profiles').upsert({ ...baseProfile, full_name: fullName, phone: phone || null }, { onConflict: 'id' })
+    let { error: profileError } = await userClient.from('profiles').upsert(
+      { ...baseProfile, full_name: fullName, phone: phone || null },
+      { onConflict: 'id' },
+    )
     if (profileError && isMissingColumn(profileError.code)) {
-      ;({ error: profileError } = await admin.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
+      ;({ error: profileError } = await userClient.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
     }
     if (profileError) {
-      console.error('[v0] Courier profile upsert failed:', profileError)
-      try {
-        const { error: rollbackError } = await admin.auth.admin.deleteUser(userId)
-        if (rollbackError) console.error('[v0] Failed to roll back courier Auth user after profile upsert failure:', rollbackError)
-      } catch (rollbackError) {
-        console.error('[v0] Failed to roll back courier Auth user after profile upsert failure:', rollbackError)
-      }
+      console.error('[v0] Courier profile upsert failed:', { code: profileError.code, message: profileError.message })
       const invalidRole = profileError.code === '22P02'
-      throw new AdminApiError(500, invalidRole ? "The profiles.role column does not accept 'courier'. Run scripts/courier-accounts.sql in the Supabase SQL editor." : `Could not save courier profile: ${profileError.message}`)
+      throw new AdminApiError(
+        500,
+        invalidRole
+          ? "The profiles.role column does not accept 'courier'."
+          : 'Could not assign the courier role. Check the admin-only courier provisioning policy.',
+      )
     }
 
-    const courier: CourierAccount = { id: userId, email, full_name: fullName, phone, is_active: true, created_at: created.user.created_at, last_sign_in_at: null }
-    return Response.json({ courier }, { status: 201 })
+    const courier: CourierAccount = {
+      id: userId,
+      email,
+      full_name: fullName,
+      phone,
+      is_active: created.session ? true : null,
+      created_at: created.user.created_at,
+      last_sign_in_at: null,
+    }
+    return Response.json({ courier, emailConfirmationRequired: !created.session }, { status: 201 })
   } catch (error) {
     return errorResponse(error)
   }

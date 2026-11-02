@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { Buffer } from 'node:buffer'
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { supabaseUrl } from './config'
 
@@ -19,15 +20,39 @@ export class AdminApiError extends Error {
   }
 }
 
-// Courier provisioning uses Auth admin APIs and must bypass profiles RLS. Use only the
-// service-role key paired with this app's Supabase project; a generic JWT may target another project.
+// Courier provisioning uses Auth admin APIs and must bypass profiles RLS. Only accept
+// service-role JWTs whose embedded project ref matches this app's Supabase project.
+function isServiceRoleKeyForAppProject(value: string | undefined): value is string {
+  const key = value?.trim()
+  if (!key) return false
+
+  const [, encodedPayload, signature] = key.split('.')
+  if (!encodedPayload || !signature) return false
+
+  try {
+    const claims = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as { role?: unknown; ref?: unknown }
+    const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
+    return claims.role === 'service_role' && claims.ref === projectRef
+  } catch {
+    return false
+  }
+}
+
 function serviceRoleKey() {
-  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim()
+  const candidates = [
+    process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY,
+    process.env.JWT,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+  ]
+  return candidates.find(isServiceRoleKeyForAppProject)?.trim()
 }
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY is required for courier account administration.')
+  if (!key) {
+    const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
+    throw new AdminApiError(503, `Courier account creation is unavailable. Configure TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY, or a JWT/SUPABASE_SERVICE_ROLE_KEY for Supabase project ${projectRef}, then restart or redeploy the server runtime.`)
+  }
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 

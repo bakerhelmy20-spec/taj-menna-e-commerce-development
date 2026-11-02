@@ -37,14 +37,14 @@ export async function GET(request: Request) {
     let profiles: ProfileRow[]
 
     const extendedResult = await userClient
-      .from('profiles')
+      .schema('public').from('profiles')
       .select('id,email,role,created_at,full_name,phone')
       .eq('role', 'courier')
       .order('created_at', { ascending: false })
 
     if (extendedResult.error && isMissingColumn(extendedResult.error.code)) {
       const fallbackResult = await userClient
-        .from('profiles')
+        .schema('public').from('profiles')
         .select('id,email,role,created_at')
         .eq('role', 'courier')
         .order('created_at', { ascending: false })
@@ -74,6 +74,54 @@ export async function GET(request: Request) {
       }
     }))
     return Response.json({ couriers, authManagementAvailable: hasServiceRole })
+  } catch (error) {
+    return errorResponse(error)
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const { admin } = await requireAdmin(request, { serviceRole: 'optional' })
+    const body = (await request.json().catch(() => null)) as { action?: unknown; orderId?: unknown; courierId?: unknown } | null
+    if (body?.action !== 'assign_order') throw new AdminApiError(400, 'Unknown courier action.')
+
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : ''
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+      throw new AdminApiError(400, 'A valid order ID is required.')
+    }
+    if (!Object.prototype.hasOwnProperty.call(body, 'courierId')) {
+      throw new AdminApiError(400, 'Courier ID is required; use null to unassign.')
+    }
+
+    const courierId = body.courierId === null || (typeof body.courierId === 'string' && body.courierId.trim() === '')
+      ? null
+      : typeof body.courierId === 'string' ? body.courierId.trim() : ''
+    if (courierId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(courierId)) {
+      throw new AdminApiError(400, 'A valid courier UUID is required.')
+    }
+
+    if (courierId) {
+      const { data: courier, error: courierError } = await admin.schema('public').from('profiles')
+        .select('id')
+        .eq('id', courierId)
+        .eq('role', 'courier')
+        .maybeSingle()
+      if (courierError) throw new AdminApiError(500, 'Could not verify the courier account.')
+      if (!courier) throw new AdminApiError(400, 'The selected account is not a courier.')
+    }
+
+    const { data: order, error: assignmentError } = await admin.schema('public').from('orders')
+      .update({ courier_id: courierId })
+      .eq('id', orderId)
+      .select('id,courier_id')
+      .maybeSingle()
+    if (assignmentError) {
+      console.error('[v0] Courier order assignment failed:', { code: assignmentError.code })
+      throw new AdminApiError(500, 'Could not update the courier assignment.')
+    }
+    if (!order) throw new AdminApiError(404, 'Order not found.')
+
+    return Response.json({ order })
   } catch (error) {
     return errorResponse(error)
   }
@@ -109,12 +157,12 @@ export async function POST(request: Request) {
 
     const userId = created.user.id
     const baseProfile = { id: userId, email, role: 'courier' }
-    let { error: profileError } = await userClient.from('profiles').upsert(
+    let { error: profileError } = await userClient.schema('public').from('profiles').upsert(
       { ...baseProfile, full_name: fullName, phone: phone || null },
       { onConflict: 'id' },
     )
     if (profileError && isMissingColumn(profileError.code)) {
-      ;({ error: profileError } = await userClient.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
+      ;({ error: profileError } = await userClient.schema('public').from('profiles').upsert(baseProfile, { onConflict: 'id' }))
     }
     if (profileError) {
       console.error('[v0] Courier profile upsert failed:', { code: profileError.code, message: profileError.message })

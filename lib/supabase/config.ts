@@ -1,11 +1,52 @@
-const TAJ_MENNA_SUPABASE_URL = 'https://rbbvpnoawqlpghksoqmc.supabase.co'
-const TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
+const APP_PROJECT_REF = 'rbbvpnoawqlpghksoqmc'
+const APP_SUPABASE_URL = `https://${APP_PROJECT_REF}.supabase.co`
+const APP_PUBLISHABLE_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
 
-// The URL and key must belong to the same Supabase project. The connected integration's
-// NEXT_PUBLIC_SUPABASE_URL points at a different (empty) project, so it is intentionally not used here.
-// `process.env.Key_2` is server-only; the browser falls through to the identical publishable literal.
-export const supabaseUrl = TAJ_MENNA_SUPABASE_URL
-export const supabaseAnonKey = process.env.Key_2 || TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY
+function isAppProjectUrl(value: string | undefined): value is string {
+  if (!value) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.hostname === `${APP_PROJECT_REF}.supabase.co`
+  } catch {
+    return false
+  }
+}
+
+function isAppProjectPublicKey(value: string | undefined) {
+  const key = value?.trim()
+  if (!key) return false
+  if (key.startsWith('sb_publishable_')) {
+    return key === APP_PUBLISHABLE_KEY || isAppProjectUrl(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim())
+  }
+
+  const [, encodedPayload, signature] = key.split('.')
+  if (!encodedPayload || !signature) return false
+
+  try {
+    const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
+    const claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as { role?: unknown; ref?: unknown }
+    return claims.role === 'anon' && claims.ref === APP_PROJECT_REF
+  } catch {
+    return false
+  }
+}
+
+const environmentSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+const publicKeyCandidates = [
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  process.env.SUPABASE_ANON_KEY,
+  process.env.SUPABASE_PUBLISHABLE_KEY,
+  process.env.Key_2,
+]
+
+// Only accept environment values that belong to the app project; this prevents the empty connected project from receiving app traffic.
+export const supabaseUrl = isAppProjectUrl(environmentSupabaseUrl) ? new URL(environmentSupabaseUrl).origin : APP_SUPABASE_URL
+export const supabaseAnonKey = publicKeyCandidates.find(isAppProjectPublicKey)?.trim() ?? APP_PUBLISHABLE_KEY
+
+if (environmentSupabaseUrl && !isAppProjectUrl(environmentSupabaseUrl) && process.env.NODE_ENV !== 'production') {
+  console.warn('[v0] Ignoring a Supabase URL that does not match the app project.')
+}
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error('Missing Supabase environment variables.')

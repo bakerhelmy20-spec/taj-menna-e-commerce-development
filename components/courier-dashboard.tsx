@@ -47,7 +47,7 @@ const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title)'
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
   Processing: { en: 'Processing', ar: 'قيد التجهيز' },
-  Shipped: { en: 'Shipped', ar: 'تم الشحن' },
+  Shipped: { en: 'In Transit', ar: 'قيد التوصيل' },
   Delivered: { en: 'Delivered', ar: 'تم التوصيل' },
   Cancelled: { en: 'Cancelled', ar: 'ملغي' },
 }
@@ -57,14 +57,24 @@ type Filter = (typeof FILTERS)[number]
 
 const isCashOnDelivery = (payment: string) => !payment || /cash|cod|delivery|الدفع/i.test(payment)
 
-async function fetchCourierOrders(): Promise<CourierOrder[]> {
-  const [ordersResult, itemsResult] = await Promise.all([
-    supabase.from('orders').select(COURIER_ORDER_COLUMNS).order('created_at', { ascending: false }),
-    supabase.from('order_items').select(COURIER_ITEM_COLUMNS),
-  ])
-  if (ordersResult.error) throw new Error(ordersResult.error.message)
+async function fetchCourierOrders(userId: string): Promise<CourierOrder[]> {
+  const { data: orderData, error: orderError } = await supabase
+    .schema('public')
+    .from('orders')
+    .select(COURIER_ORDER_COLUMNS)
+    .eq('courier_id', userId)
+    .order('created_at', { ascending: false })
+  if (orderError) throw new Error(orderError.message)
+
+  const rows = (orderData ?? []) as OrderRow[]
+  const orderIds = rows.map((row) => row.id)
+  const itemsResult = orderIds.length
+    ? await supabase.schema('public').from('order_items').select(COURIER_ITEM_COLUMNS).in('order_id', orderIds)
+    : { data: [], error: null }
+  if (itemsResult.error) throw new Error(itemsResult.error.message)
   const items = (itemsResult.data ?? []) as ItemRow[]
-  return ((ordersResult.data ?? []) as OrderRow[]).map((row) => {
+
+  return rows.map((row) => {
     const payment = row.payment_method ?? ''
     return {
       dbId: row.id,
@@ -88,8 +98,8 @@ async function fetchCourierOrders(): Promise<CourierOrder[]> {
   })
 }
 
-export function CourierDashboard({ email, isArabic, onSignOut }: { email?: string; isArabic: boolean; onSignOut: () => void }) {
-  const { data: orders = [], error, isLoading, mutate } = useSWR('courier-orders', fetchCourierOrders, { revalidateOnFocus: true })
+export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userId: string; email?: string; isArabic: boolean; onSignOut: () => void }) {
+  const { data: orders = [], error, isLoading, mutate } = useSWR<CourierOrder[]>(userId ? `courier-orders:${userId}` : null, () => fetchCourierOrders(userId), { revalidateOnFocus: true, refreshInterval: 30_000 })
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<CourierOrder | null>(null)
@@ -97,11 +107,11 @@ export function CourierDashboard({ email, isArabic, onSignOut }: { email?: strin
 
   useEffect(() => {
     const channel = supabase
-      .channel('courier-orders-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => void mutate())
+      .channel(`courier-orders-live-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `courier_id=eq.${userId}` }, () => void mutate())
       .subscribe()
     return () => void supabase.removeChannel(channel)
-  }, [mutate])
+  }, [mutate, userId])
 
   const label = (status: string) => (isArabic ? STATUS_LABELS[status]?.ar : STATUS_LABELS[status]?.en) ?? status
 
@@ -129,7 +139,7 @@ export function CourierDashboard({ email, isArabic, onSignOut }: { email?: strin
     try {
       await mutate(
         async () => {
-          const { data, error: updateError } = await supabase.from('orders').update({ status }).eq('id', order.dbId).select('id').maybeSingle()
+          const { data, error: updateError } = await supabase.schema('public').from('orders').update({ status }).eq('id', order.dbId).eq('courier_id', userId).select('id').maybeSingle()
           if (updateError) throw new Error(updateError.message)
           if (!data) throw new Error('Not permitted to update this order.')
           return optimistic

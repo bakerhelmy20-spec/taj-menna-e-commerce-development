@@ -114,7 +114,7 @@ export async function requireAdmin(request: Request, options: { serviceRole?: Se
     throw new AdminApiError(401, 'Admin session is invalid or expired.')
   }
 
-  const { data: profile, error: profileError } = await userClient.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
+  const { data: profile, error: profileError } = await userClient.schema('public').from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
   if (profileError) {
     console.error('[v0] Could not read admin role from profiles:', profileError.message)
     throw new AdminApiError(500, 'Could not verify admin role.')

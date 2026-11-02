@@ -280,3 +280,125 @@ body.courier-app-route .app-shell{min-height:100dvh}
   .courier-card-controls{grid-template-columns:minmax(0,1fr)}
   .courier-card-view{width:100%}
 }
+
+.admin-layout{
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:100dvh;
+  overflow-x:hidden;
+}
+.admin-layout>.admin-sidebar{
+  flex:0 0 230px;
+  min-width:0;
+}
+.admin-layout>.admin-main{
+  flex:1 1 0;
+  width:100%;
+  min-width:0;
+  margin-inline:auto;
+  overflow-x:hidden;
+}
+.admin-mobile-menu-button{display:none}
+.admin-mobile-overlay{display:none}
+.admin-mobile-drawer{
+  width:min(86vw,20rem);
+  max-width:100vw;
+  min-height:100dvh;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.settings-stack{
+  width:100%;
+  max-width:64rem;
+  min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:24px;
+}
+.settings-stack .contact-settings-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.settings-stack input,
+.settings-stack textarea,
+.settings-stack select{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.settings-stack textarea{min-height:6rem;resize:vertical;overflow-wrap:anywhere}
+.settings-stack .dark-button,
+.settings-stack .courier-submit{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:44px;
+  box-sizing:border-box;
+  justify-content:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.4;
+}
+.settings-stack .settings-card-head,
+.settings-stack .settings-card-head>div{min-width:0}
+
+@media(max-width:767px){
+  .admin-layout{display:block;min-height:100dvh}
+  .admin-layout>.admin-sidebar{display:none}
+  .admin-layout>.admin-main{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    margin:0;
+    padding:24px 16px;
+    overflow-x:hidden;
+  }
+  .admin-mobile-menu-button{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:none;
+    width:44px;
+    height:44px;
+    min-width:44px;
+    border:1px solid var(--line);
+    border-radius:50%;
+    background:var(--paper);
+    color:var(--rose);
+  }
+  .admin-mobile-overlay{
+    display:flex;
+    align-items:stretch;
+    justify-content:flex-start;
+    z-index:40;
+    overscroll-behavior:contain;
+  }
+  .admin-mobile-drawer{height:100%;width:min(86vw,320px)}
+  .admin-mobile-drawer .mobile-menu-links{align-items:stretch}
+  .admin-mobile-drawer .mobile-menu-links button{min-height:44px}
+  .admin-header{
+    display:grid;
+    grid-template-columns:44px minmax(0,1fr);
+    align-items:center;
+    gap:12px;
+    min-width:0;
+  }
+  .admin-header>div:first-of-type{min-width:0}
+  .admin-header h1{min-width:0;overflow-wrap:anywhere}
+  .admin-header .admin-head-actions{
+    grid-column:1/-1;
+    width:100%;
+    justify-content:flex-end;
+  }
+  .settings-stack{grid-template-columns:minmax(0,1fr);gap:24px}
+  .settings-stack>.contact-settings-card,
+  .settings-stack>.courier-management{grid-column:1/-1}
+  .settings-stack>.settings-card{padding:20px 16px}
+  .settings-stack .contact-settings-form{grid-template-columns:minmax(0,1fr);gap:24px}
+  .settings-stack input,
+  .settings-stack textarea,
+  .settings-stack select{font-size:16px}
+}
+
+@media(min-width:768px){
+  .admin-mobile-menu-button,
+  .admin-mobile-overlay{display:none}
+}

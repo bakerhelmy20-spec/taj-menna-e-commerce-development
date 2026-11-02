@@ -1,7 +1,7 @@
 import { createSignupClient, errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_PATTERN = /^[^\s@]+@(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z\d](?:[a-z\d-]*[a-z\d])?$/i
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
 
 type ProfileRow = {

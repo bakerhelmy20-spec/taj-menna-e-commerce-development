@@ -19,15 +19,15 @@ export class AdminApiError extends Error {
   }
 }
 
-// The connected integration's SUPABASE_SERVICE_ROLE_KEY belongs to a different project.
-// Prefer the Taj Menna-specific key; JWT is the configured fallback for the same project.
+// Courier provisioning uses Auth admin APIs and must bypass profiles RLS. Use only the
+// service-role key paired with this app's Supabase project; a generic JWT may target another project.
 function serviceRoleKey() {
-  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.JWT?.trim()
+  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim()
 }
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: neither TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY nor JWT is configured.')
+  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY is required for courier account administration.')
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
@@ -36,9 +36,15 @@ export async function requireAdmin(request: Request) {
   if (!token) throw new AdminApiError(401, 'Missing admin session.')
   const admin = createAdminClient()
   const { data: userData, error: userError } = await admin.auth.getUser(token)
-  if (userError || !userData.user) throw new AdminApiError(401, 'Admin session is invalid or expired.')
+  if (userError || !userData.user) {
+    if (userError) console.error('[v0] Could not verify Supabase admin session:', userError)
+    throw new AdminApiError(401, 'Admin session is invalid or expired.')
+  }
   const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
-  if (profileError) throw new AdminApiError(500, 'Could not verify admin role.')
+  if (profileError) {
+    console.error('[v0] Could not read admin role from profiles:', profileError)
+    throw new AdminApiError(500, 'Could not verify admin role.')
+  }
   if ((profile as { role?: string } | null)?.role !== 'admin') throw new AdminApiError(403, 'Only admins can manage courier accounts.')
   return { admin, adminUser: userData.user }
 }
@@ -49,16 +55,21 @@ export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined
 }
 
 export function errorResponse(error: unknown) {
-  if (error instanceof AdminApiError && error.status < 500) {
-    return Response.json({ error: error.message }, { status: error.status })
-  }
-
-  const message = error instanceof Error ? error.message : String(error)
-  console.error('[v0] Courier admin API failed:', message)
+  const message = error instanceof Error
+    ? error.message
+    : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+      ? error.message
+      : String(error)
   const status = error instanceof AdminApiError ? error.status : 500
 
-  return Response.json(
-    { error: 'Courier management is temporarily unavailable. Please try again later.' },
-    { status },
-  )
+  if (status >= 500) {
+    console.error('[v0] Courier admin API failed:', {
+      status,
+      message,
+      stack: error instanceof Error ? error.stack : undefined,
+      error,
+    })
+  }
+
+  return Response.json({ error: message || 'Courier management failed.' }, { status })
 }

@@ -2,14 +2,14 @@ import 'server-only'
 
 import { Buffer } from 'node:buffer'
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
-import { supabaseUrl } from './config'
+import { supabaseAnonKey, supabaseUrl } from './config'
 
 export type CourierAccount = {
   id: string
   email: string
   full_name: string
   phone: string
-  is_active: boolean
+  is_active: boolean | null
   created_at: string | null
   last_sign_in_at: string | null
 }
@@ -20,8 +20,11 @@ export class AdminApiError extends Error {
   }
 }
 
-// Courier provisioning uses Auth admin APIs and must bypass profiles RLS. Only accept
-// service-role JWTs whose embedded project ref matches this app's Supabase project.
+function appProjectRef() {
+  return new URL(supabaseUrl).hostname.split('.')[0]
+}
+
+// Only accept service-role JWTs that belong to this app's Supabase project.
 function isServiceRoleKeyForAppProject(value: string | undefined): value is string {
   const key = value?.trim()
   if (!key) return false
@@ -31,8 +34,7 @@ function isServiceRoleKeyForAppProject(value: string | undefined): value is stri
 
   try {
     const claims = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as { role?: unknown; ref?: unknown }
-    const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
-    return claims.role === 'service_role' && claims.ref === projectRef
+    return claims.role === 'service_role' && claims.ref === appProjectRef()
   } catch {
     return false
   }
@@ -47,31 +49,90 @@ function serviceRoleKey() {
   return candidates.find(isServiceRoleKeyForAppProject)?.trim()
 }
 
-export function createAdminClient(): SupabaseClient {
-  const key = serviceRoleKey()
-  if (!key) {
-    const projectRef = new URL(supabaseUrl).hostname.split('.')[0]
-    throw new AdminApiError(503, `Courier account creation is unavailable. Configure TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY, or a JWT/SUPABASE_SERVICE_ROLE_KEY for Supabase project ${projectRef}, then restart or redeploy the server runtime.`)
+function isPublicKeyForAppProject(value: string | undefined): value is string {
+  const key = value?.trim()
+  if (!key) return false
+  if (key.startsWith('sb_publishable_')) return key === supabaseAnonKey.trim()
+
+  const [, encodedPayload, signature] = key.split('.')
+  if (!encodedPayload || !signature) return false
+
+  try {
+    const claims = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as { role?: unknown; ref?: unknown }
+    return claims.role === 'anon' && claims.ref === appProjectRef()
+  } catch {
+    return false
   }
-  return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-export async function requireAdmin(request: Request) {
+function publicApiKey() {
+  const environmentKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+  if (isPublicKeyForAppProject(environmentKey)) return environmentKey
+
+  const configuredKey = supabaseAnonKey.trim()
+  if (isPublicKeyForAppProject(configuredKey)) return configuredKey
+
+  throw new AdminApiError(503, 'Supabase public client key is not configured for this app project.')
+}
+
+function createPublicClient(accessToken?: string) {
+  return createSupabaseClient(supabaseUrl, publicApiKey(), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+  })
+}
+
+export function createSignupClient() {
+  return createPublicClient()
+}
+
+function createOptionalAdminClient() {
+  const key = serviceRoleKey()
+  return key
+    ? createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    : null
+}
+
+export function createAdminClient(): SupabaseClient {
+  const admin = createOptionalAdminClient()
+  if (!admin) {
+    throw new AdminApiError(503, `This account-management action requires a valid Supabase service-role key for project ${appProjectRef()}.`)
+  }
+  return admin
+}
+
+type ServiceRoleMode = 'required' | 'optional' | 'none'
+
+export async function requireAdmin(request: Request, options: { serviceRole?: ServiceRoleMode } = {}) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   if (!token) throw new AdminApiError(401, 'Missing admin session.')
-  const admin = createAdminClient()
-  const { data: userData, error: userError } = await admin.auth.getUser(token)
+
+  const userClient = createPublicClient(token)
+  const { data: userData, error: userError } = await userClient.auth.getUser(token)
   if (userError || !userData.user) {
-    if (userError) console.error('[v0] Could not verify Supabase admin session:', userError)
+    if (userError) console.error('[v0] Could not verify Supabase admin session:', userError.message)
     throw new AdminApiError(401, 'Admin session is invalid or expired.')
   }
-  const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
+
+  const { data: profile, error: profileError } = await userClient.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
   if (profileError) {
-    console.error('[v0] Could not read admin role from profiles:', profileError)
+    console.error('[v0] Could not read admin role from profiles:', profileError.message)
     throw new AdminApiError(500, 'Could not verify admin role.')
   }
   if ((profile as { role?: string } | null)?.role !== 'admin') throw new AdminApiError(403, 'Only admins can manage courier accounts.')
-  return { admin, adminUser: userData.user }
+
+  const serviceRole = options.serviceRole ?? 'required'
+  const serviceAdmin = serviceRole === 'none' ? null : createOptionalAdminClient()
+  if (serviceRole === 'required' && !serviceAdmin) {
+    throw new AdminApiError(503, `This account-management action requires a valid Supabase service-role key for project ${appProjectRef()}.`)
+  }
+
+  return {
+    admin: serviceAdmin ?? userClient,
+    userClient,
+    adminUser: userData.user,
+    hasServiceRole: Boolean(serviceAdmin),
+  }
 }
 
 export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined) {

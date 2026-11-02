@@ -49,10 +49,11 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const createCourier = async (event: FormEvent) => {
     event.preventDefault()
     setFormError('')
+    const email = form.email.trim()
     if (form.password.length < 8) return setFormError(t('يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'))
     setCreating(true)
     try {
-      const { courier, emailConfirmationRequired } = (await authorizedFetch(COURIERS_ENDPOINT, { method: 'POST', body: JSON.stringify(form) })) as { courier: CourierAccount; emailConfirmationRequired: boolean }
+      const { courier, emailConfirmationRequired } = (await authorizedFetch(COURIERS_ENDPOINT, { method: 'POST', body: JSON.stringify({ ...form, email }) })) as { courier: CourierAccount; emailConfirmationRequired: boolean }
       await mutate()
       setForm(emptyForm)
       const successMessage = emailConfirmationRequired
@@ -123,7 +124,7 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
         </label>
         <label>
           <span><Mail size={15} aria-hidden="true" />{t('البريد الإلكتروني', 'Email')}</span>
-          <input required type="email" autoComplete="off" dir="ltr" value={form.email} onChange={event => update('email', event.target.value)} placeholder="courier@example.com" />
+          <input required type="email" autoComplete="off" dir="ltr" value={form.email} onChange={event => update('email', event.target.value.trim())} placeholder="courier@example.com" />
         </label>
         <label>
           <span><LockKeyhole size={15} aria-hidden="true" />{t('كلمة المرور', 'Password')}</span>

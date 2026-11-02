@@ -5,7 +5,7 @@ export type StaffRole = 'admin' | 'courier'
 export type StaffUser = { id: string; email?: string; role: StaffRole }
 
 export const ADMIN_HOME_PATH = '/admin'
-export const COURIER_HOME_PATH = '/admin/orders'
+export const COURIER_HOME_PATH = '/courier'
 
 export const COURIER_ORDER_STATUSES = ['Pending', 'Shipped', 'Delivered'] as const
 
@@ -27,7 +27,7 @@ export function isStaffRole(value: unknown): value is StaffRole {
 }
 
 export async function fetchStaffRole(client: SupabaseClient, userId: string): Promise<StaffRole | null> {
-  const { data, error } = await client.from('profiles').select('role').eq('id', userId).maybeSingle()
+  const { data, error } = await client.schema('public').from('profiles').select('role').eq('id', userId).maybeSingle()
   if (error) {
     console.warn('[v0] Staff role lookup failed:', error.message)
     return null
@@ -41,7 +41,8 @@ export function staffHomePath(role: StaffRole) {
 }
 
 export function isAdminPath(pathname: string, search: string) {
-  return pathname === '/admin' || (pathname.startsWith('/admin/') && pathname !== '/admin/login') || new URLSearchParams(search).get('admin') === '1'
+  const searchParams = new URLSearchParams(search)
+  return pathname === '/admin' || pathname === '/courier' || (pathname.startsWith('/admin/') && pathname !== '/admin/login') || searchParams.get('admin') === '1' || searchParams.get('staff') === 'courier'
 }
 
 export function adminTabFromPath(pathname: string) {

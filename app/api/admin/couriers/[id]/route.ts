@@ -9,7 +9,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const body = (await request.json().catch(() => null)) as { action?: unknown; password?: unknown } | null
     const action = body?.action
 
-    const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
+    const { data: profile, error: profileError } = await admin.schema('public').from('profiles').select('role').eq('id', id).maybeSingle()
     if (profileError) throw new AdminApiError(500, 'Could not load courier profile.')
     if ((profile as { role?: string } | null)?.role !== 'courier') throw new AdminApiError(404, 'Courier account not found.')
 

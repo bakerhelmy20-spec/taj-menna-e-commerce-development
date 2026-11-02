@@ -54,8 +54,14 @@ export async function POST(request: Request) {
       user_metadata: { full_name: fullName, phone: phone || null, role: 'courier' },
     })
     if (createError || !created.user) {
+      if (createError) console.error('[v0] Courier Auth user creation failed:', createError)
       const duplicate = createError?.status === 422 || /already/i.test(createError?.message ?? '')
-      throw new AdminApiError(duplicate ? 409 : 500, duplicate ? 'An account with this email already exists.' : `Could not create auth user: ${createError?.message ?? 'unknown error'}`)
+      const message = createError
+        ? duplicate
+          ? 'An account with this email already exists.'
+          : `Could not create auth user: ${createError.message}`
+        : 'Supabase Auth returned no user after createUser completed.'
+      throw new AdminApiError(duplicate ? 409 : 500, message)
     }
 
     const userId = created.user.id
@@ -65,7 +71,13 @@ export async function POST(request: Request) {
       ;({ error: profileError } = await admin.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
     }
     if (profileError) {
-      await admin.auth.admin.deleteUser(userId)
+      console.error('[v0] Courier profile upsert failed:', profileError)
+      try {
+        const { error: rollbackError } = await admin.auth.admin.deleteUser(userId)
+        if (rollbackError) console.error('[v0] Failed to roll back courier Auth user after profile upsert failure:', rollbackError)
+      } catch (rollbackError) {
+        console.error('[v0] Failed to roll back courier Auth user after profile upsert failure:', rollbackError)
+      }
       const invalidRole = profileError.code === '22P02'
       throw new AdminApiError(500, invalidRole ? "The profiles.role column does not accept 'courier'. Run scripts/courier-accounts.sql in the Supabase SQL editor." : `Could not save courier profile: ${profileError.message}`)
     }

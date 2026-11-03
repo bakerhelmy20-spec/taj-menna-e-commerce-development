@@ -2,7 +2,7 @@ import 'server-only'
 
 import { Buffer } from 'node:buffer'
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
-import { supabaseAnonKey, supabaseUrl } from './config'
+import { loggingFetch, supabaseAnonKey, supabaseUrl } from './config'
 
 export type CourierAccount = {
   id: string
@@ -78,7 +78,10 @@ function publicApiKey() {
 function createPublicClient(accessToken?: string) {
   return createSupabaseClient(supabaseUrl, publicApiKey(), {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+    global: {
+      fetch: loggingFetch,
+      ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+    },
   })
 }
 
@@ -89,7 +92,10 @@ export function createSignupClient() {
 function createOptionalAdminClient() {
   const key = serviceRoleKey()
   return key
-    ? createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    ? createSupabaseClient(supabaseUrl, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: loggingFetch },
+    })
     : null
 }
 
@@ -140,6 +146,8 @@ export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined
   return new Date(user.banned_until).getTime() <= Date.now()
 }
 
+export const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store, max-age=0, must-revalidate' }
+
 export function errorResponse(error: unknown) {
   const message = error instanceof Error
     ? error.message
@@ -157,5 +165,5 @@ export function errorResponse(error: unknown) {
     })
   }
 
-  return Response.json({ error: message || 'Courier management failed.' }, { status })
+  return Response.json({ error: message || 'Courier management failed.' }, { status, headers: NO_STORE_HEADERS })
 }

@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notifications'
 import { supabase } from '@/lib/supabase'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
@@ -164,6 +164,16 @@ async function fetchCourierOrders(userId: string): Promise<CourierOrder[]> {
 
 export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userId: string; email?: string; isArabic: boolean; onSignOut: () => void }) {
   const { data: orders = [], error, isLoading, mutate } = useSWR<CourierOrder[]>(userId ? `courier-orders:${userId}` : null, () => fetchCourierOrders(userId), { revalidateOnFocus: true, refreshInterval: 30_000 })
+  const loadErrorNotified = useRef(false)
+  useEffect(() => {
+    if (!error) {
+      loadErrorNotified.current = false
+      return
+    }
+    if (loadErrorNotified.current) return
+    loadErrorNotified.current = true
+    notify.error(isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.')
+  }, [error, isArabic])
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<CourierOrder | null>(null)
@@ -210,11 +220,11 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
         },
         { optimisticData: optimistic, rollbackOnError: true, revalidate: true },
       )
-      toast.success(isArabic ? 'تم تحديث حالة الطلب' : `Order ${order.orderNumber} marked ${status}`)
+      notify.success(isArabic ? 'تم تحديث حالة الطلب' : `Order ${order.orderNumber} marked ${status}`)
     } catch (updateError) {
       console.error('[v0] Courier status update failed:', updateError)
       setSelected((current) => (current?.dbId === order.dbId ? { ...current, status: order.status } : current))
-      toast.error(isArabic ? 'تعذر تحديث حالة الطلب' : 'Could not update order status.')
+      notify.error(isArabic ? 'تعذر تحديث حالة الطلب' : 'Could not update order status.')
     }
   }
 
@@ -294,7 +304,7 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
 
           <section className="courier-mobile-orders md:hidden" aria-label={isArabic ? 'قائمة الطلبات' : 'Order list'}>
             {error ? (
-              <p className="courier-mobile-message" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.'}</p>
+              <p className="courier-mobile-message" role="status">{isArabic ? 'قائمة الطلبات غير متاحة حالياً.' : 'The order list is temporarily unavailable.'}</p>
             ) : isLoading ? (
               <p className="courier-mobile-message" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</p>
             ) : visibleOrders.length === 0 ? (
@@ -329,7 +339,7 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
               </thead>
               <tbody>
                 {error ? (
-                  <tr><td colSpan={7} className="empty-table" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.'}</td></tr>
+                  <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'قائمة الطلبات غير متاحة حالياً.' : 'The order list is temporarily unavailable.'}</td></tr>
                 ) : isLoading ? (
                   <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</td></tr>
                 ) : visibleOrders.length === 0 ? (

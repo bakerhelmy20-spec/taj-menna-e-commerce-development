@@ -558,9 +558,9 @@ function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u
   }
   return <div className="overlay" onClick={onClose}><div className="form-modal auth-modal" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">RESTRICTED AREA</span><h2>Staff sign in</h2></div><button onClick={onClose} aria-label="Close admin sign in"><X/></button></div><p className="auth-copy">Use an authorized Supabase Auth account to access sales, inventory, and orders.</p><form onSubmit={submit}><label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="dark-button full" disabled={busy}>{busy ? 'Verifying…' : 'Continue securely'} <ArrowRight size={15}/></button></form></div></div> }
 
-function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { cart: CartItem[]; subtotal: number; shippingFeeFor: (city: string, amount: number) => number; money: (amount: number) => string; onClose: () => void; onDone: (details: { name: string; phone: string; address: string; city: string; notes: string; locationUrl?: string; shippingFee: number; acceptedPolicy: boolean; couponCode?: string; discountAmount?: number }) => void }) { const [step, setStep] = useState(1); const [acceptedPolicy, setAcceptedPolicy] = useState(false); const [details, setDetails] = useState({ name: '', phone: '', address: '', city: '', notes: '', locationUrl: '' }); const [couponCode, setCouponCode] = useState(''); const [coupon, setCoupon] = useState<AppliedCoupon | null>(null); const [couponError, setCouponError] = useState(''); const [error, setError] = useState(''); const [isLocating, setIsLocating] = useState(false); const [locationMessage, setLocationMessage] = useState(''); const phoneValid = /^01(?:0|1|2|5)\d{8}$/.test(details.phone); const phoneError = details.phone.length > 0 && !/^01(?:0|1|2|5)\d{0,8}$/.test(details.phone) ? 'رقم الهاتف يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015' : details.phone.length > 0 && details.phone.length < 11 ? 'رقم الهاتف يجب أن يكون 11 رقماً ويبدأ بـ 01' : ''; const update = (key: keyof typeof details, value: string) => setDetails(current => ({ ...current, [key]: key === 'phone' ? value.replace(/\D/g, '').slice(0, 11) : value })); const fallbackToManualAddress = () => {
+function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { cart: CartItem[]; subtotal: number; shippingFeeFor: (city: string, amount: number) => number; money: (amount: number) => string; onClose: () => void; onDone: (details: { name: string; phone: string; address: string; city: string; notes: string; locationUrl?: string; shippingFee: number; acceptedPolicy: boolean; couponCode?: string; discountAmount?: number }) => void }) { const [step, setStep] = useState(1); const [acceptedPolicy, setAcceptedPolicy] = useState(false); const [details, setDetails] = useState({ name: '', phone: '', address: '', city: '', notes: '', locationUrl: '' }); const [couponCode, setCouponCode] = useState(''); const [coupon, setCoupon] = useState<AppliedCoupon | null>(null); const [couponError, setCouponError] = useState(''); const [error, setError] = useState(''); const [isLocating, setIsLocating] = useState(false); const [locationMessage, setLocationMessage] = useState(''); const phoneValid = /^01(?:0|1|2|5)\d{8}$/.test(details.phone); const phoneError = details.phone.length > 0 && !/^01(?:0|1|2|5)\d{0,8}$/.test(details.phone) ? 'رقم الهاتف يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015' : details.phone.length > 0 && details.phone.length < 11 ? 'رقم الهاتف يجب أن يكون 11 رقماً ويبدأ بـ 01' : ''; const update = (key: keyof typeof details, value: string) => setDetails(current => ({ ...current, [key]: key === 'phone' ? value.replace(/\D/g, '').slice(0, 11) : value })); const fallbackToManualAddress = (message = 'يمكنك كتابة العنوان بالتفصيل في الأسفل.') => {
     setIsLocating(false)
-    setLocationMessage('يمكنك كتابة العنوان بالتفصيل في الأسفل.')
+    setLocationMessage(message)
   }
   const captureLocation = () => {
     setLocationMessage('')
@@ -576,20 +576,33 @@ function Checkout({ cart, subtotal, shippingFeeFor, money, onClose, onDone }: { 
         return
       }
 
-      const successCallback: PositionCallback = ({ coords }) => {
-        const locationUrl = `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`
-        setDetails(current => ({ ...current, locationUrl }))
-        setLocationMessage('تم تحديث الموقع بنجاح ✅')
-        setIsLocating(false)
-      }
-
-      const errorCallback: PositionErrorCallback = () => {
-        fallbackToManualAddress()
-      }
-
       setIsLocating(true)
-      geolocation.getCurrentPosition(successCallback, errorCallback, { enableHighAccuracy: true })
-    } catch {
+      geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude
+          const lng = position.coords.longitude
+          const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lng}`
+          setDetails(current => ({ ...current, locationUrl: googleMapsUrl }))
+          setLocationMessage('تم تحديث الموقع بنجاح ✅')
+          setIsLocating(false)
+        },
+        error => {
+          console.error('Geolocation error:', error)
+          const manualAddressPrompt = 'يمكنك كتابة العنوان بالتفصيل في الأسفل.'
+          if (error.code === error.PERMISSION_DENIED) {
+            fallbackToManualAddress(`يرجى التأكد من تفعيل إذن الموقع في المتصفح أو فتح الموقع في تبويب مستقل خارج المعاينة. ${manualAddressPrompt}`)
+          } else {
+            fallbackToManualAddress(`تعذر التحديد التلقائي للموقع، حاول مرة أخرى. ${manualAddressPrompt}`)
+          }
+        },
+        {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 0,
+        },
+      )
+    } catch (error) {
+      console.error('Geolocation error:', error)
       fallbackToManualAddress()
     }
   }; const applyCoupon = async () => { const code = couponCode.trim().toUpperCase(); setCouponError(''); setCoupon(null); if (!code || !supabase) { setCouponError('Enter a coupon code.'); return }; const { data, error: couponQueryError } = await supabase.from('coupons').select('code,discount_type,discount_value,min_order_amount,max_uses,uses_count,expires_at,is_active').eq('code', code).eq('is_active', true).maybeSingle(); if (couponQueryError) { console.warn('[v0] Coupon validation failed:', couponQueryError); setCouponError('This coupon is unavailable right now.'); return }; const row = data as { code: string; discount_type: AppliedCoupon['discountType']; discount_value: number; min_order_amount: number; max_uses: number | null; uses_count: number; expires_at: string | null; is_active: boolean } | null; if (!row || (row.expires_at && new Date(row.expires_at) <= new Date()) || (row.max_uses !== null && row.uses_count >= row.max_uses) || subtotal < Number(row?.min_order_amount ?? 0)) { setCouponError('This coupon is invalid, expired, or does not meet the order requirements.'); return }; const discountAmount = row.discount_type === 'percentage' ? subtotal * Number(row.discount_value) / 100 : row.discount_type === 'fixed' ? Math.min(subtotal, Number(row.discount_value)) : 0; setCoupon({ code: row.code, discountType: row.discount_type, discountValue: Number(row.discount_value), discountAmount }); toast.success(`Coupon applied: ${money(discountAmount)} off`); }; const next = () => { if (step === 1 && (!details.name.trim() || !details.city.trim() || !details.address.trim())) { setError('Please enter your name, governorate, and full shipping address.'); return } if (step === 2 && !phoneValid) { setError('Please enter a valid 11-digit phone number.'); return } setError(''); setStep(current => current + 1) }; const shippingFee = shippingFeeFor(details.city, subtotal); const discountAmount = coupon?.discountType === 'free_shipping' ? shippingFee : coupon?.discountAmount ?? 0; const grandTotal = Math.max(0, subtotal + shippingFee - discountAmount);

@@ -42,7 +42,7 @@ export function AppToaster() {
         warning: <TriangleAlert size={16} aria-hidden="true" />,
         info: <Info size={16} aria-hidden="true" />,
       }}
-      mobileOffset={{ bottom: 16, left: 14, right: 14 }}
+      mobileOffset={{ top: 16, left: 14, right: 14 }}
       offset={18}
       position="top-right"
       richColors

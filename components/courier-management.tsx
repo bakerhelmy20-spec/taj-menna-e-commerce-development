@@ -1,8 +1,8 @@
 'use client'
 
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notifications'
 import { KeyRound, Loader2, Mail, Phone, Power, Truck, User, UserPlus, LockKeyhole } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
@@ -37,20 +37,31 @@ const emptyForm = { fullName: '', email: '', password: '', phone: '' }
 export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const t = (ar: string, en: string) => (isArabic ? ar : en)
   const { data: courierData, error: loadError, isLoading, mutate } = useSWR(COURIERS_ENDPOINT, fetchCouriers, { revalidateOnFocus: true, revalidateOnReconnect: true })
+  const loadErrorNotified = useRef(false)
+  useEffect(() => {
+    if (!loadError) {
+      loadErrorNotified.current = false
+      return
+    }
+    if (loadErrorNotified.current) return
+    loadErrorNotified.current = true
+    notify.error(loadError instanceof Error ? loadError.message : t('تعذر تحميل حسابات شركات الشحن.', 'Could not load courier accounts.'))
+  }, [loadError, isArabic])
   const couriers = courierData?.couriers
   const authManagementAvailable = courierData?.authManagementAvailable ?? false
   const [form, setForm] = useState(emptyForm)
   const [creating, setCreating] = useState(false)
-  const [formError, setFormError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [resetId, setResetId] = useState<string | null>(null)
   const [resetPassword, setResetPassword] = useState('')
 
   const createCourier = async (event: FormEvent) => {
     event.preventDefault()
-    setFormError('')
     const email = form.email.trim()
-    if (form.password.length < 8) return setFormError(t('يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'))
+    if (form.password.length < 8) {
+      notify.warning(t('يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'))
+      return
+    }
     setCreating(true)
     try {
       const { courier, emailConfirmationRequired } = (await authorizedFetch(COURIERS_ENDPOINT, { method: 'POST', body: JSON.stringify({ ...form, email }) })) as { courier: CourierAccount; emailConfirmationRequired: boolean }
@@ -63,11 +74,9 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
       const successMessage = emailConfirmationRequired
         ? t(`تم إنشاء الحساب وإرسال رسالة تأكيد إلى ${courier.email}. يجب تأكيد البريد قبل تسجيل الدخول.`, `Courier account created. A confirmation email was sent to ${courier.email}; they must confirm it before signing in.`)
         : t(`تم إنشاء حساب شركة الشحن لـ ${courier.full_name} بنجاح`, `Courier account created for ${courier.full_name}`)
-      toast.success(successMessage)
+      notify.success(successMessage)
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('تعذر إنشاء الحساب.', 'Could not create the account.')
-      setFormError(message)
-      toast.error(message)
+      notify.error(error instanceof Error ? error.message : t('تعذر إنشاء الحساب.', 'Could not create the account.'))
     } finally {
       setCreating(false)
     }
@@ -86,13 +95,13 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
       const action = courier.is_active ? 'deactivate' : 'activate'
       await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action }) })
       void mutate().catch(() => undefined)
-      toast.success(courier.is_active ? t('تم إيقاف الحساب', 'Account deactivated') : t('تم تفعيل الحساب', 'Account reactivated'))
+      notify.success(courier.is_active ? t('تم إيقاف الحساب', 'Account deactivated') : t('تم تفعيل الحساب', 'Account reactivated'))
     } catch (error) {
       await mutate(current => current ? {
         ...current,
         couriers: current.couriers.map(item => (item.id === courier.id ? { ...item, is_active: courier.is_active } : item)),
       } : current, { revalidate: false })
-      toast.error(error instanceof Error ? error.message : t('تعذر تحديث الحساب.', 'Could not update the account.'))
+      notify.error(error instanceof Error ? error.message : t('تعذر تحديث الحساب.', 'Could not update the account.'))
     } finally {
       setBusyId(null)
     }
@@ -100,16 +109,16 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
 
   const submitReset = async (event: FormEvent, courier: CourierAccount) => {
     event.preventDefault()
-    if (resetPassword.length < 8) return toast.warning(t('يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'))
+    if (resetPassword.length < 8) return notify.warning(t('يجب أن تتكون كلمة المرور من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'))
     setBusyId(courier.id)
     try {
       await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'reset_password', password: resetPassword }) })
       void mutate().catch(() => undefined)
       setResetId(null)
       setResetPassword('')
-      toast.success(t('تم تعيين كلمة مرور جديدة', 'New password set'))
+      notify.success(t('تم تعيين كلمة مرور جديدة', 'New password set'))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('تعذر إعادة تعيين كلمة المرور.', 'Could not reset the password.'))
+      notify.error(error instanceof Error ? error.message : t('تعذر إعادة تعيين كلمة المرور.', 'Could not reset the password.'))
     } finally {
       setBusyId(null)
     }
@@ -146,7 +155,6 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
           <span><Phone size={15} aria-hidden="true" />{t('رقم الهاتف', 'Phone Number')} <small>({t('اختياري', 'optional')})</small></span>
           <input type="tel" inputMode="tel" dir="ltr" value={form.phone} onChange={event => update('phone', event.target.value)} placeholder="+201xxxxxxxxx" />
         </label>
-        {formError && <p className="form-error courier-form-full" role="alert">{formError}</p>}
         <button type="submit" className="courier-submit courier-form-full" disabled={creating}>
           {creating ? <Loader2 size={16} className="courier-spin" aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
           <span>{creating ? t('جارٍ إنشاء الحساب...', 'Creating account...') : t('إنشاء حساب شركة الشحن', 'Create courier account')}</span>
@@ -158,8 +166,10 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
           <h3>{t('حسابات شركات الشحن', 'Courier accounts')}</h3>
           <span className="admin-count">{couriers?.length ?? 0}</span>
         </div>
-        {loadError ? (
-          <p className="form-error" role="alert">{loadError.message}</p>
+        {isLoading ? (
+          <p className="empty-table" role="status">{t('جارٍ تحميل حسابات الشحن...', 'Loading courier accounts...')}</p>
+        ) : loadError ? (
+          <p className="empty-table" role="status">{t('تعذر تحميل حسابات الشحن حالياً.', 'Courier accounts are temporarily unavailable.')}</p>
         ) : (
           <div className="table-scroll">
             <table className="courier-table">

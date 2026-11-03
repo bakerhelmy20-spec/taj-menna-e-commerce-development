@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { Check, Star, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notifications'
 import { supabase } from '@/lib/supabase'
 import { useLanguage } from '@/components/language-provider'
 
@@ -111,30 +111,39 @@ export function ProductReviews({ productId }: { productId: number }) {
     },
     { revalidateOnFocus: false },
   )
+  const reviewLoadErrorNotified = useRef(false)
+  useEffect(() => {
+    if (!error) {
+      reviewLoadErrorNotified.current = false
+      return
+    }
+    if (reviewLoadErrorNotified.current) return
+    reviewLoadErrorNotified.current = true
+    notify.error(isArabic ? 'تعذر تحميل التقييمات حالياً' : 'Reviews are unavailable right now.')
+  }, [error, isArabic])
 
   const [name, setName] = useState('')
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showForm, setShowForm] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submitting) return
     const customerName = name.trim()
-    if (!customerName) { toast.warning(isArabic ? 'برجاء إدخال الاسم' : 'Please enter your name'); return }
-    if (rating < 1 || rating > 5) { toast.warning(isArabic ? 'برجاء اختيار التقييم بالنجوم' : 'Please choose a star rating'); return }
+    if (!customerName) { notify.warning(isArabic ? 'برجاء إدخال الاسم' : 'Please enter your name'); return }
+    if (rating < 1 || rating > 5) { notify.warning(isArabic ? 'برجاء اختيار التقييم بالنجوم' : 'Please choose a star rating'); return }
     setSubmitting(true)
     const { error: insertError } = await supabase.from('reviews').insert({ product_id: productId, customer_name: customerName, rating, comment: comment.trim() })
     setSubmitting(false)
     if (insertError) {
       console.error('[v0] Review submit failed:', insertError.message)
-      toast.error(isArabic ? 'تعذر إرسال التقييم، حاولي مرة أخرى' : 'Could not submit your review. Please try again.')
+      notify.error(isArabic ? 'تعذر إرسال التقييم، حاولي مرة أخرى' : 'Could not submit your review. Please try again.')
       return
     }
-    toast.success(REVIEW_SUBMITTED_MESSAGE, { duration: 5000 })
-    setName(''); setRating(0); setComment(''); setShowForm(false); setSubmitted(true)
+    notify.success(isArabic ? REVIEW_SUBMITTED_MESSAGE : 'Thank you for your review. It will appear after moderation.')
+    setName(''); setRating(0); setComment(''); setShowForm(false)
   }
 
   const approved = reviews ?? []
@@ -148,13 +157,11 @@ export function ProductReviews({ productId }: { productId: number }) {
           <RatingSummary stats={stats} size={14} />
         </div>
         {!showForm && (
-          <button type="button" className="outline-button" onClick={() => { setShowForm(true); setSubmitted(false) }}>
+          <button type="button" className="outline-button" onClick={() => setShowForm(true)}>
             {isArabic ? 'اكتبي تقييماً' : 'Write a Review'}
           </button>
         )}
       </div>
-
-      {submitted && !showForm && <p className="review-note" role="status"><Check size={14} /> {REVIEW_SUBMITTED_MESSAGE}</p>}
 
       {showForm && (
         <form className="review-form" onSubmit={submit} noValidate>
@@ -179,7 +186,7 @@ export function ProductReviews({ productId }: { productId: number }) {
 
       <ul className="review-list">
         {isLoading && <li className="review-empty" role="status">{isArabic ? 'جاري التحميل...' : 'Loading reviews...'}</li>}
-        {!isLoading && error && <li className="review-empty">{isArabic ? 'تعذر تحميل التقييمات حالياً' : 'Reviews are unavailable right now.'}</li>}
+        {!isLoading && error && <li className="review-empty" role="status">{isArabic ? 'قائمة التقييمات غير متاحة حالياً.' : 'The review list is temporarily unavailable.'}</li>}
         {!isLoading && !error && approved.length === 0 && <li className="review-empty">{isArabic ? 'كوني أول من تقيّم هذا المنتج' : 'Be the first to review this product.'}</li>}
         {approved.map((review) => (
           <li key={review.id} className="review-item">
@@ -214,6 +221,16 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
     },
     { revalidateOnFocus: true },
   )
+  const adminLoadErrorNotified = useRef(false)
+  useEffect(() => {
+    if (!error) {
+      adminLoadErrorNotified.current = false
+      return
+    }
+    if (adminLoadErrorNotified.current) return
+    adminLoadErrorNotified.current = true
+    notify.error(isArabic ? 'تعذر تحميل قائمة التقييمات.' : 'Could not load the review list. Check the Supabase reviews setup and admin access.')
+  }, [error, isArabic])
 
   const reviews = data ?? []
   const pendingCount = reviews.filter((r) => !r.is_approved).length
@@ -226,10 +243,10 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
     setBusyId(review.id)
     const { error: updateError } = await supabase.from('reviews').update({ is_approved: true }).eq('id', review.id)
     setBusyId(null)
-    if (updateError) { console.error('[v0] Review approve failed:', updateError.message); toast.error(isArabic ? 'تعذرت الموافقة على التقييم' : 'Could not approve the review.'); return }
+    if (updateError) { console.error('[v0] Review approve failed:', updateError.message); notify.error(isArabic ? 'تعذرت الموافقة على التقييم' : 'Could not approve the review.'); return }
     await reload()
     await refreshStorefront(review.product_id)
-    toast.success(isArabic ? 'تمت الموافقة على التقييم' : 'Review approved')
+    notify.success(isArabic ? 'تمت الموافقة على التقييم' : 'Review approved')
   }
 
   const remove = async (review: AdminReview) => {
@@ -237,10 +254,10 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
     setBusyId(review.id)
     const { error: deleteError } = await supabase.from('reviews').delete().eq('id', review.id)
     setBusyId(null)
-    if (deleteError) { console.error('[v0] Review delete failed:', deleteError.message); toast.error(isArabic ? 'تعذر حذف التقييم' : 'Could not delete the review.'); return }
+    if (deleteError) { console.error('[v0] Review delete failed:', deleteError.message); notify.error(isArabic ? 'تعذر حذف التقييم' : 'Could not delete the review.'); return }
     await reload()
     await refreshStorefront(review.product_id)
-    toast.success(isArabic ? 'تم حذف التقييم' : 'Review deleted')
+    notify.success(isArabic ? 'تم حذف التقييم' : 'Review deleted')
   }
 
   return (
@@ -253,7 +270,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
         </div>
       </div>
       {error ? (
-        <p className="empty-table" role="alert">Could not load reviews. Make sure scripts/reviews.sql has been run in Supabase and you are signed in as an admin.</p>
+        <p className="empty-table" role="status">{isArabic ? 'قائمة التقييمات غير متاحة حالياً.' : 'The review list is temporarily unavailable.'}</p>
       ) : isLoading ? (
         <p className="empty-table" role="status">Loading reviews...</p>
       ) : visible.length === 0 ? (

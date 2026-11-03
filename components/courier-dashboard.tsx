@@ -15,6 +15,7 @@ type CourierOrder = {
   customer: string
   phone: string
   address: string
+  locationUrl: string | null
   city: string
   notes: string
   payment: string
@@ -32,6 +33,7 @@ type OrderRow = {
   delivery_address: string | null
   city: string | null
   governorate: string | null
+  location_url: string | null
   notes: string | null
   payment_method: string | null
   total_amount: number | string | null
@@ -41,7 +43,7 @@ type OrderRow = {
 
 type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string } | { title?: string }[] | null }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,status,created_at'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,location_url,notes,payment_method,total_amount,status,created_at'
 const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
@@ -143,6 +145,7 @@ async function fetchCourierOrders(userId: string): Promise<CourierOrder[]> {
       customer: row.customer_name ?? '—',
       phone: row.customer_phone ?? '',
       address: row.delivery_address ?? '',
+      locationUrl: row.location_url ?? null,
       city: [row.city, row.governorate].filter(Boolean).join(', '),
       notes: row.notes ?? '',
       payment,
@@ -380,11 +383,13 @@ export function CourierDashboard({ userId, email, isArabic, onSignOut }: { userI
               <h3>{isArabic ? 'العنوان' : 'Address'}</h3>
               <p><MapPin size={14} aria-hidden="true" /> {selected.city || '—'}</p>
               <p>{selected.address || '—'}</p>
-              {selected.address && (
-                <a className="admin-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">
+              {selected.locationUrl ? (
+                <a className="dark-button full location-map-link" href={selected.locationUrl} target="_blank" rel="noopener noreferrer">فتح الموقع على الخريطة 🗺️</a>
+              ) : selected.address ? (
+                <a className="admin-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noopener noreferrer">
                   {isArabic ? 'فتح في الخرائط' : 'Open in Maps'}
                 </a>
-              )}
+              ) : null}
             </section>
 
             <section className="courier-detail-section">

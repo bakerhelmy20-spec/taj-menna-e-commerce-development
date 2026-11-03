@@ -59,7 +59,7 @@ const isDev = process.env.NODE_ENV !== 'production'
 
 export const loggingFetch: typeof fetch = async (input, init) => {
   try {
-    const response = await fetch(input, init)
+    const response = await fetch(input, { ...init, cache: 'no-store' })
     if (isDev && !response.ok) {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       const body = await response.clone().text().catch(() => '')

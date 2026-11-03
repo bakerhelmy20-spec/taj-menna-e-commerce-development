@@ -1,4 +1,4 @@
-import { createSignupClient, errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
+import { createSignupClient, errorResponse, isUserActive, requireAdmin, AdminApiError, NO_STORE_HEADERS, type CourierAccount } from '@/lib/supabase/admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const EMAIL_PATTERN = /^[^\s@]+@(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z\d](?:[a-z\d-]*[a-z\d])?$/i
@@ -94,7 +94,7 @@ export async function GET(request: Request) {
         last_sign_in_at: user?.last_sign_in_at ?? null,
       }
     }))
-    return Response.json({ couriers, authManagementAvailable: hasServiceRole })
+    return Response.json({ couriers, authManagementAvailable: hasServiceRole }, { headers: NO_STORE_HEADERS })
   } catch (error) {
     return errorResponse(error)
   }
@@ -142,7 +142,7 @@ export async function PATCH(request: Request) {
     }
     if (!order) throw new AdminApiError(404, 'Order not found.')
 
-    return Response.json({ order })
+    return Response.json({ order }, { headers: NO_STORE_HEADERS })
   } catch (error) {
     return errorResponse(error)
   }
@@ -205,7 +205,7 @@ export async function POST(request: Request) {
       created_at: created.user.created_at,
       last_sign_in_at: null,
     }
-    return Response.json({ courier, emailConfirmationRequired: !created.session }, { status: 201 })
+    return Response.json({ courier, emailConfirmationRequired: !created.session }, { status: 201, headers: NO_STORE_HEADERS })
   } catch (error) {
     return errorResponse(error)
   }

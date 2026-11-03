@@ -328,7 +328,6 @@ export default function Page() {
       window.clearTimeout(adminRefreshTimer.current)
       adminRefreshTimer.current = null
     }
-    setMetricsReady(false)
     const [productResult, orderResult, orderItemsResult, publishedCount] = await Promise.all([
       loadProductRows(false),
       supabase.schema('public').from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
@@ -433,26 +432,35 @@ export default function Page() {
     setAnalyticsData(current => ({ ...current, orders: current.orders.map(order => order.orderNumber === orderNumber ? { ...order, status } : order) }))
     if (!supabase) return
     const { error } = await supabase.schema('public').from('orders').update({ status }).eq('order_number', orderNumber)
-    if (error) { console.error('[v0] Order status update failed:', error); setOrders(current => current.map(order => order.id === orderNumber ? { ...order, status: previous ?? order.status } : order)); flash('Could not update order status.', 'error') ; return }
+    if (error) { console.error('[v0] Order status update failed:', error); setOrders(current => current.map(order => order.id === orderNumber ? { ...order, status: previous ?? order.status } : order)); setAnalyticsData(current => ({ ...current, orders: current.orders.map(order => order.orderNumber === orderNumber ? { ...order, status: previous ?? order.status } : order) })); flash('Could not update order status.', 'error') ; return }
     flash(isArabic ? 'تم تحديث حالة الطلب' : 'Order status updated')
   }
 
   const updateOrderCourier = async (orderId: string, courierId: string | null) => {
-    if (!supabase) throw new Error(isArabic ? 'Supabase غير مهيأ.' : 'Supabase is not configured.')
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-    const accessToken = sessionData.session?.access_token
-    if (sessionError || !accessToken) throw new Error(isArabic ? 'انتهت جلسة الإدارة، سجّل الدخول مجدداً.' : 'Your admin session has expired. Sign in again.')
+    const previousCourierId = orders.find(order => order.dbId === orderId)?.courierId ?? null
+    setOrders(current => current.map(order => order.dbId === orderId ? { ...order, courierId } : order))
 
-    const response = await fetch('/api/admin/couriers', {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'assign_order', orderId, courierId }),
-    })
-    const payload = await response.json().catch(() => null) as { error?: string; order?: { id: string; courier_id: string | null } } | null
-    if (!response.ok || !payload?.order) throw new Error(payload?.error ?? (isArabic ? 'تعذر تحديث إسناد المندوب.' : 'Could not update courier assignment.'))
+    try {
+      if (!supabase) throw new Error(isArabic ? 'Supabase غير مهيأ.' : 'Supabase is not configured.')
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token
+      if (sessionError || !accessToken) throw new Error(isArabic ? 'انتهت جلسة الإدارة، سجّل الدخول مجدداً.' : 'Your admin session has expired. Sign in again.')
 
-    setOrders(current => current.map(order => order.dbId === orderId ? { ...order, courierId: payload.order?.courier_id ?? null } : order))
-    flash(isArabic ? 'تم تحديث إسناد المندوب' : 'Courier assignment updated')
+      const response = await fetch('/api/admin/couriers', {
+        method: 'PATCH',
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'assign_order', orderId, courierId }),
+      })
+      const payload = await response.json().catch(() => null) as { error?: string; order?: { id: string; courier_id: string | null } } | null
+      if (!response.ok || !payload?.order) throw new Error(payload?.error ?? (isArabic ? 'تعذر تحديث إسناد المندوب.' : 'Could not update courier assignment.'))
+
+      setOrders(current => current.map(order => order.dbId === orderId ? { ...order, courierId: payload.order?.courier_id ?? null } : order))
+      flash(isArabic ? 'تم تحديث إسناد المندوب' : 'Courier assignment updated')
+    } catch (error) {
+      setOrders(current => current.map(order => order.dbId === orderId ? { ...order, courierId: previousCourierId } : order))
+      throw error
+    }
   }
 
   const deleteProduct = async (id: number) => {

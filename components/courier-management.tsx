@@ -24,7 +24,7 @@ async function authorizedFetch(url: string, init?: RequestInit) {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new Error('Your admin session has expired. Sign in again.')
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...init?.headers } })
+  const response = await fetch(url, { ...init, cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...init?.headers } })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error((payload as { error?: string }).error ?? 'Request failed.')
   return payload
@@ -36,7 +36,7 @@ const emptyForm = { fullName: '', email: '', password: '', phone: '' }
 
 export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const t = (ar: string, en: string) => (isArabic ? ar : en)
-  const { data: courierData, error: loadError, isLoading, mutate } = useSWR(COURIERS_ENDPOINT, fetchCouriers, { revalidateOnFocus: false })
+  const { data: courierData, error: loadError, isLoading, mutate } = useSWR(COURIERS_ENDPOINT, fetchCouriers, { revalidateOnFocus: true, revalidateOnReconnect: true })
   const couriers = courierData?.couriers
   const authManagementAvailable = courierData?.authManagementAvailable ?? false
   const [form, setForm] = useState(emptyForm)
@@ -54,7 +54,11 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
     setCreating(true)
     try {
       const { courier, emailConfirmationRequired } = (await authorizedFetch(COURIERS_ENDPOINT, { method: 'POST', body: JSON.stringify({ ...form, email }) })) as { courier: CourierAccount; emailConfirmationRequired: boolean }
-      await mutate()
+      await mutate(current => ({
+        couriers: [courier, ...(current?.couriers ?? []).filter(item => item.id !== courier.id)],
+        authManagementAvailable: current?.authManagementAvailable ?? authManagementAvailable,
+      }), { revalidate: false })
+      void mutate().catch(() => undefined)
       setForm(emptyForm)
       const successMessage = emailConfirmationRequired
         ? t(`تم إنشاء الحساب وإرسال رسالة تأكيد إلى ${courier.email}. يجب تأكيد البريد قبل تسجيل الدخول.`, `Courier account created. A confirmation email was sent to ${courier.email}; they must confirm it before signing in.`)
@@ -72,16 +76,22 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const toggleActive = async (courier: CourierAccount) => {
     if (courier.is_active === null) return
     if (courier.is_active && !window.confirm(t(`إيقاف حساب ${courier.full_name || courier.email}؟ لن يتمكن من تسجيل الدخول.`, `Deactivate ${courier.full_name || courier.email}? They will no longer be able to sign in.`))) return
+    const nextIsActive = !courier.is_active
     setBusyId(courier.id)
     try {
-      const action = courier.is_active ? 'deactivate' : 'activate'
-      await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action }) })
       await mutate(current => current ? {
         ...current,
-        couriers: current.couriers.map(item => (item.id === courier.id ? { ...item, is_active: !courier.is_active } : item)),
+        couriers: current.couriers.map(item => (item.id === courier.id ? { ...item, is_active: nextIsActive } : item)),
       } : current, { revalidate: false })
+      const action = courier.is_active ? 'deactivate' : 'activate'
+      await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action }) })
+      void mutate().catch(() => undefined)
       toast.success(courier.is_active ? t('تم إيقاف الحساب', 'Account deactivated') : t('تم تفعيل الحساب', 'Account reactivated'))
     } catch (error) {
+      await mutate(current => current ? {
+        ...current,
+        couriers: current.couriers.map(item => (item.id === courier.id ? { ...item, is_active: courier.is_active } : item)),
+      } : current, { revalidate: false })
       toast.error(error instanceof Error ? error.message : t('تعذر تحديث الحساب.', 'Could not update the account.'))
     } finally {
       setBusyId(null)
@@ -94,6 +104,7 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
     setBusyId(courier.id)
     try {
       await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action: 'reset_password', password: resetPassword }) })
+      void mutate().catch(() => undefined)
       setResetId(null)
       setResetPassword('')
       toast.success(t('تم تعيين كلمة مرور جديدة', 'New password set'))

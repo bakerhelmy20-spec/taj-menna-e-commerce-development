@@ -11,7 +11,7 @@ export type ReviewStats = { average: number; count: number }
 export type ReviewStatsMap = Record<number, ReviewStats>
 
 type PublicReview = { id: string; customer_name: string; rating: number; comment: string; created_at: string }
-type AdminReview = PublicReview & { product_id: number; is_approved: boolean; products?: { title?: string } | { title?: string }[] | null }
+type AdminReview = PublicReview & { product_id: number; is_approved: boolean }
 
 const STATS_KEY = 'review-stats'
 const reviewsKey = (productId: number) => `product-reviews-${productId}`
@@ -207,7 +207,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
     async () => {
       const { data: rows, error: queryError } = await supabase
         .from('reviews')
-        .select('id, product_id, customer_name, rating, comment, is_approved, created_at, products(title)')
+        .select('id, product_id, customer_name, rating, comment, is_approved, created_at')
         .order('created_at', { ascending: false })
       if (queryError) throw queryError
       return (rows ?? []) as unknown as AdminReview[]
@@ -218,7 +218,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const reviews = data ?? []
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
-  const productTitle = (review: AdminReview) => (Array.isArray(review.products) ? review.products[0]?.title : review.products?.title) ?? `#${review.product_id}`
+  const productTitle = (review: AdminReview) => `#${review.product_id}`
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 
@@ -253,7 +253,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
         </div>
       </div>
       {error ? (
-        <p className="empty-table" role="alert">Could not load reviews. Make sure scripts/reviews.sql has been run in Supabase and you are signed in as an admin.</p>
+        <p className="empty-table" role="alert">Could not load reviews right now. Please try again.</p>
       ) : isLoading ? (
         <p className="empty-table" role="status">Loading reviews...</p>
       ) : visible.length === 0 ? (

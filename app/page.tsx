@@ -36,7 +36,7 @@ const AdminSettingsPanel = dynamic(
 )
 
 type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
-type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_active?: unknown; is_published?: unknown; created_at: string }
+type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_active?: unknown; is_published?: unknown; created_at: string }
 
 function LazyViewportVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -83,10 +83,21 @@ const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,
   const firstImage = images.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
   if (firstImage) return firstImage.trim()
   }
-  if (typeof images === 'string') {
-  const firstImage = images.split(',').map((image) => image.trim()).find(Boolean)
+  if (typeof images === 'string' && images.trim()) {
+  const rawImages = images.trim()
+  try {
+  const parsed = JSON.parse(rawImages) as unknown
+  if (Array.isArray(parsed)) {
+  const firstImage = parsed.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
+  if (firstImage) return firstImage.trim()
+  }
+  if (typeof parsed === 'string' && parsed.trim()) return parsed.trim()
+  } catch {
+  const firstImage = rawImages.split(',').map((image) => image.trim()).find(Boolean)
   if (firstImage) return firstImage
   }
+  }
+  if (typeof product.image === 'string' && product.image.trim()) return product.image.trim()
   const imageUrls = product.image_urls
   if (Array.isArray(imageUrls)) {
   const firstImage = imageUrls.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
@@ -174,8 +185,10 @@ const EGYPTIAN_GOVERNORATES = [
 const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 
 function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async', className, onClick }: { src: string; alt: string; loading?: 'eager' | 'lazy'; decoding?: 'async' | 'sync' | 'auto'; className?: string; onClick?: React.MouseEventHandler<HTMLImageElement> }) {
-  return <Image src={src} alt={alt} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 679px" loading={loading} decoding={decoding} className={className} onClick={onClick} quality={75} />
-}
+  const [imageSrc, setImageSrc] = useState(src || PRODUCT_IMAGE_FALLBACK)
+  useEffect(() => setImageSrc(src || PRODUCT_IMAGE_FALLBACK), [src])
+  return <Image src={imageSrc} alt={alt} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 679px" loading={loading} decoding={decoding} className={className} onClick={onClick} onError={() => setImageSrc(PRODUCT_IMAGE_FALLBACK)} quality={75} />
+  }
 
 function Logo() { return <div className="logo"><Image className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" width={48} height={48} sizes="48px" priority /><span className="brand-name">TAJ MENNA</span></div> }
 function Stars({ rating }: { rating: number }) { return <span className="stars" aria-label={`${rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} size={12} fill={i <= Math.round(rating) ? 'currentColor' : 'none'} />)}</span> }

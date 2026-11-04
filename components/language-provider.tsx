@@ -22,7 +22,7 @@ const LANGUAGE_STORAGE_KEY = 'taj-menna-language-preference'
 const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('ar')
+  const [language, setLanguageState] = useState<Language>('en')
   useEffect(() => { const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY); if (saved === 'ar' || saved === 'en') setLanguageState(saved) }, [])
   useEffect(() => { document.documentElement.lang = language; document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr' }, [language])
   const value = useMemo(() => {

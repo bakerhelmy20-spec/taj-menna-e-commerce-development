@@ -41,7 +41,7 @@ type OrderRow = {
 
 type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string } | { title?: string }[] | null }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,status,created_at'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,status,created_at,courier_id'
 const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
@@ -57,9 +57,9 @@ type Filter = (typeof FILTERS)[number]
 
 const isCashOnDelivery = (payment: string) => !payment || /cash|cod|delivery|الدفع/i.test(payment)
 
-async function fetchCourierOrders(): Promise<CourierOrder[]> {
+async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
   const [ordersResult, itemsResult] = await Promise.all([
-    supabase.from('orders').select(COURIER_ORDER_COLUMNS).order('created_at', { ascending: false }),
+    supabase.from('orders').select(COURIER_ORDER_COLUMNS).eq('courier_id', courierId).order('created_at', { ascending: false }),
     supabase.from('order_items').select(COURIER_ITEM_COLUMNS),
   ])
   if (ordersResult.error) throw new Error(ordersResult.error.message)
@@ -88,8 +88,8 @@ async function fetchCourierOrders(): Promise<CourierOrder[]> {
   })
 }
 
-export function CourierDashboard({ email, isArabic, onSignOut, onBack }: { email?: string; isArabic: boolean; onSignOut: () => void; onBack: () => void }) {
-  const { data: orders = [], error, isLoading, mutate } = useSWR('courier-orders', fetchCourierOrders, { revalidateOnFocus: true })
+export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack }: { email?: string; courierId: string; isArabic: boolean; onSignOut: () => void; onBack: () => void }) {
+  const { data: orders = [], error, isLoading, mutate } = useSWR(courierId ? ['courier-orders', courierId] : null, ([, id]: [string, string]) => fetchCourierOrders(id), { revalidateOnFocus: true })
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<CourierOrder | null>(null)

@@ -1,0 +1,61 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Eye } from 'lucide-react'
+
+type Order = {
+  id: string
+  customer: string
+  phone: string
+  subtotal?: number
+  shippingFee: number
+  total: number
+  date: string
+  status: string
+  courierId?: string | null
+  courierName?: string | null
+}
+
+type Courier = { id: string; name: string; email?: string }
+
+type OrdersManagerProps = {
+  orders: Order[]
+  couriers: Courier[]
+  money: (value: number) => string
+  onSelect: (order: any) => void
+  onStatusChange: (orderNumber: string, status: string) => void
+  onAssignCourier: (orderNumber: string, courierId: string | null) => void
+  isArabic: boolean
+  emptyMessage?: string
+}
+
+export function OrdersManager({ orders, couriers, money, onSelect, onStatusChange, onAssignCourier, isArabic, emptyMessage }: OrdersManagerProps) {
+  const [courierFilter, setCourierFilter] = useState('all')
+  const filteredOrders = useMemo(() => {
+    if (courierFilter === 'all') return orders
+    if (courierFilter === 'unassigned') return orders.filter((order) => !order.courierId)
+    return orders.filter((order) => order.courierId === courierFilter)
+  }, [courierFilter, orders])
+
+  return <div className="orders-manager">
+    <div className="orders-manager-toolbar">
+      <label>
+        <span>{isArabic ? 'تصفية حسب المندوب' : 'Filter by courier'}</span>
+        <select value={courierFilter} onChange={(event) => setCourierFilter(event.target.value)} aria-label={isArabic ? 'تصفية الطلبات حسب المندوب' : 'Filter orders by courier'}>
+          <option value="all">{isArabic ? 'كل الطلبات' : 'All orders'}</option>
+          <option value="unassigned">{isArabic ? 'طلبات غير مسندة' : 'Unassigned orders'}</option>
+          {couriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}
+        </select>
+      </label>
+      <span className="orders-manager-count">{filteredOrders.length} {isArabic ? 'طلب' : 'orders'}</span>
+    </div>
+    <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Subtotal</th><th>Shipping</th><th>Total</th><th>Date</th><th>Status</th><th>Courier</th><th>Actions</th></tr></thead><tbody>
+      {filteredOrders.length === 0 ? <tr><td colSpan={9} className="empty-table" role="status" dir={emptyMessage ? 'rtl' : undefined}>{emptyMessage ?? 'No orders found'}</td></tr> : filteredOrders.map((order) => <tr key={order.id}>
+        <td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td>{money(order.total)}</td><td>{order.date}</td>
+        <td><select className={`status-select status-${order.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td>
+        <td><select className="courier-select" value={order.courierId ?? ''} onChange={(event) => onAssignCourier(order.id, event.target.value || null)} aria-label={`${isArabic ? 'إسناد المندوب' : 'Assign courier'} ${order.id}`}><option value="">{isArabic ? 'غير مسند' : 'Unassigned'}</option>{couriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}</select></td>
+        <td><button className="row-action" onClick={() => onSelect(order)} aria-label={`View ${order.id}`}><Eye size={16}/></button></td>
+      </tr>)}
+    </tbody></table></div>
+  </div>
+}

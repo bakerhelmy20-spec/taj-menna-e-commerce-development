@@ -18,6 +18,7 @@ import { CouponManagement } from '@/components/coupon-management'
 import { CourierDashboard } from '@/components/courier-dashboard'
 import { OrdersManager } from '@/components/admin/OrdersManager'
 import { adminPathForTab, adminTabFromPath, fetchStaffRole, isAdminPath, staffHomePath, type StaffUser } from '@/lib/staff-roles'
+import { resolveImageUrl } from '@/lib/image-url'
 
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
@@ -77,22 +78,7 @@ const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,
   return title || name || 'Untitled product'
   }
 
-const getCleanImageUrl = (img: unknown) => {
-  const fallback = 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=150'
-  if (!img) return fallback
-  let url: unknown = Array.isArray(img) ? img[0] : img
-  if (typeof url === 'string' && url.trim().startsWith('[')) {
-  try {
-  const parsed = JSON.parse(url)
-  url = Array.isArray(parsed) ? parsed[0] : parsed
-  } catch {
-  url = null
-  }
-  }
-  if (typeof url !== 'string') return fallback
-  const normalizedUrl = url.trim().replace(/^http:\/\//i, 'https://')
-  return /^https:\/\//i.test(normalizedUrl) ? normalizedUrl : fallback
-  }
+const getCleanImageUrl = (img: unknown) => resolveImageUrl(img) || PRODUCT_IMAGE_FALLBACK
 
 const getFirstProductImage = (product: ProductRow) => {
   let candidate: unknown = product.images
@@ -122,11 +108,11 @@ function validateProductImageFile(file: File): string | null {
 }
 
 function getPreviewImageUrl(currentImg: unknown): string {
-  return typeof currentImg === 'string' && currentImg.startsWith('http') ? currentImg : ''
+  return resolveImageUrl(currentImg)
   }
 
-function normalizeProductImageUrl(value: string): string | null {
-  const candidate = value.trim()
+function normalizeProductImageUrl(value: unknown): string | null {
+  const candidate = resolveImageUrl(value) || (typeof value === 'string' ? value.trim() : '')
   if (!candidate || /^(?:blob|data):/i.test(candidate)) return null
   if (candidate.startsWith('/') && !candidate.startsWith('//')) return candidate
   try {

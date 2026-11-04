@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { resolveImageUrl } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -89,7 +90,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
         .filter((item) => item.order_id === row.id)
         .map((item) => {
           const product = Array.isArray(item.products) ? item.products[0] : item.products
-          const imageUrl = Array.isArray(product?.images) ? product.images[0] : product?.images?.split(',')[0]?.trim()
+          const imageUrl = resolveImageUrl(product?.images)
           return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl || undefined }
         }),
     }

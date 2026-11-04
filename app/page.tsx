@@ -77,34 +77,35 @@ const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,
   return title || name || 'Untitled product'
   }
 
-  const getFirstProductImage = (product: ProductRow) => {
-  const images = product.images
-  if (Array.isArray(images)) {
-  const firstImage = images.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
-  if (firstImage) return firstImage.trim()
+const getCleanImageUrl = (img: unknown) => {
+  const fallback = 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=150'
+  if (!img) return fallback
+  let url: unknown = Array.isArray(img) ? img[0] : img
+  if (typeof url === 'string' && url.trim().startsWith('[')) {
+  try {
+  const parsed = JSON.parse(url)
+  url = Array.isArray(parsed) ? parsed[0] : parsed
+  } catch {
+  url = null
   }
-  if (typeof images === 'string' && images.trim()) {
-  const rawImages = images.trim()
+  }
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim()) ? url.trim() : fallback
+  }
+
+const getFirstProductImage = (product: ProductRow) => {
+  let candidate: unknown = product.images
+  if (typeof candidate === 'string' && candidate.trim()) {
+  const rawImages = candidate.trim()
   try {
   const parsed = JSON.parse(rawImages) as unknown
-  if (Array.isArray(parsed)) {
-  const firstImage = parsed.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
-  if (firstImage) return firstImage.trim()
-  }
-  if (typeof parsed === 'string' && parsed.trim()) return parsed.trim()
+  candidate = Array.isArray(parsed) ? parsed[0] : parsed
   } catch {
-  const firstImage = rawImages.split(',').map((image) => image.trim()).find(Boolean)
-  if (firstImage) return firstImage
+  candidate = rawImages.split(',').map((image) => image.trim()).find(Boolean)
   }
   }
-  if (typeof product.image === 'string' && product.image.trim()) return product.image.trim()
-  const imageUrls = product.image_urls
-  if (Array.isArray(imageUrls)) {
-  const firstImage = imageUrls.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
-  if (firstImage) return firstImage.trim()
-  }
-  if (typeof product.image_url === 'string' && product.image_url.trim()) return product.image_url.trim()
-  return PRODUCT_IMAGE_FALLBACK
+  if (Array.isArray(candidate)) candidate = candidate[0]
+  candidate = candidate || product.image || product.image_urls || product.image_url
+  return getCleanImageUrl(candidate)
   }
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'

@@ -162,7 +162,7 @@ const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.
 function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async', className, onClick }: { src: string; alt: string; loading?: 'eager' | 'lazy'; decoding?: 'async' | 'sync' | 'auto'; className?: string; onClick?: React.MouseEventHandler<HTMLImageElement> }) {
   const [imageSrc, setImageSrc] = useState(src || PRODUCT_IMAGE_FALLBACK)
   useEffect(() => setImageSrc(src || PRODUCT_IMAGE_FALLBACK), [src])
-  return <Image key={imageSrc} src={imageSrc} alt={alt} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 679px" loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={() => setImageSrc(PRODUCT_IMAGE_FALLBACK)} quality={75} />
+  return <img key={imageSrc} src={imageSrc} alt={alt} width={1200} height={1200} loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={(event) => { if (event.currentTarget.src !== PRODUCT_IMAGE_FALLBACK) event.currentTarget.src = PRODUCT_IMAGE_FALLBACK }} />
   }
 
 function Logo() { return <div className="logo"><Image className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" width={48} height={48} sizes="48px" priority /><span className="brand-name">TAJ MENNA</span></div> }

@@ -21,7 +21,7 @@ export default function AdminLogin() {
       setError('Sign-in failed. Check your credentials.')
       return
     }
-    const role = await fetchStaffRole(supabase, data.user.id)
+    const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
     if (!role) {
       await supabase.auth.signOut()
       setBusy(false)

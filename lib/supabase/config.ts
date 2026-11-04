@@ -1,11 +1,5 @@
-const TAJ_MENNA_SUPABASE_URL = 'https://rbbvpnoawqlpghksoqmc.supabase.co'
-const TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_4dexJDA_LahH7h-vOkKsBQ_emDLvOJE'
-
-// The URL and key must belong to the same Supabase project. The connected integration's
-// NEXT_PUBLIC_SUPABASE_URL points at a different (empty) project, so it is intentionally not used here.
-// `process.env.Key_2` is server-only; the browser falls through to the identical publishable literal.
-export const supabaseUrl = TAJ_MENNA_SUPABASE_URL
-export const supabaseAnonKey = process.env.Key_2 || TAJ_MENNA_SUPABASE_PUBLISHABLE_KEY
+export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? ''
+export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? ''
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error('Missing Supabase environment variables.')

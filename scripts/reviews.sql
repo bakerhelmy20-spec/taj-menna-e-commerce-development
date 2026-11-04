@@ -1,4 +1,4 @@
--- Product reviews for Taj Menna (Supabase project rbbvpnoawqlpghksoqmc).
+-- Product reviews for Taj Menna (Supabase project kazkeonarfkcnhwjosdz).
 -- Run once in the Supabase SQL editor. Safe to re-run.
 
 create table if not exists public.reviews (

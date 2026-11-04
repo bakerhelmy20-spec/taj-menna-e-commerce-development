@@ -20,15 +20,13 @@ export class AdminApiError extends Error {
   }
 }
 
-// The connected integration's SUPABASE_SERVICE_ROLE_KEY belongs to a different project.
-// Prefer the Taj Menna-specific key; JWT is the configured fallback for the same project.
 function serviceRoleKey() {
-  return process.env.TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.JWT?.trim()
+  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SECRET_KEY?.trim()
 }
 
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
-  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: neither TAJ_MENNA_SUPABASE_SERVICE_ROLE_KEY nor JWT is configured.')
+  if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: SUPABASE_SERVICE_ROLE_KEY is not configured.')
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 

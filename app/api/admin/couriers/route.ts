@@ -56,16 +56,12 @@ export async function POST(request: Request) {
     if (createError || !created.user) {
       if (createError) console.error('[v0] Courier Auth user creation failed:', createError)
       const duplicate = createError?.status === 422 || /already/i.test(createError?.message ?? '')
-<<<<<<< HEAD
-      throw new AdminApiError(duplicate ? 409 : 500, createError?.message ?? 'Supabase did not return a created user.')
-=======
       const message = createError
         ? duplicate
           ? 'An account with this email already exists.'
           : `Could not create auth user: ${createError.message}`
         : 'Supabase Auth returned no user after createUser completed.'
       throw new AdminApiError(duplicate ? 409 : 500, message)
->>>>>>> 96309f9f7fa7f89b53f5473e057c7377c1cb4d40
     }
 
     const userId = created.user.id
@@ -75,10 +71,6 @@ export async function POST(request: Request) {
       ;({ error: profileError } = await admin.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
     }
     if (profileError) {
-<<<<<<< HEAD
-      await admin.auth.admin.deleteUser(userId)
-      throw new AdminApiError(500, profileError.message)
-=======
       console.error('[v0] Courier profile upsert failed:', profileError)
       try {
         const { error: rollbackError } = await admin.auth.admin.deleteUser(userId)
@@ -88,7 +80,6 @@ export async function POST(request: Request) {
       }
       const invalidRole = profileError.code === '22P02'
       throw new AdminApiError(500, invalidRole ? "The profiles.role column does not accept 'courier'. Run scripts/courier-accounts.sql in the Supabase SQL editor." : `Could not save courier profile: ${profileError.message}`)
->>>>>>> 96309f9f7fa7f89b53f5473e057c7377c1cb4d40
     }
 
     const courier: CourierAccount = { id: userId, email, full_name: fullName, phone, is_active: true, created_at: created.user.created_at, last_sign_in_at: null }

@@ -61,7 +61,6 @@ function LazyViewportVideo({ src, poster, label }: { src: string; poster: string
 
 function parseColors(_value: unknown): string[] { return [] }
 
-const PRODUCT_IMAGE_BUCKET = 'product-images'
 const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
@@ -631,13 +630,10 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
     if (enteredImageUrl && !normalizedEnteredImageUrl) { setError('Enter a valid HTTP(S) image URL or a root-relative image path.'); return }
     setBusy(true); setError('')
     const uploadedByPreview = new Map<string, string>()
-    const uploadedObjectPaths: string[] = []
     try {
       if (imageFiles.length) {
-        if (!supabase) throw new Error('Supabase is not configured, so product images cannot be uploaded.')
         if (filePreviewUrls.length !== imageFiles.length) throw new Error('The selected images could not be matched to their previews. Remove them and choose them again.')
         setUploading(true)
-        const storage = supabase.storage.from(PRODUCT_IMAGE_BUCKET)
         let nextUploadIndex = 0
         let uploadFailure: Error | null = null
         const uploadWorker = async () => {
@@ -648,17 +644,14 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
             const previewUrl = filePreviewUrls[index]
             try {
               if (!previewUrl || !previewUrls.includes(previewUrl)) throw new Error(`The selected image "${file.name}" is missing from the product gallery.`)
-              const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').slice(-120) || `product-image-${index + 1}`
-              const path = `products/${crypto.randomUUID()}-${safeName}`
-              const { data, error: storageError } = await storage.upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
-              if (storageError) throw new Error(`Could not upload "${file.name}": ${describeError(storageError)}`)
-              const uploadedPath = data?.path ?? path
-              uploadedObjectPaths.push(uploadedPath)
-              if (!data?.path) throw new Error(`Supabase did not confirm the upload for "${file.name}".`)
-              const publicUrl = storage.getPublicUrl(uploadedPath).data.publicUrl
-              const normalizedPublicUrl = normalizeProductImageUrl(publicUrl)
-              if (!normalizedPublicUrl || !/^https?:\/\//i.test(normalizedPublicUrl)) throw new Error(`Supabase did not return a valid public URL for "${file.name}".`)
-              uploadedByPreview.set(previewUrl, normalizedPublicUrl)
+              const body = new FormData()
+              body.append('file', file)
+              const response = await fetch('/api/admin/upload-image', { method: 'POST', body })
+              const result = await response.json() as { url?: string; error?: string }
+              if (!response.ok || !result.url) throw new Error(result.error || `Could not upload "${file.name}".`)
+              const normalizedUrl = normalizeProductImageUrl(result.url)
+              if (!normalizedUrl || !/^https?:\/\//i.test(normalizedUrl)) throw new Error(`The image service returned an invalid URL for "${file.name}".`)
+              uploadedByPreview.set(previewUrl, normalizedUrl)
             } catch (error) {
               uploadFailure ??= error instanceof Error ? error : new Error(String(error))
             }
@@ -688,15 +681,6 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
     } catch (saveError) {
       console.error('[Taj Menna] Product save failed:', saveError)
       let message = describeError(saveError) || 'Could not save this product. Please check the product details and try again.'
-      if (uploadedObjectPaths.length && supabase) {
-        try {
-          const { error: cleanupError } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove(uploadedObjectPaths)
-          if (cleanupError) throw cleanupError
-        } catch (cleanupError) {
-          console.error('[Taj Menna] Product image cleanup failed:', cleanupError)
-          message = `${message} Uploaded image cleanup also failed: ${describeError(cleanupError) || 'unknown storage error.'}`
-        }
-      }
       setError(message)
     } finally { setUploading(false); setBusy(false) }
   }

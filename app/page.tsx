@@ -121,6 +121,10 @@ function validateProductImageFile(file: File): string | null {
   return null
 }
 
+function getPreviewImageUrl(currentImg: unknown): string {
+  return typeof currentImg === 'string' && currentImg.startsWith('http') ? currentImg : ''
+  }
+
 function normalizeProductImageUrl(value: string): string | null {
   const candidate = value.trim()
   if (!candidate || /^(?:blob|data):/i.test(candidate)) return null
@@ -705,9 +709,12 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
               const body = new FormData()
               body.append('file', file)
               const response = await fetch('/api/admin/upload-image', { method: 'POST', body })
-              const result = await response.json() as { url?: string; error?: string }
-              if (!response.ok || !result.url) throw new Error(result.error || `Could not upload "${file.name}".`)
-              const normalizedUrl = normalizeProductImageUrl(result.url)
+              const result = await response.json() as unknown
+              const responseObject = result && typeof result === 'object' ? result as { url?: unknown; error?: unknown; data?: { url?: unknown } } : {}
+              const uploadedUrl = typeof responseObject.url === 'string' ? responseObject.url : typeof responseObject.data?.url === 'string' ? responseObject.data.url : ''
+              const uploadError = typeof responseObject.error === 'string' ? responseObject.error : ''
+              if (!response.ok || !uploadedUrl) throw new Error(uploadError || `Could not upload "${file.name}".`)
+              const normalizedUrl = normalizeProductImageUrl(uploadedUrl)
               if (!normalizedUrl || !/^https?:\/\//i.test(normalizedUrl)) throw new Error(`The image service returned an invalid URL for "${file.name}".`)
               uploadedByPreview.set(previewUrl, normalizedUrl)
             } catch (error) {
@@ -721,7 +728,7 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
       }
       const orderedImageUrls = previewUrls.map((previewUrl) => {
         const candidateUrl = uploadedByPreview.get(previewUrl) ?? previewUrl
-        const normalizedUrl = normalizeProductImageUrl(candidateUrl)
+        const normalizedUrl = typeof candidateUrl === 'string' ? normalizeProductImageUrl(candidateUrl) : null
         if (!normalizedUrl) throw new Error('A product image is missing a valid URL. Upload it again or remove it before saving.')
         return normalizedUrl
       })
@@ -743,7 +750,7 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
     } finally { setUploading(false); setBusy(false) }
   }
   const closeModal = () => { filePreviewUrls.forEach(URL.revokeObjectURL); onClose() }
-  return <div className="overlay" onClick={closeModal}><div className="form-modal product-form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2><p className="form-intro">Create a considered addition to your live collection.</p></div><button onClick={closeModal} aria-label="Close add product"><X/></button></div><form className="product-form" onSubmit={submit}><div className="product-form-grid"><label>Product title<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Noor Silk Chiffon" /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{productCategories.map(option => <option key={option}>{option}</option>)}</select></label><label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe the product" rows={4} /></label><div className="product-form-fields"><label>Price<input required type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} placeholder="680" /></label><label>Stock count<input required type="number" min="0" step="1" value={stock} onChange={event => setStock(event.target.value)} placeholder="24" /></label></div><div className="image-manager">{previewUrls.length > 0 && <div className="image-preview-grid">{previewUrls.map((src, index) => <div className="image-preview-card" key={`${src}-${index}`}><OptimizedContentImage src={src} alt={`Product preview ${index + 1}`} loading="lazy"/><span>{index === 0 ? 'Cover' : `Image ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label="Move image left">‹</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === previewUrls.length - 1} aria-label="Move image right">›</button><button type="button" onClick={() => removeImage(index)} aria-label="Remove image">×</button></div></div>)}</div>}<div className="product-upload-section"><span className="form-section-label">Product image</span><label className="upload-dropzone"><input className="sr-only" type="file" accept="image/*" multiple onChange={handleImageChange} /><span className="upload-icon"><Package size={20}/></span><span><strong>{imageFiles.length ? `${imageFiles.length} image${imageFiles.length === 1 ? '' : 's'} selected` : 'Upload product images'}</strong><small>PNG, JPG or WEBP · choose from your device. The first image is the cover.</small></span><ArrowRight size={15}/></label></div></div></div>{error && <p className="auth-error" role="alert">{error}</p>}<div className="product-form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="dark-button" type="submit" disabled={busy}>{uploading ? 'Uploading image…' : busy ? 'Saving…' : 'Save product'} {!busy && <Check size={15}/>}</button></div></form></div></div>
+  return <div className="overlay" onClick={closeModal}><div className="form-modal product-form-modal" onClick={e => e.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CATALOGUE</span><h2>Add product</h2><p className="form-intro">Create a considered addition to your live collection.</p></div><button onClick={closeModal} aria-label="Close add product"><X/></button></div><form className="product-form" onSubmit={submit}><div className="product-form-grid"><label>Product title<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Noor Silk Chiffon" /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{productCategories.map(option => <option key={option}>{option}</option>)}</select></label><label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe the product" rows={4} /></label><div className="product-form-fields"><label>Price<input required type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} placeholder="680" /></label><label>Stock count<input required type="number" min="0" step="1" value={stock} onChange={event => setStock(event.target.value)} placeholder="24" /></label></div><div className="image-manager">{previewUrls.length > 0 && <div className="image-preview-grid">{previewUrls.map((src, index) => <div className="image-preview-card" key={`${src}-${index}`}><OptimizedContentImage src={getPreviewImageUrl(src) || PRODUCT_IMAGE_FALLBACK} alt={`Product preview ${index + 1}`} loading="lazy"/><span>{index === 0 ? 'Cover' : `Image ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={index === 0} aria-label="Move image left">‹</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === previewUrls.length - 1} aria-label="Move image right">›</button><button type="button" onClick={() => removeImage(index)} aria-label="Remove image">×</button></div></div>)}</div>}<div className="product-upload-section"><span className="form-section-label">Product image</span><label className="upload-dropzone"><input className="sr-only" type="file" accept="image/*" multiple onChange={handleImageChange} /><span className="upload-icon"><Package size={20}/></span><span><strong>{imageFiles.length ? `${imageFiles.length} image${imageFiles.length === 1 ? '' : 's'} selected` : 'Upload product images'}</strong><small>PNG, JPG or WEBP · choose from your device. The first image is the cover.</small></span><ArrowRight size={15}/></label></div></div></div>{error && <p className="auth-error" role="alert">{error}</p>}<div className="product-form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="dark-button" type="submit" disabled={busy}>{uploading ? 'Uploading image…' : busy ? 'Saving…' : 'Save product'} {!busy && <Check size={15}/>}</button></div></form></div></div>
 }
 
 

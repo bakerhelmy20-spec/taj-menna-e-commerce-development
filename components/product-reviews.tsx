@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import { Check, Star, Trash2 } from 'lucide-react'
+import { Check, Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useLanguage } from '@/components/language-provider'
@@ -11,7 +11,11 @@ export type ReviewStats = { average: number; count: number }
 export type ReviewStatsMap = Record<number, ReviewStats>
 
 type PublicReview = { id: string; customer_name: string; rating: number; comment: string; created_at: string }
-type AdminReview = PublicReview & { product_id: number; is_approved: boolean }
+type AdminReview = PublicReview & {
+  product_id: number
+  is_approved: boolean
+  product?: { name?: string | null; title?: string | null; image_url?: string | null; image_urls?: string[] | null; images?: string[] | null } | null
+}
 
 const STATS_KEY = 'review-stats'
 const reviewsKey = (productId: number) => `product-reviews-${productId}`
@@ -205,12 +209,19 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const { data, error, isLoading, mutate: reload } = useSWR<AdminReview[]>(
     ADMIN_KEY,
     async () => {
-      const { data: rows, error: queryError } = await supabase
-        .from('reviews')
-        .select('id, product_id, customer_name, rating, comment, is_approved, created_at')
-        .order('created_at', { ascending: false })
+      const [{ data: rows, error: queryError }, { data: products, error: productsError }] = await Promise.all([
+        supabase
+          .from('reviews')
+          .select('id, product_id, customer_name, rating, comment, is_approved, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('products')
+          .select('id, name, title, image_url, image_urls, images'),
+      ])
       if (queryError) throw queryError
-      return (rows ?? []) as unknown as AdminReview[]
+      if (productsError) console.warn('[v0] Review product details load failed:', productsError.message)
+      const productById = new Map((products ?? []).map((product) => [Number(product.id), product]))
+      return (rows ?? []).map((review) => ({ ...review, product: productById.get(Number(review.product_id)) ?? null })) as AdminReview[]
     },
     { revalidateOnFocus: true },
   )
@@ -218,18 +229,24 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const reviews = data ?? []
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
-  const productTitle = (review: AdminReview) => `#${review.product_id}`
+  const productTitle = (review: AdminReview) => review.product?.name || review.product?.title || `#${review.product_id}`
+  const productImage = (review: AdminReview) => review.product?.image_url || review.product?.image_urls?.[0] || review.product?.images?.[0] || ''
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 
-  const approve = async (review: AdminReview) => {
+  const toggleApproval = async (review: AdminReview) => {
+    const nextApproved = !review.is_approved
     setBusyId(review.id)
-    const { error: updateError } = await supabase.from('reviews').update({ is_approved: true }).eq('id', review.id)
+    const { error: updateError } = await supabase.from('reviews').update({ is_approved: nextApproved }).eq('id', review.id)
     setBusyId(null)
-    if (updateError) { console.error('[v0] Review approve failed:', updateError.message); toast.error(isArabic ? 'تعذرت الموافقة على التقييم' : 'Could not approve the review.'); return }
+    if (updateError) {
+      console.error('[v0] Review status update failed:', updateError.message)
+      toast.error(isArabic ? 'تعذر تحديث حالة التقييم' : 'Could not update the review status.')
+      return
+    }
     await reload()
     await refreshStorefront(review.product_id)
-    toast.success(isArabic ? 'تمت الموافقة على التقييم' : 'Review approved')
+    toast.success(nextApproved ? (isArabic ? 'تمت الموافقة على التقييم' : 'Review approved') : (isArabic ? 'تم إخفاء التقييم' : 'Review hidden'))
   }
 
   const remove = async (review: AdminReview) => {
@@ -268,13 +285,23 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
                   <StarRow value={review.rating} size={13} />
                   <span className="rating">{review.rating}/5</span>
                 </div>
-                <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
+                <div className="admin-review-product">
+                  {productImage(review) ? <img src={productImage(review)} alt="" className="admin-review-product-image" /> : null}
+                  <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
+                </div>
                 <p>{review.comment || <em>No comment</em>}</p>
               </div>
               <div className="product-row-actions">
-                {!review.is_approved && (
-                  <button type="button" className="table-action approve" disabled={busyId === review.id} onClick={() => void approve(review)} title="Approve" aria-label={`Approve review by ${review.customer_name}`}><Check size={14} /></button>
-                )}
+                <button
+                  type="button"
+                  className={`table-action ${review.is_approved ? 'hide' : 'approve'}`}
+                  disabled={busyId === review.id}
+                  onClick={() => void toggleApproval(review)}
+                  title={review.is_approved ? 'Hide' : 'Approve'}
+                  aria-label={`${review.is_approved ? 'Hide' : 'Approve'} review by ${review.customer_name}`}
+                >
+                  {review.is_approved ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
                 <button type="button" className="table-action delete" disabled={busyId === review.id} onClick={() => void remove(review)} title="Delete" aria-label={`Delete review by ${review.customer_name}`}><Trash2 size={14} /></button>
               </div>
             </li>

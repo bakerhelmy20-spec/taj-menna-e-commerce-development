@@ -18,7 +18,7 @@ import { CouponManagement } from '@/components/coupon-management'
 import { CourierDashboard } from '@/components/courier-dashboard'
 import { OrdersManager } from '@/components/admin/OrdersManager'
 import { adminPathForTab, adminTabFromPath, fetchStaffRole, isAdminPath, staffHomePath, type StaffUser } from '@/lib/staff-roles'
-import { resolveImageUrl } from '@/lib/image-url'
+import { getProductImage, resolveImageUrl } from '@/lib/image-url'
 
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
@@ -80,21 +80,7 @@ const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,
 
 const getCleanImageUrl = (img: unknown) => resolveImageUrl(img) || PRODUCT_IMAGE_FALLBACK
 
-const getFirstProductImage = (product: ProductRow) => {
-  let candidate: unknown = product.images
-  if (typeof candidate === 'string' && candidate.trim()) {
-  const rawImages = candidate.trim()
-  try {
-  const parsed = JSON.parse(rawImages) as unknown
-  candidate = Array.isArray(parsed) ? parsed[0] : parsed
-  } catch {
-  candidate = rawImages.split(',').map((image) => image.trim()).find(Boolean)
-  }
-  }
-  if (Array.isArray(candidate)) candidate = candidate[0]
-  candidate = candidate || product.image || product.image_urls || product.image_url
-  return getCleanImageUrl(candidate)
-  }
+const getFirstProductImage = (product: ProductRow) => getProductImage(product)
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
 const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category)'

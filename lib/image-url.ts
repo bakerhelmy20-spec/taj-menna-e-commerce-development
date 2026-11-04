@@ -31,3 +31,8 @@ export function resolveImageUrl(imgData: ImageData): string {
 export function cleanImageUrl(imgData: ImageData): string {
   return resolveImageUrl(imgData) || PRODUCT_IMAGE_FALLBACK
 }
+
+export function getProductImage(product: { image_url?: unknown; images?: unknown; image_urls?: unknown } | null | undefined): string {
+  if (!product) return PRODUCT_IMAGE_FALLBACK
+  return resolveImageUrl(product.image_url) || resolveImageUrl(product.images) || resolveImageUrl(product.image_urls) || PRODUCT_IMAGE_FALLBACK
+}

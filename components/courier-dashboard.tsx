@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
-type CourierOrderItem = { name: string; quantity: number; price: number; color?: string }
+type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
 
 type CourierOrder = {
   dbId: string
@@ -44,10 +44,10 @@ type OrderRow = {
   created_at: string
 }
 
-type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string } | { title?: string; price?: number | string }[] | null }
+type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: string | string[] | null } | { title?: string; price?: number | string; images?: string | string[] | null }[] | null }
 
 const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id'
-const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price)'
+const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price,images)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -89,7 +89,8 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
         .filter((item) => item.order_id === row.id)
         .map((item) => {
           const product = Array.isArray(item.products) ? item.products[0] : item.products
-          return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined }
+          const imageUrl = Array.isArray(product?.images) ? product.images[0] : product?.images?.split(',')[0]?.trim()
+          return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl || undefined }
         }),
     }
   })
@@ -100,6 +101,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<CourierOrder | null>(null)
+  const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
@@ -313,6 +315,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                     {item.color && <span>{item.color}</span>}
                     <span>{isArabic ? 'الكمية' : 'Qty'}: {item.quantity}</span>
                     <b>{(item.price * item.quantity).toLocaleString()} EGP</b>
+                    <button type="button" className="courier-image-button" onClick={() => setPreviewImage(item.image ?? null)} disabled={!item.image} aria-label={isArabic ? 'عرض صورة المنتج' : 'View product image'} title={isArabic ? 'عرض صورة المنتج' : 'View product image'}><Eye size={14} /> {isArabic ? 'عرض صورة المنتج' : 'View product image'}</button>
                   </article>
                 ))}
               </div>
@@ -356,6 +359,15 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                 ))}
               </div>
             </label>
+          </article>
+        </div>
+      )}
+
+      {previewImage && (
+        <div className="overlay product-image-overlay" onClick={() => setPreviewImage(null)}>
+          <article className="product-image-lightbox" role="dialog" aria-modal="true" aria-label={isArabic ? 'صورة المنتج' : 'Product image'} onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="modal-close" onClick={() => setPreviewImage(null)} aria-label={isArabic ? 'إغلاق صورة المنتج' : 'Close product image'}><X /></button>
+            <img src={previewImage} alt={isArabic ? 'صورة المنتج' : 'Product'} />
           </article>
         </div>
       )}

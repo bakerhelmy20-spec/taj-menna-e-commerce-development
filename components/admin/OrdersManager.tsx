@@ -9,6 +9,8 @@ type Order = {
   phone: string
   subtotal?: number
   shippingFee: number
+  discountAmount?: number
+  couponCode?: string | null
   total: number
   date: string
   status: string
@@ -49,9 +51,9 @@ export function OrdersManager({ orders, couriers, money, onSelect, onStatusChang
       </label>
       <span className="orders-manager-count">{filteredOrders.length} {isArabic ? 'طلب' : 'orders'}</span>
     </div>
-    <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Subtotal</th><th>Shipping</th><th>Total</th><th>Date</th><th>Status</th><th>Courier</th><th>Actions</th></tr></thead><tbody>
-      {filteredOrders.length === 0 ? <tr><td colSpan={9} className="empty-table" role="status" dir={emptyMessage ? 'rtl' : undefined}>{emptyMessage ?? 'No orders found'}</td></tr> : filteredOrders.map((order) => <tr key={order.id}>
-        <td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td>{money(order.total)}</td><td>{order.date}</td>
+    <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Original price</th><th>Shipping</th><th>Discount</th><th>Coupon</th><th>Net total</th><th>Date</th><th>Status</th><th>Courier</th><th>Actions</th></tr></thead><tbody>
+      {filteredOrders.length === 0 ? <tr><td colSpan={11} className="empty-table" role="status" dir={emptyMessage ? 'rtl' : undefined}>{emptyMessage ?? 'No orders found'}</td></tr> : filteredOrders.map((order) => <tr key={order.id}>
+        <td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee + (order.discountAmount ?? 0)))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td className="discount-value">{order.discountAmount ? `-${money(order.discountAmount)}` : '—'}</td><td>{order.couponCode || '—'}</td><td><strong>{money(order.total)}</strong></td><td>{order.date}</td>
         <td><select className={`status-select status-${order.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td>
         <td><select className="courier-select" value={order.courierId ?? ''} onChange={(event) => onAssignCourier(order.id, event.target.value || null)} aria-label={`${isArabic ? 'إسناد المندوب' : 'Assign courier'} ${order.id}`}><option value="">{isArabic ? 'غير مسند' : 'Unassigned'}</option>{couriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}</select></td>
         <td><button className="row-action" onClick={() => onSelect(order)} aria-label={`View ${order.id}`}><Eye size={16}/></button></td>

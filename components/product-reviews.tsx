@@ -220,8 +220,8 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
       ])
       if (queryError) throw queryError
       if (productsError) console.warn('[v0] Review product details load failed:', productsError.message)
-      const productById = new Map((products ?? []).map((product) => [Number(product.id), product]))
-      return (rows ?? []).map((review) => ({ ...review, product: productById.get(Number(review.product_id)) ?? null })) as AdminReview[]
+      const productById = new Map((products ?? []).map((product: { id: number | string }) => [Number(product.id), product]))
+      return (rows ?? []).map((review: AdminReview) => ({ ...review, product: productById.get(Number(review.product_id)) ?? null })) as AdminReview[]
     },
     { revalidateOnFocus: true },
   )

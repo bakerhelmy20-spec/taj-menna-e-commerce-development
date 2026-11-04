@@ -31,7 +31,7 @@ export function AppToaster() {
     <Toaster
       containerAriaLabel={isArabic ? 'الإشعارات' : 'Notifications'}
       closeButton
-      className="!fixed !top-1/2 !right-4 !bottom-auto !-translate-y-1/2 !z-50"
+      className="!fixed !top-20 sm:!top-24 !left-1/2 !right-auto !bottom-auto !-translate-x-1/2 !translate-y-0 !z-[100] !w-[calc(100%-2rem)] !max-w-md"
       dir={isArabic ? 'rtl' : 'ltr'}
       duration={4000}
       expand={false}

@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { resolveImageUrl } from '@/lib/image-url'
+import { PRODUCT_IMAGE_FALLBACK, resolveImageUrl } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -27,6 +27,8 @@ type CourierOrder = {
   items: CourierOrderItem[]
 }
 
+type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: unknown } | { title?: string; price?: number | string; images?: unknown }[] | null }
+
 type OrderRow = {
   id: string
   order_number: string
@@ -43,12 +45,10 @@ type OrderRow = {
   coupon_code: string | null
   status: string | null
   created_at: string
+  order_items?: OrderItemRow[] | null
 }
 
-type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: string | string[] | null } | { title?: string; price?: number | string; images?: string | string[] | null }[] | null }
-
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id'
-const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price,images)'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(images,title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -64,13 +64,9 @@ type Filter = (typeof FILTERS)[number]
 const isCashOnDelivery = (payment: string) => !payment || /cash|cod|delivery|الدفع/i.test(payment)
 
 async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
-  const [ordersResult, itemsResult] = await Promise.all([
-    supabase.from('orders').select(COURIER_ORDER_COLUMNS).eq('courier_id', courierId).order('created_at', { ascending: false }),
-    supabase.from('order_items').select(COURIER_ITEM_COLUMNS),
-  ])
+  const ordersResult = await supabase.from('orders').select(COURIER_ORDER_COLUMNS).eq('courier_id', courierId).order('created_at', { ascending: false })
   if (ordersResult.error) throw new Error(ordersResult.error.message)
-  const items = (itemsResult.data ?? []) as ItemRow[]
-  return ((ordersResult.data ?? []) as OrderRow[]).map((row) => {
+  return ((ordersResult.data ?? []) as unknown as OrderRow[]).map((row) => {
     const payment = row.payment_method ?? ''
     return {
       dbId: row.id,
@@ -86,13 +82,11 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       couponCode: row.coupon_code ?? null,
       status: row.status ?? 'Pending',
       createdAt: row.created_at,
-      items: items
-        .filter((item) => item.order_id === row.id)
-        .map((item) => {
-          const product = Array.isArray(item.products) ? item.products[0] : item.products
-          const imageUrl = resolveImageUrl(product?.images)
-          return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl || undefined }
-        }),
+      items: (row.order_items ?? []).map((item) => {
+        const product = Array.isArray(item.products) ? item.products[0] : item.products
+        const imageUrl = resolveImageUrl(product?.images) || PRODUCT_IMAGE_FALLBACK
+        return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl }
+      }),
     }
   })
 }

@@ -46,7 +46,7 @@ type OrderRow = {
 
 type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string } | { title?: string; price?: number | string }[] | null }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,final_total,discount_amount,coupon_code,status,created_at,courier_id'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id'
 const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {

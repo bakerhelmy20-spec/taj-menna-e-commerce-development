@@ -560,7 +560,7 @@ function canOptimizeProductImage(src: string) {
 
   try {
     const url = new URL(src)
-    return url.protocol === 'https:' && url.search === '' && url.hash === '' && url.href.startsWith(PRODUCT_IMAGE_STORAGE_PREFIX)
+    return url.protocol === 'https:' && url.search === '' && url.hash === '' && (url.href.startsWith(PRODUCT_IMAGE_STORAGE_PREFIX) || url.hostname === 'hebbkx1anhila5yf.public.blob.vercel-storage.com')
   } catch {
     return false
   }

@@ -19,6 +19,8 @@ type CourierOrder = {
   notes: string
   payment: string
   cashToCollect: number | null
+  discountAmount: number
+  couponCode: string | null
   status: string
   createdAt: string
   items: CourierOrderItem[]
@@ -35,13 +37,16 @@ type OrderRow = {
   notes: string | null
   payment_method: string | null
   total_amount: number | string | null
+  final_total: number | string | null
+  discount_amount: number | string | null
+  coupon_code: string | null
   status: string | null
   created_at: string
 }
 
 type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string } | { title?: string; price?: number | string }[] | null }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,status,created_at,courier_id'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,final_total,discount_amount,coupon_code,status,created_at,courier_id'
 const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
@@ -75,7 +80,9 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       city: [row.city, row.governorate].filter(Boolean).join(', '),
       notes: row.notes ?? '',
       payment,
-      cashToCollect: isCashOnDelivery(payment) && row.total_amount != null ? Number(row.total_amount) : null,
+      cashToCollect: isCashOnDelivery(payment) && (row.final_total ?? row.total_amount) != null ? Number(row.final_total ?? row.total_amount) : null,
+      discountAmount: Number(row.discount_amount ?? 0),
+      couponCode: row.coupon_code ?? null,
       status: row.status ?? 'Pending',
       createdAt: row.created_at,
       items: items
@@ -317,6 +324,12 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                 <p>{selected.notes}</p>
               </section>
             )}
+
+            <section className="courier-detail-section courier-payment-summary">
+              <h3>{isArabic ? 'ملخص الحساب' : 'Order total'}</h3>
+              {selected.discountAmount > 0 && <p>{isArabic ? 'الخصم' : 'Discount'}: -{selected.discountAmount.toLocaleString()} EGP{selected.couponCode ? ` (${selected.couponCode})` : ''}</p>}
+              <strong>{isArabic ? 'الصافي المطلوب' : 'Net total'}: {selected.cashToCollect !== null ? selected.cashToCollect.toLocaleString() : '—'} EGP</strong>
+            </section>
 
             <section className="courier-detail-section courier-payment-summary">
               <h3>{isArabic ? 'حالة الدفع' : 'Payment status'}</h3>

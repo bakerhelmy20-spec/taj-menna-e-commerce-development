@@ -76,7 +76,7 @@ const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const name = typeof product.name === 'string' ? product.name.trim() : ''
   return title || name || 'Untitled product'
 }
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,final_total,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
 const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
@@ -364,7 +364,7 @@ export default function Page() {
     }
 
     if (!orderResult.error && orderResult.data) {
-      setOrders(orderRows.map((o: any) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), discountAmount: Number(o.discount_amount ?? 0), couponCode: o.coupon_code ?? null, total: Number(o.total_amount), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, courierId: o.courier_id ?? null, courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`) })))
+      setOrders(orderRows.map((o: any) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), discountAmount: Number(o.discount_amount ?? 0), couponCode: o.coupon_code ?? null, total: Number(o.final_total ?? o.total_amount ?? 0), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, courierId: o.courier_id ?? null, courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`) })))
       setAnalyticsData({ orders: orderRows.map((o: any) => ({ orderNumber: o.order_number, total: Number(o.total_amount ?? 0), status: o.status ?? 'Pending', createdAt: o.created_at })), items: orderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({ product: getOrderItemProduct(item.products)?.title ?? 'Product', category: getOrderItemProduct(item.products)?.category ?? 'Other', color: item.color ?? undefined, quantity: Number(item.quantity), revenue: Number(item.unit_price) * Number(item.quantity), createdAt: o.created_at }))) })
     }
   }
@@ -478,8 +478,10 @@ if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياس�
     try {
       const subtotalAmount = cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0)
       const shippingFee = Math.max(0, Number(details.shippingFee) || 0)
-      const discountAmount = details.discountAmount || 0
-      const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: `${details.phone.trim().replace(/\D/g, '') || 'guest'}@tajmenna.local`, customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, subtotal_amount: subtotalAmount, shipping_fee: shippingFee, coupon_code: details.couponCode || null, discount_amount: discountAmount, total_amount: Math.max(0, subtotalAmount + shippingFee - discountAmount), payment_method: 'Cash on delivery', status: 'Pending' }
+      const discountAmount = Math.min(subtotalAmount + shippingFee, Math.max(0, Number(details.discountAmount) || 0))
+      const couponCode = details.couponCode?.trim().toUpperCase() || null
+      const finalTotal = Math.max(0, subtotalAmount + shippingFee - discountAmount)
+      const orderPayload = { id: orderId, order_number: orderNumber, customer_name: details.name.trim(), customer_email: `${details.phone.trim().replace(/\D/g, '') || 'guest'}@tajmenna.local`, customer_phone: details.phone.trim(), delivery_address: details.address.trim(), city: details.city.trim(), notes: details.notes.trim() || null, subtotal_amount: subtotalAmount, shipping_fee: shippingFee, coupon_code: couponCode, discount_amount: discountAmount, total_amount: finalTotal, final_total: finalTotal, payment_method: 'Cash on delivery', status: 'Pending' }
       const { error: orderError } = await supabase.from('orders').insert(orderPayload)
       if (orderError) {
         const errorMessage = describeError(orderError)

@@ -95,7 +95,7 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const update = (key: keyof typeof emptyForm, value: string) => setForm(current => ({ ...current, [key]: value }))
 
   return (
-    <section className="settings-card courier-management" aria-labelledby="courier-management-title" dir={isArabic ? 'rtl' : 'ltr'}>
+    <section className="settings-card courier-management w-full max-w-full box-border pb-24" aria-labelledby="courier-management-title" dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="settings-card-head">
         <div>
           <span className="eyebrow">{t('إدارة شركات الشحن', 'COURIER MANAGEMENT')}</span>
@@ -156,10 +156,10 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
                   <tr><td colSpan={5} className="empty-table">{t('لا توجد حسابات شحن بعد', 'No courier accounts yet')}</td></tr>
                 ) : couriers.map(courier => (
                   <tr key={courier.id}>
-                    <td><strong>{courier.full_name || '—'}</strong></td>
-                    <td dir="ltr">{courier.email}</td>
-                    <td dir="ltr">{courier.phone || '—'}</td>
-                    <td><span className={`courier-status ${courier.is_active ? 'active' : 'inactive'}`}>{courier.is_active ? t('نشط', 'Active') : t('موقوف', 'Inactive')}</span></td>
+                    <td data-label={t('الاسم', 'Name')}><strong>{courier.full_name || 'N/A'}</strong></td>
+                    <td data-label={t('البريد الإلكتروني', 'Email')} dir="ltr"><strong>{courier.email || 'N/A'}</strong></td>
+                    <td data-label={t('الهاتف', 'Phone')} dir="ltr"><strong>{courier.phone || 'N/A'}</strong></td>
+                    <td data-label={t('الحالة', 'Status')}><span className={`courier-status ${courier.is_active ? 'active' : 'inactive'}`}>{courier.is_active ? t('نشط', 'Active') : t('موقوف', 'Inactive')}</span></td>
                     <td>
                       {resetId === courier.id ? (
                         <form className="courier-reset-form" onSubmit={event => void submitReset(event, courier)}>

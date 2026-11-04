@@ -71,11 +71,31 @@ const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,im
 const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
 const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
 
-const getProductName = (product: { title?: unknown; name?: unknown }) => {
+  const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
   const name = typeof product.name === 'string' ? product.name.trim() : ''
   return title || name || 'Untitled product'
-}
+  }
+
+  const getFirstProductImage = (product: ProductRow) => {
+  const images = product.images
+  if (Array.isArray(images)) {
+  const firstImage = images.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
+  if (firstImage) return firstImage.trim()
+  }
+  if (typeof images === 'string') {
+  const firstImage = images.split(',').map((image) => image.trim()).find(Boolean)
+  if (firstImage) return firstImage
+  }
+  const imageUrls = product.image_urls
+  if (Array.isArray(imageUrls)) {
+  const firstImage = imageUrls.find((image): image is string => typeof image === 'string' && image.trim().length > 0)
+  if (firstImage) return firstImage.trim()
+  }
+  if (typeof product.image_url === 'string' && product.image_url.trim()) return product.image_url.trim()
+  return PRODUCT_IMAGE_FALLBACK
+  }
+
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
 const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
@@ -274,7 +294,7 @@ export default function Page() {
           console.warn('[v0] Storefront products load failed:', describeError(error))
           return []
         }
-        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: p.image_url, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() }))
+        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() }))
       } catch (error) {
         console.warn('[v0] Storefront products fetch failed:', describeError(error))
         return []
@@ -360,7 +380,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: p.image_url, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() })))
     }
 
     if (!orderResult.error && orderResult.data) {

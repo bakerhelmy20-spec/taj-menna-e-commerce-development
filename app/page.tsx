@@ -89,7 +89,9 @@ const getCleanImageUrl = (img: unknown) => {
   url = null
   }
   }
-  return typeof url === 'string' && /^https?:\/\//i.test(url.trim()) ? url.trim() : fallback
+  if (typeof url !== 'string') return fallback
+  const normalizedUrl = url.trim().replace(/^http:\/\//i, 'https://')
+  return /^https:\/\//i.test(normalizedUrl) ? normalizedUrl : fallback
   }
 
 const getFirstProductImage = (product: ProductRow) => {
@@ -188,7 +190,7 @@ const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.
 function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async', className, onClick }: { src: string; alt: string; loading?: 'eager' | 'lazy'; decoding?: 'async' | 'sync' | 'auto'; className?: string; onClick?: React.MouseEventHandler<HTMLImageElement> }) {
   const [imageSrc, setImageSrc] = useState(src || PRODUCT_IMAGE_FALLBACK)
   useEffect(() => setImageSrc(src || PRODUCT_IMAGE_FALLBACK), [src])
-  return <Image src={imageSrc} alt={alt} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 679px" loading={loading} decoding={decoding} className={className} onClick={onClick} onError={() => setImageSrc(PRODUCT_IMAGE_FALLBACK)} quality={75} />
+  return <Image key={imageSrc} src={imageSrc} alt={alt} width={1200} height={1200} sizes="(max-width: 768px) 100vw, 679px" loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={() => setImageSrc(PRODUCT_IMAGE_FALLBACK)} quality={75} />
   }
 
 function Logo() { return <div className="logo"><Image className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" width={48} height={48} sizes="48px" priority /><span className="brand-name">TAJ MENNA</span></div> }

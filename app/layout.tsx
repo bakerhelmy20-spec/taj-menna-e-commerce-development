@@ -3,9 +3,9 @@ import { Cairo, Oswald, Poppins } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import { preconnect } from 'react-dom'
 
-const cairo = Cairo({ subsets: ['arabic', 'latin'], variable: '--font-cairo', display: 'swap' })
-const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald', display: 'swap' })
-const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-poppins', display: 'swap' })
+const cairo = Cairo({ subsets: ['arabic'], variable: '--font-cairo', display: 'swap', preload: true })
+const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald', display: 'swap', preload: true })
+const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-poppins', display: 'swap', preload: true })
 import './globals.css'
 import { AppToaster } from '@/components/app-toaster'
 import { DeploymentRefreshProvider } from '@/components/deployment-refresh'

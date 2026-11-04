@@ -586,12 +586,9 @@ type ProductGalleryImageProps = {
   width: number
 }
 
-function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, width }: ProductGalleryImageProps) {
-  if (!canOptimizeProductImage(src)) {
-    return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized />
-  }
-
-  return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} quality={75} loading={loading} decoding="async" fetchPriority={fetchPriority} />
+function ProductGalleryImage({ alt, fetchPriority, height, loading, src, width }: ProductGalleryImageProps) {
+  const fallback = 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=150'
+  return <img key={src} src={src || fallback} alt={alt} width={width} height={height} loading={loading} decoding="async" fetchPriority={fetchPriority} crossOrigin="anonymous" onError={(event) => { if (event.currentTarget.src !== fallback) event.currentTarget.src = fallback }} />
 }
 
 const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {

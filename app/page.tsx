@@ -289,7 +289,7 @@ export default function Page() {
     if (!client) { if (adminRoute) setAdminLoginOpen(true); return }
     void client.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { if (adminRoute) setAdminLoginOpen(true); return }
-      const role = await fetchStaffRole(client, user.id)
+      const role = await fetchStaffRole(client, user.id, user.email, user.user_metadata)
       if (!role) { if (adminRoute) setAdminLoginOpen(true); return }
       const staffUser: StaffUser = { id: user.id, email: user.email, role }
       setAdminUser(staffUser)
@@ -512,7 +512,7 @@ function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u
     setBusy(true); setError('')
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (authError || !data.user) { setBusy(false); setError('Sign-in failed. Check your credentials.'); return }
-    const role = await fetchStaffRole(supabase, data.user.id)
+    const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
     if (!role) { await supabase.auth.signOut(); setBusy(false); setError('This account is not authorized for the staff portal.'); return }
     onSuccess({ id: data.user.id, email: data.user.email, role }); setBusy(false)
   }

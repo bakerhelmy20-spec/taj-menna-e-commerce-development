@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
-type CourierOrderItem = { name: string; quantity: number; color?: string }
+type CourierOrderItem = { name: string; quantity: number; price: number; color?: string }
 
 type CourierOrder = {
   dbId: string
@@ -39,10 +39,10 @@ type OrderRow = {
   created_at: string
 }
 
-type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string } | { title?: string }[] | null }
+type ItemRow = { order_id: string; quantity: number; color: string | null; products: { title?: string; price?: number | string } | { title?: string; price?: number | string }[] | null }
 
 const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,status,created_at,courier_id'
-const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title)'
+const COURIER_ITEM_COLUMNS = 'order_id,quantity,color,products(title,price)'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -82,7 +82,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
         .filter((item) => item.order_id === row.id)
         .map((item) => {
           const product = Array.isArray(item.products) ? item.products[0] : item.products
-          return { name: product?.title ?? 'Product', quantity: Number(item.quantity), color: item.color ?? undefined }
+          return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined }
         }),
     }
   })
@@ -279,10 +279,10 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <h3>{isArabic ? 'العميل' : 'Customer'}</h3>
               <p>{selected.customer}</p>
               {selected.phone && (
-                <p className="courier-contact">
-                  <a href={`tel:${selected.phone}`}><Phone size={14} /> {selected.phone}</a>
-                  <a className="admin-whatsapp-link" href={`https://wa.me/${selected.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>
-                </p>
+                <div className="courier-contact">
+                  <a className="courier-action-button" href={`tel:${selected.phone}`}><Phone size={17} /> {isArabic ? 'اتصال سريع' : 'Call'}<span>{selected.phone}</span></a>
+                  <a className="courier-action-button" href={`https://wa.me/${selected.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp</a>
+                </div>
               )}
             </section>
 
@@ -299,11 +299,16 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
 
             <section className="courier-detail-section">
               <h3>{isArabic ? 'المنتجات' : 'Items'}</h3>
-              <ul>
-                {selected.items.length === 0 ? <li>—</li> : selected.items.map((item, index) => (
-                  <li key={`${item.name}-${index}`}>{item.name}{item.color ? ` · ${item.color}` : ''} × {item.quantity}</li>
+              <div className="courier-item-cards">
+                {selected.items.length === 0 ? <p>—</p> : selected.items.map((item, index) => (
+                  <article className="courier-item-card" key={`${item.name}-${index}`}>
+                    <strong>{item.name}</strong>
+                    {item.color && <span>{item.color}</span>}
+                    <span>{isArabic ? 'الكمية' : 'Qty'}: {item.quantity}</span>
+                    <b>{(item.price * item.quantity).toLocaleString()} EGP</b>
+                  </article>
                 ))}
-              </ul>
+              </div>
             </section>
 
             {selected.notes && (
@@ -312,6 +317,11 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                 <p>{selected.notes}</p>
               </section>
             )}
+
+            <section className="courier-detail-section courier-payment-summary">
+              <h3>{isArabic ? 'حالة الدفع' : 'Payment status'}</h3>
+              <strong>{selected.cashToCollect !== null ? (isArabic ? 'الدفع عند الاستلام' : 'Cash on delivery') : (isArabic ? 'مدفوع مسبقاً' : 'Paid online')}</strong>
+            </section>
 
             {selected.cashToCollect !== null && (
               <section className="courier-detail-section courier-collect">
@@ -327,6 +337,11 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                   <option key={status} value={status} disabled={!(COURIER_ORDER_STATUSES as readonly string[]).includes(status)}>{label(status)}</option>
                 ))}
               </select>
+              <div className="courier-status-actions" role="group" aria-label={isArabic ? 'تحديث سريع للحالة' : 'Quick status actions'}>
+                {(['Processing', 'Shipped', 'Delivered'] as const).map((status) => (
+                  <button type="button" key={status} className={selected.status === status ? 'active' : ''} onClick={() => void updateStatus(selected, status)}>{label(status)}</button>
+                ))}
+              </div>
             </label>
           </article>
         </div>

@@ -36,7 +36,7 @@ const AdminSettingsPanel = dynamic(
   },
 )
 
-type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
+type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; image_url?: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
 type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
 
 function LazyViewportVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
@@ -268,7 +268,7 @@ export default function Page() {
           console.warn('[v0] Storefront products load failed:', describeError(error))
           return []
         }
-        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
+        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
       } catch (error) {
         console.warn('[v0] Storefront products fetch failed:', describeError(error))
         return []
@@ -354,7 +354,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
     }
 
     if (!orderResult.error && orderResult.data) {
@@ -623,10 +623,11 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
   const [category, setCategory] = useState(getDisplayCategory(initialProduct?.category ?? 'Chiffon'))
   const [price, setPrice] = useState(initialProduct ? String(initialProduct.price) : '')
   const [stock, setStock] = useState(initialProduct ? String(initialProduct.stock) : '')
-  const [imageUrl, setImageUrl] = useState(initialProduct?.image ?? '')
+  const initialImage = initialProduct?.image_url || initialProduct?.imageUrls?.[0] || ''
+  const [imageUrl, setImageUrl] = useState(initialImage)
   const [imageFiles, setImageFiles] = useState<File[]>([])
   const [filePreviewUrls, setFilePreviewUrls] = useState<string[]>([])
-  const [previewUrls, setPreviewUrls] = useState<string[]>(initialProduct?.imageUrls ?? (initialProduct?.image ? [initialProduct.image] : []))
+  const [previewUrls, setPreviewUrls] = useState<string[]>(initialProduct?.imageUrls?.length ? initialProduct.imageUrls : initialImage ? [initialImage] : [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -696,13 +697,12 @@ function ProductModal({ onClose, onSave, initialProduct }: { onClose: () => void
         if (!normalizedUrl) throw new Error('A product image is missing a valid URL. Upload it again or remove it before saving.')
         return normalizedUrl
       })
-      const initialCoverUrl = initialProduct?.image ? normalizeProductImageUrl(initialProduct.image) : null
+      const initialCoverUrl = initialProduct?.image_url ? normalizeProductImageUrl(initialProduct.image_url) : initialProduct?.imageUrls?.[0] ? normalizeProductImageUrl(initialProduct.imageUrls[0]) : null
       let finalImageUrls = orderedImageUrls
       if (normalizedEnteredImageUrl && normalizedEnteredImageUrl !== initialCoverUrl) {
         finalImageUrls = [normalizedEnteredImageUrl, ...orderedImageUrls.filter(url => url !== initialCoverUrl && url !== normalizedEnteredImageUrl)]
       }
       if (!finalImageUrls.length && normalizedEnteredImageUrl) finalImageUrls = [normalizedEnteredImageUrl]
-      if (!finalImageUrls.length) finalImageUrls = [PRODUCT_IMAGE_FALLBACK]
       finalImageUrls = [...new Set(finalImageUrls)]
       await onSave({ title: title.trim(), description: description.trim(), price: parsedPrice, category, stock: parsedStock, imageUrls: finalImageUrls, colors })
       filePreviewUrls.forEach(URL.revokeObjectURL)

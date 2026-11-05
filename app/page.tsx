@@ -67,10 +67,10 @@ const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
-const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
+const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_active,is_published,created_at'
+const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_active,is_published,created_at'
+const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_active,is_published,created_at'
+const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_active,is_published,created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -368,7 +368,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: Boolean(p.is_published ?? p.is_active ?? true), createdAt: new Date(p.created_at).getTime() })))
     }
 
     if (!orderResult.error && orderResult.data) {
@@ -438,9 +438,18 @@ export default function Page() {
   const togglePublished = async (id: number) => {
     const current = products.find((item) => item.id === id)
     if (!current) return
-    const published = !current.published
-    setProducts(items => items.map(item => item.id === id ? { ...item, published } : item))
-    if (supabase) { await supabase.from('products').update({ is_published: published }).eq('id', id); await loadAdminData() }
+    const previousStatus = current.published
+    const nextStatus = !previousStatus
+    setProducts(items => items.map(item => item.id === id ? { ...item, published: nextStatus } : item))
+    if (!supabase) return
+    const { error } = await supabase.from('products').update({ is_published: nextStatus, is_active: nextStatus }).eq('id', id)
+    if (error) {
+      console.error('[v0] Product publish status update failed:', error)
+      setProducts(items => items.map(item => item.id === id ? { ...item, published: previousStatus } : item))
+      flash(isArabic ? 'تعذر تحديث حالة المنتج' : 'Could not update product status.', 'error')
+      return
+    }
+    await loadAdminData()
   }
 
   const assignCourier = async (orderNumber: string, courierId: string | null) => {

@@ -6,7 +6,6 @@ import { Check, Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useLanguage } from '@/components/language-provider'
-import { getValidImageUrl } from '@/lib/image-url'
 
 export type ReviewStats = { average: number; count: number }
 export type ReviewStatsMap = Record<number, ReviewStats>
@@ -231,7 +230,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
   const productTitle = (review: AdminReview) => review.product?.name || review.product?.title || `#${review.product_id}`
-  const productImage = (review: AdminReview) => getValidImageUrl(review.product)
+  const productImage = (review: AdminReview) => review.product?.image_url || review.product?.image_urls?.[0] || review.product?.images?.[0] || ''
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 
@@ -287,7 +286,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
                   <span className="rating">{review.rating}/5</span>
                 </div>
                 <div className="admin-review-product">
-                  <img src={productImage(review)} alt={review.product?.title || review.product?.name || 'Product image'} className="admin-review-product-image" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = getValidImageUrl(null) }} />
+                  {productImage(review) ? <img src={productImage(review)} alt="" className="admin-review-product-image" /> : null}
                   <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
                 </div>
                 <p>{review.comment || <em>No comment</em>}</p>

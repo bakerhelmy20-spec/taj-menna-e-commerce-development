@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { getValidImageUrl } from '@/lib/image-url'
+import { PRODUCT_IMAGE_FALLBACK, resolveImageUrl } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -27,7 +27,7 @@ type CourierOrder = {
   items: CourierOrderItem[]
 }
 
-type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown } | { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown }[] | null }
+type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: unknown } | { title?: string; price?: number | string; images?: unknown }[] | null }
 
 type OrderRow = {
   id: string
@@ -48,7 +48,7 @@ type OrderRow = {
   order_items?: OrderItemRow[] | null
 }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(image_url,images,image_urls,title,price))'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(images,title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -84,7 +84,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       createdAt: row.created_at,
       items: (row.order_items ?? []).map((item) => {
         const product = Array.isArray(item.products) ? item.products[0] : item.products
-        const imageUrl = getValidImageUrl(product)
+        const imageUrl = resolveImageUrl(product?.images) || PRODUCT_IMAGE_FALLBACK
         return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl }
       }),
     }
@@ -168,7 +168,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
   )
 
   return (
-    <section className="admin-layout courier-layout w-full min-h-screen bg-neutral-50 px-4 py-6">
+    <section className="admin-layout courier-layout">
       <aside className="admin-sidebar">
         <strong className="courier-brand">TAJ MENNA</strong>
         {sidebar}
@@ -210,7 +210,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
         </header>
 
         <div className="admin-card orders-card">
-          <div className="courier-toolbar flex flex-wrap gap-2 mb-4 w-full">
+          <div className="courier-toolbar">
             <div className="courier-filters" role="group" aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}>
               {FILTERS.map((item) => (
                 <button type="button" key={item} className={filter === item ? 'active' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>
@@ -225,19 +225,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
             </label>
           </div>
 
-          <div className="courier-mobile-cards grid md:hidden" aria-label={isArabic ? 'طلبات التوصيل' : 'Delivery orders'}>
-            {error ? <p className="empty-table" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders.'}</p> : isLoading ? <p className="empty-table" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</p> : visibleOrders.length === 0 ? <p className="empty-table" role="status">{isArabic ? 'لا توجد طلبات' : 'No orders found'}</p> : visibleOrders.map((order) => (
-              <article className="courier-order-card rounded-2xl border border-stone-200 bg-white p-4 shadow-sm" key={order.dbId}>
-                <div className="courier-order-card-head"><strong>#{order.orderNumber}</strong><span className={`status-badge status-${order.status.toLowerCase()}`}>{label(order.status)}</span></div>
-                <div className="courier-order-card-meta"><span>{new Date(order.createdAt).toLocaleDateString()}</span><strong>{order.cashToCollect !== null ? `${order.cashToCollect.toLocaleString()} EGP` : '—'}</strong></div>
-                <div className="courier-order-card-section"><strong>{order.customer}</strong>{order.phone && <div className="courier-card-contact flex flex-wrap gap-2"><a href={`tel:${order.phone}`} aria-label={`${isArabic ? 'اتصال بـ' : 'Call'} ${order.customer}`}><Phone size={15} /> {order.phone}</a><a href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer" aria-label={`${isArabic ? 'واتساب' : 'WhatsApp'} ${order.customer}`}><MessageCircle size={15} /> WhatsApp</a></div>}</div>
-                <div className="courier-order-card-section"><span><MapPin size={14} aria-hidden="true" /> {order.city || '—'}</span><p>{order.address || '—'}</p></div>
-                <div className="courier-order-card-actions grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" className="row-action" onClick={() => setSelected(order)}><Eye size={16} /> {isArabic ? 'التفاصيل' : 'Details'}</button><button type="button" className="courier-deliver-button" onClick={() => void updateStatus(order, 'Delivered')} disabled={order.status === 'Delivered'}>{order.status === 'Delivered' ? (isArabic ? 'تم التوصيل' : 'Delivered') : (isArabic ? 'تم التوصيل' : 'Mark as delivered')}</button></div>
-              </article>
-            ))}
-          </div>
-
-          <div className="table-scroll courier-table hidden md:block">
+          <div className="table-scroll">
             <table>
               <thead>
                 <tr>
@@ -285,8 +273,8 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
       </div>
 
       {selected && (
-        <div className="overlay order-overlay items-center justify-center p-4" onClick={() => setSelected(null)}>
-          <article className="order-details courier-detail w-[92%] max-w-lg mx-auto p-4 sm:p-6 rounded-2xl bg-white shadow-xl max-h-[85vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
+        <div className="overlay order-overlay" onClick={() => setSelected(null)}>
+          <article className="order-details courier-detail" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setSelected(null)} aria-label="Close order details"><X /></button>
             <span className="eyebrow">{isArabic ? 'تفاصيل التوصيل' : 'DELIVERY DETAILS'}</span>
             <h2 id="courier-order-title">{selected.orderNumber}</h2>
@@ -295,7 +283,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <h3>{isArabic ? 'العميل' : 'Customer'}</h3>
               <p>{selected.customer}</p>
               {selected.phone && (
-                <div className="courier-contact grid grid-cols-2 gap-3 mt-4">
+                <div className="courier-contact">
                   <a className="courier-action-button" href={`tel:${selected.phone}`}><Phone size={17} /> {isArabic ? 'اتصال سريع' : 'Call'}<span>{selected.phone}</span></a>
                   <a className="courier-action-button" href={`https://wa.me/${selected.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp</a>
                 </div>

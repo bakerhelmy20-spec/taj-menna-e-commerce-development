@@ -36,8 +36,8 @@ export async function POST(request: Request) {
 
   try {
     const response = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: uploadData })
-    const result = await response.json() as { success?: boolean; data?: { url?: string }; error?: { message?: string } }
-    const imageUrl = result.data?.url
+    const result = await response.json() as { success?: boolean; data?: { display_url?: string }; error?: { message?: string } }
+    const imageUrl = result.data?.display_url
     if (!response.ok || !result.success || !imageUrl) {
       return NextResponse.json({ error: result.error?.message || 'The image service rejected the upload.' }, { status: 502 })
     }

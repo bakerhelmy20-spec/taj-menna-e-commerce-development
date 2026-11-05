@@ -18,11 +18,27 @@ export function getImageUrl(item: unknown): string {
   if (!item) return ''
   if (typeof item === 'string') return resolveImageUrl(item)
   if (typeof item !== 'object') return ''
+
   const record = item as Record<string, unknown>
-  const product = record.product
-  const direct = resolveImageUrl(record.image_url)
-  if (direct) return direct
-  if (product && typeof product === 'object') return resolveImageUrl((product as Record<string, unknown>).image_url)
+  const nestedProduct = record.product
+  const product = nestedProduct && typeof nestedProduct === 'object'
+    ? nestedProduct as Record<string, unknown>
+    : null
+
+  // image_url is the canonical products and order_items column: a plain text URL.
+  const directUrl = resolveImageUrl(record.image_url) ||
+    resolveImageUrl(product?.image_url) ||
+    resolveImageUrl(record.image)
+  if (directUrl) return directUrl
+
+  // Keep compatibility with older rows that may still expose image arrays.
+  for (const value of [record.images, record.image_urls, product?.images, product?.image_urls]) {
+    if (Array.isArray(value)) {
+      const firstUrl = resolveImageUrl(value[0])
+      if (firstUrl) return firstUrl
+    }
+  }
+
   return ''
 }
 

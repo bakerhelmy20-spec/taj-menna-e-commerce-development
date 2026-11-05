@@ -1,5 +1,3 @@
-export const PRODUCT_IMAGE_FALLBACK = '/placeholder.png'
-
 type ImageData = unknown
 
 export function resolveImageUrl(imgData: ImageData): string {
@@ -11,7 +9,7 @@ export function resolveImageUrl(imgData: ImageData): string {
 }
 
 export function cleanImageUrl(imgData: ImageData): string {
-  return resolveImageUrl(imgData) || PRODUCT_IMAGE_FALLBACK
+  return resolveImageUrl(imgData)
 }
 
 export function getImageUrl(item: unknown): string {
@@ -25,29 +23,16 @@ export function getImageUrl(item: unknown): string {
     ? nestedProduct as Record<string, unknown>
     : null
 
-  // image_url is the canonical products and order_items column: a plain text URL.
-  const directUrl = resolveImageUrl(record.image_url) ||
-    resolveImageUrl(product?.image_url) ||
-    resolveImageUrl(record.image)
-  if (directUrl) return directUrl
-
-  // Keep compatibility with older rows that may still expose image arrays.
-  for (const value of [record.images, record.image_urls, product?.images, product?.image_urls]) {
-    if (Array.isArray(value)) {
-      const firstUrl = resolveImageUrl(value[0])
-      if (firstUrl) return firstUrl
-    }
-  }
-
-  return ''
+  // image_url is the only supported source for products and order items.
+  return resolveImageUrl(record.image_url) || resolveImageUrl(product?.image_url)
 }
 
 export type ProductImageFields = { image_url?: unknown; product?: unknown }
 
 export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
-  return getImageUrl(product) || PRODUCT_IMAGE_FALLBACK
+  return getImageUrl(product)
 }
 
 export function getProductImage(product: ProductImageFields | null | undefined): string {
-  return getProductThumbnail(product)
+  return getImageUrl(product)
 }

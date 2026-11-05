@@ -5,7 +5,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { Check, Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { getImageUrl, PRODUCT_IMAGE_FALLBACK } from '@/lib/image-url'
+import { getImageUrl } from '@/lib/image-url'
 import { useLanguage } from '@/components/language-provider'
 
 export type ReviewStats = { average: number; count: number }
@@ -231,7 +231,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
   const productTitle = (review: AdminReview) => review.product?.name || review.product?.title || `#${review.product_id}`
-  const productImage = (review: AdminReview) => getImageUrl(review.product) || PRODUCT_IMAGE_FALLBACK
+  const productImage = (review: AdminReview) => getImageUrl(review.product)
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 
@@ -287,7 +287,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
                   <span className="rating">{review.rating}/5</span>
                 </div>
                 <div className="admin-review-product">
-                  <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = PRODUCT_IMAGE_FALLBACK }} />
+                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
                   <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
                 </div>
                 <p>{review.comment || <em>No comment</em>}</p>

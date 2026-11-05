@@ -37,7 +37,7 @@ const AdminSettingsPanel = dynamic(
 )
 
 type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
-type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_active?: unknown; is_published?: unknown; created_at: string }
+type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
 
 function LazyViewportVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -67,10 +67,7 @@ const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
-const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
+const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, image_urls, images, is_published, created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -180,12 +177,6 @@ function describeError(error: unknown) {
   return String(error)
 }
 
-function isMissingProductColorsColumn(error: unknown) {
-  if (!error || typeof error !== 'object') return false
-  const { code, message } = error as { code?: string; message?: string }
-  return (code === '42703' || code === 'PGRST204') && typeof message === 'string' && (/products\.colors/i.test(message) || /colors.*schema cache/i.test(message))
-}
-
 function isMissingOrderItemColorColumn(error: unknown) {
   if (!error || typeof error !== 'object') return false
   const { code, message } = error as { code?: string; message?: string }
@@ -229,30 +220,21 @@ export default function Page() {
   const adminRefreshTimer = useRef<number | null>(null)
   const productColorsSupportedRef = useRef<boolean | null>(null)
 
-  const loadProductRows = async (publishedOnly: boolean) => {
+  const loadStorefrontProductRows = async () => {
     if (!supabase) return { data: null, error: new Error('Supabase is not configured.') }
+    return supabase
+      .from('products')
+      .select('*')
+      .or('is_published.eq.true,is_published.is.null')
+      .order('id', { ascending: false })
+  }
 
-    const createQuery = (columns: string) => {
-      const query = supabase.from('products').select(columns)
-      const filteredQuery = publishedOnly ? query.eq('is_active', true) : query
-      return filteredQuery.order('created_at', { ascending: false })
-    }
-
-    const includeColors = productColorsSupportedRef.current !== false
-    let result = await createQuery(includeColors ? PRODUCT_COLUMNS_WITH_COLORS : PRODUCT_COLUMNS)
-
-    if (result.error && /column .*name does not exist/i.test(describeError(result.error))) {
-      result = await createQuery(includeColors ? PRODUCT_COLUMNS_WITH_COLORS_LEGACY : PRODUCT_COLUMNS_LEGACY)
-    }
-
-    if (includeColors && isMissingProductColorsColumn(result.error)) {
-      productColorsSupportedRef.current = false
-      result = await createQuery(PRODUCT_COLUMNS_LEGACY)
-    } else if (!result.error && includeColors) {
-      productColorsSupportedRef.current = true
-    }
-
-    return result
+  const loadAdminProductRows = async () => {
+    if (!supabase) return { data: null, error: new Error('Supabase is not configured.') }
+    return supabase
+      .from('products')
+      .select(ADMIN_PRODUCT_COLUMNS)
+      .order('id', { ascending: false })
   }
 
   useEffect(() => {
@@ -281,12 +263,12 @@ export default function Page() {
     storefrontProductsKey,
     async () => {
       try {
-        const { data, error } = await loadProductRows(true)
+        const { data, error } = await loadStorefrontProductRows()
         if (error) {
           console.warn('[v0] Storefront products load failed:', describeError(error))
           return []
         }
-        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() }))
+        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
       } catch (error) {
         console.warn('[v0] Storefront products fetch failed:', describeError(error))
         return []
@@ -346,7 +328,7 @@ export default function Page() {
     }
     setMetricsReady(false)
     const [productResult, orderResult, orderItemsResult, publishedCount, couriersResult] = await Promise.all([
-      loadProductRows(true),
+      loadAdminProductRows(),
       supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('order_items').select(ADMIN_ORDER_ITEMS_COLUMNS),
       supabase.from('products').select('id', { count: 'exact', head: true }),
@@ -372,7 +354,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_active ?? p.is_published, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
     }
 
     if (!orderResult.error && orderResult.data) {
@@ -405,7 +387,7 @@ export default function Page() {
   }, [adminUser, view])
 
   const normalizedSearch = search.toLowerCase()
-  const filtered = useMemo(() => [...products].filter(p => p.published && (category === 'All' || getDisplayCategory(p.category) === category) && p.name.toLowerCase().includes(normalizedSearch)).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, normalizedSearch, sort])
+  const filtered = useMemo(() => [...products].filter(p => (category === 'All' || getDisplayCategory(p.category) === category) && p.name.toLowerCase().includes(normalizedSearch)).sort((a, b) => sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id), [products, category, normalizedSearch, sort])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingFeeFor = (_city: string, amount: number) => amount >= 1500 ? 0 : shippingCost

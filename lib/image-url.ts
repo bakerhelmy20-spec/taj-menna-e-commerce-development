@@ -51,21 +51,23 @@ export function getValidImageUrl(item: unknown): string {
 }
 
 export type ProductImageFields = {
+  image?: unknown
   image_url?: unknown
   image_urls?: unknown
   images?: unknown
+  products?: unknown
 }
 
 export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
   if (!product) return PRODUCT_IMAGE_FALLBACK
 
-  const candidates = [product.image_url, product.images, product.image_urls]
+  const candidates = [product.image_url, product.image, product.images, product.image_urls]
   for (const candidate of candidates) {
     const resolved = resolveImageUrl(candidate)
     if (resolved) return resolved
   }
 
-  return PRODUCT_IMAGE_FALLBACK
+  return getValidImageUrl(product.products)
 }
 
 export function getProductImage(product: ProductImageFields | null | undefined): string {

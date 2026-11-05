@@ -467,6 +467,7 @@ if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياس�
     const orderNumber = `#TM-${orderId.slice(0, 8).toUpperCase()}`
     if (!supabase) { flash('Supabase is not configured', 'error'); return }
     if (!cart.length || cart.some((item) => !Number.isInteger(item.quantity) || item.quantity <= 0)) { flash('Please check your cart quantities and try again.', 'error'); return }
+    if (cart.some((item) => typeof item.image !== 'string' || !item.image.trim())) { flash('One or more products are missing an image. Please refresh and try again.', 'error'); return }
     try {
       const subtotalAmount = cart.reduce((total, item) => total + Number(item.price) * item.quantity, 0)
       const shippingFee = Math.max(0, Number(details.shippingFee) || 0)
@@ -482,7 +483,7 @@ if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياس�
         flash(`We could not save your order: ${errorMessage}`, 'error')
         return
       }
-      const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '', image_url: item.image }))
+      const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '', image_url: item.image.trim() }))
       let { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
       // Older deployed schemas may not have the optional color column yet. Retry the
       // required order fields so checkout remains available while the schema catches up.

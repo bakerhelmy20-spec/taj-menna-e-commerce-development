@@ -435,17 +435,19 @@ export default function Page() {
     flash(isArabic ? 'تم تسجيل الخروج' : 'You have been securely logged out')
   }
 
-  const togglePublished = async (id: number) => {
-    const current = products.find((item) => item.id === id)
+  const togglePublished = async (id: number | string) => {
+    const numericId = Number(id)
+    if (!Number.isFinite(numericId)) return
+    const current = products.find((item) => Number(item.id) === numericId)
     if (!current) return
     const previousStatus = current.published
     const nextStatus = !previousStatus
-    setProducts(items => items.map(item => item.id === id ? { ...item, published: nextStatus } : item))
+    setProducts(items => items.map(item => Number(item.id) === numericId ? { ...item, published: nextStatus } : item))
     if (!supabase) return
-    const { error } = await supabase.from('products').update({ is_published: nextStatus, is_active: nextStatus }).eq('id', id)
+    const { error } = await supabase.from('products').update({ is_published: nextStatus }).eq('id', numericId)
     if (error) {
       console.error('[v0] Product publish status update failed:', error)
-      setProducts(items => items.map(item => item.id === id ? { ...item, published: previousStatus } : item))
+      setProducts(items => items.map(item => Number(item.id) === numericId ? { ...item, published: previousStatus } : item))
       flash(isArabic ? 'تعذر تحديث حالة المنتج' : 'Could not update product status.', 'error')
       return
     }

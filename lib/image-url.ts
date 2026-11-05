@@ -18,16 +18,12 @@ export function getImageUrl(item: unknown): string {
   if (typeof item !== 'object') return ''
 
   const record = item as Record<string, unknown>
-  const nestedProduct = record.product
-  const product = nestedProduct && typeof nestedProduct === 'object'
-    ? nestedProduct as Record<string, unknown>
-    : null
-
-  // image_url is the only supported source for products and order items.
-  return resolveImageUrl(record.image_url) || resolveImageUrl(product?.image_url)
+  // The database schema stores one image URL per product/order item.
+  // Do not inspect nested relations or array-shaped image fields here.
+  return resolveImageUrl(record.image_url)
 }
 
-export type ProductImageFields = { image_url?: unknown; product?: unknown }
+export type ProductImageFields = { image_url?: unknown }
 
 export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
   return getImageUrl(product)

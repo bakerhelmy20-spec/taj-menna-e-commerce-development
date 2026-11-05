@@ -77,7 +77,7 @@ const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, st
 const getFirstProductImage = (product: ProductRow) => getImageUrl(product)
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
-const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,image_url,products(title,category,image_url)'
+const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,image_url,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
 function validateProductImageFile(file: File): string | null {
@@ -106,7 +106,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 
 type CartItem = Product & { quantity: number; selectedColor: string; selected_color: string }
 type Order = { id: string; customer: string; email?: string; phone: string; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; date: string; status: string; address: string; city?: string; notes?: string; payment: string; items: string[]; itemImageUrls: string[]; courierId?: string | null; courierName?: string | null }
-type OrderItemProduct = { title?: string; category?: string; image_url?: unknown }
+type OrderItemProduct = { title?: string; category?: string }
 type OrderItemRow = { quantity: number; unit_price: number; color?: string | null; image_url?: unknown; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
 const getOrderItemProduct = (products: OrderItemRow['products']) => Array.isArray(products) ? products[0] : products

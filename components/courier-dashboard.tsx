@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { PRODUCT_IMAGE_FALLBACK, resolveImageUrl } from '@/lib/image-url'
+import { getValidImageUrl } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -27,7 +27,7 @@ type CourierOrder = {
   items: CourierOrderItem[]
 }
 
-type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: unknown } | { title?: string; price?: number | string; images?: unknown }[] | null }
+type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown } | { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown }[] | null }
 
 type OrderRow = {
   id: string
@@ -48,7 +48,7 @@ type OrderRow = {
   order_items?: OrderItemRow[] | null
 }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(images,title,price))'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(image_url,images,image_urls,title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -84,7 +84,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       createdAt: row.created_at,
       items: (row.order_items ?? []).map((item) => {
         const product = Array.isArray(item.products) ? item.products[0] : item.products
-        const imageUrl = resolveImageUrl(product?.images) || PRODUCT_IMAGE_FALLBACK
+        const imageUrl = getValidImageUrl(product)
         return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl }
       }),
     }

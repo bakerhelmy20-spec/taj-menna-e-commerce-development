@@ -1,4 +1,4 @@
-export const PRODUCT_IMAGE_FALLBACK = 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=150'
+export const PRODUCT_IMAGE_FALLBACK = '/placeholder.png'
 
 type ImageData = unknown
 

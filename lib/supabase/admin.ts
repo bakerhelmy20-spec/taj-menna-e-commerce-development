@@ -2,7 +2,7 @@ import 'server-only'
 
 import { Buffer } from 'node:buffer'
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
-import { supabaseUrl } from './config'
+import { supabaseAnonKey, supabaseUrl } from './config'
 
 export type CourierAccount = {
   id: string
@@ -33,7 +33,13 @@ export function createAdminClient(): SupabaseClient {
 export async function requireAdmin(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   if (!token) throw new AdminApiError(401, 'Missing admin session.')
-  const admin = createAdminClient()
+  const serviceKey = serviceRoleKey()
+  const admin = serviceKey
+    ? createSupabaseClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+    : createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      })
   const { data: userData, error: userError } = await admin.auth.getUser(token)
   if (userError || !userData.user) {
     if (userError) console.error('[v0] Could not verify Supabase admin session:', userError)
@@ -60,6 +66,7 @@ export function errorResponse(error: unknown) {
       ? error.message
       : String(error)
   const status = error instanceof AdminApiError ? error.status : 500
+  console.error('[v0] Courier management request failed:', { status, message })
 
   return Response.json(
     { error: 'Courier management is temporarily unavailable. Please try again later.' },

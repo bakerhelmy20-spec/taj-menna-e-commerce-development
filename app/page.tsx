@@ -346,7 +346,7 @@ export default function Page() {
     }
     setMetricsReady(false)
     const [productResult, orderResult, orderItemsResult, publishedCount, couriersResult] = await Promise.all([
-      loadProductRows(true),
+      loadProductRows(false),
       supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('order_items').select(ADMIN_ORDER_ITEMS_COLUMNS),
       supabase.from('products').select('id', { count: 'exact', head: true }),
@@ -441,10 +441,18 @@ export default function Page() {
 
   const togglePublished = async (id: number) => {
     const current = products.find((item) => item.id === id)
-    if (!current) return
+    if (!current || !supabase) return
     const published = !current.published
     setProducts(items => items.map(item => item.id === id ? { ...item, published } : item))
-    if (supabase) { await supabase.from('products').update({ is_published: published }).eq('id', id); await loadAdminData() }
+
+    const { error } = await supabase.from('products').update({ is_published: published, is_active: published }).eq('id', id)
+    if (error) {
+      setProducts(items => items.map(item => item.id === id ? { ...item, published: current.published } : item))
+      toast.error(isArabic ? 'تعذر تحديث حالة المنتج' : 'Could not update product status.')
+      return
+    }
+
+    await loadAdminData()
   }
 
   const assignCourier = async (orderNumber: string, courierId: string | null) => {

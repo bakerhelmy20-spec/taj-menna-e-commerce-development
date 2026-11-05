@@ -67,7 +67,7 @@ const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, image_urls, images, is_published, created_at'
+const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image, image_url, image_urls, images, is_published, created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -80,7 +80,7 @@ const getCleanImageUrl = (img: unknown) => resolveImageUrl(img) || PRODUCT_IMAGE
 const getFirstProductImage = (product: ProductRow) => getImageUrl(product) || getProductThumbnail(product)
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
-const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,products(title,category,image_url,images,image_urls)'
+const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,image_url,products(title,category,image,image_url,images,image_urls)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
 function validateProductImageFile(file: File): string | null {

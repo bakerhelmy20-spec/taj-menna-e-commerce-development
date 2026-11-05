@@ -32,7 +32,24 @@ export function cleanImageUrl(imgData: ImageData): string {
   return resolveImageUrl(imgData) || PRODUCT_IMAGE_FALLBACK
 }
 
+export function getValidImageUrl(item: unknown): string {
+  if (!item) return PRODUCT_IMAGE_FALLBACK
+
+  if (typeof item === 'string' || Array.isArray(item)) {
+    return resolveImageUrl(item) || PRODUCT_IMAGE_FALLBACK
+  }
+
+  if (typeof item === 'object') {
+    const record = item as Record<string, unknown>
+    const nestedProduct = record.products
+    const directUrl = record.image_url ?? record.image
+    const imageList = record.images ?? record.image_urls
+    return resolveImageUrl(directUrl) || resolveImageUrl(imageList) || getValidImageUrl(nestedProduct)
+  }
+
+  return PRODUCT_IMAGE_FALLBACK
+}
+
 export function getProductImage(product: { image_url?: unknown; images?: unknown; image_urls?: unknown } | null | undefined): string {
-  if (!product) return PRODUCT_IMAGE_FALLBACK
-  return resolveImageUrl(product.image_url) || resolveImageUrl(product.images) || resolveImageUrl(product.image_urls) || PRODUCT_IMAGE_FALLBACK
+  return getValidImageUrl(product)
 }

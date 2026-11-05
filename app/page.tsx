@@ -573,11 +573,21 @@ type ProductGalleryImageProps = {
 }
 
 function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, width }: ProductGalleryImageProps) {
-  if (!canOptimizeProductImage(src)) {
-    return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized />
+  const [imageSrc, setImageSrc] = useState(src || PRODUCT_IMAGE_FALLBACK)
+
+  useEffect(() => {
+    setImageSrc(src || PRODUCT_IMAGE_FALLBACK)
+  }, [src])
+
+  const handleError = () => {
+    if (imageSrc !== PRODUCT_IMAGE_FALLBACK) setImageSrc(PRODUCT_IMAGE_FALLBACK)
   }
 
-  return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} quality={75} loading={loading} decoding="async" fetchPriority={fetchPriority} />
+  if (!canOptimizeProductImage(imageSrc)) {
+    return <Image src={imageSrc} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized onError={handleError} />
+  }
+
+  return <Image src={imageSrc} alt={alt} width={width} height={height} sizes={sizes} quality={75} loading={loading} decoding="async" fetchPriority={fetchPriority} onError={handleError} />
 }
 
 const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {

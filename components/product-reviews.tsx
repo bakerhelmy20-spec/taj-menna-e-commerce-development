@@ -5,7 +5,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { Check, Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { getValidImageUrl, PRODUCT_IMAGE_FALLBACK } from '@/lib/image-url'
+import { getImageUrl, PRODUCT_IMAGE_FALLBACK } from '@/lib/image-url'
 import { useLanguage } from '@/components/language-provider'
 
 export type ReviewStats = { average: number; count: number }
@@ -15,7 +15,7 @@ type PublicReview = { id: string; customer_name: string; rating: number; comment
 type AdminReview = PublicReview & {
   product_id: number
   is_approved: boolean
-  product?: { name?: string | null; title?: string | null; image_url?: string | null; image_urls?: string[] | null; images?: string[] | null } | null
+  product?: { name?: string | null; title?: string | null; image_url?: string | null } | null
 }
 
 const STATS_KEY = 'review-stats'
@@ -217,7 +217,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
           .order('created_at', { ascending: false }),
         supabase
           .from('products')
-          .select('id, name, title, image_url, image_urls, images'),
+          .select('id, name, title, image_url'),
       ])
       if (queryError) throw queryError
       if (productsError) console.warn('[v0] Review product details load failed:', productsError.message)
@@ -231,7 +231,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
   const productTitle = (review: AdminReview) => review.product?.name || review.product?.title || `#${review.product_id}`
-  const productImage = (review: AdminReview) => getValidImageUrl(review.product)
+  const productImage = (review: AdminReview) => getImageUrl(review.product) || PRODUCT_IMAGE_FALLBACK
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 

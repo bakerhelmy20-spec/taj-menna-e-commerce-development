@@ -4,8 +4,10 @@ export function resolveImageUrl(imgData: ImageData): string {
   if (typeof imgData !== 'string') return ''
   const value = imgData.trim()
   if (!value) return ''
-  if (value.startsWith('/') && !value.startsWith('//')) return value
-  return /^https?:\/\//i.test(value) ? value.replace(/^http:\/\//i, 'https://') : ''
+  // image_url is stored as a plain URL string. Keep absolute HTTP(S) URLs
+  // unchanged so they can be rendered immediately without JSON parsing.
+  if (/^https?:\/\//i.test(value)) return value
+  return value.startsWith('/') && !value.startsWith('//') ? value : ''
 }
 
 export function cleanImageUrl(imgData: ImageData): string {

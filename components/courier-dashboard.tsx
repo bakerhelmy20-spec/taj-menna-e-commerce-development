@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { getValidImageUrl } from '@/lib/image-url'
+import { getImageUrl, PRODUCT_IMAGE_FALLBACK } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -27,7 +27,7 @@ type CourierOrder = {
   items: CourierOrderItem[]
 }
 
-type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown } | { title?: string; price?: number | string; image_url?: unknown; images?: unknown; image_urls?: unknown }[] | null }
+type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; image_url?: unknown } | { title?: string; price?: number | string; image_url?: unknown }[] | null }
 
 type OrderRow = {
   id: string
@@ -48,7 +48,7 @@ type OrderRow = {
   order_items?: OrderItemRow[] | null
 }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(images,title,price))'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(image_url,title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -84,7 +84,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       createdAt: row.created_at,
       items: (row.order_items ?? []).map((item) => {
         const product = Array.isArray(item.products) ? item.products[0] : item.products
-        const imageUrl = getValidImageUrl(product)
+        const imageUrl = getImageUrl(product) || PRODUCT_IMAGE_FALLBACK
         return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl }
       }),
     }
@@ -362,7 +362,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
         <div className="overlay product-image-overlay" onClick={() => setPreviewImage(null)}>
           <article className="product-image-lightbox" role="dialog" aria-modal="true" aria-label={isArabic ? 'صورة المنتج' : 'Product image'} onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setPreviewImage(null)} aria-label={isArabic ? 'إغلاق صورة المنتج' : 'Close product image'}><X /></button>
-            <img src={previewImage} alt={isArabic ? 'صورة المنتج' : 'Product'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = getValidImageUrl(null) }} />
+            <img src={previewImage} alt={isArabic ? 'صورة المنتج' : 'Product'} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = PRODUCT_IMAGE_FALLBACK }} />
           </article>
         </div>
       )}

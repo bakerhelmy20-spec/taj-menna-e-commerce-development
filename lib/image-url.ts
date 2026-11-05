@@ -3,73 +3,33 @@ export const PRODUCT_IMAGE_FALLBACK = '/placeholder.png'
 type ImageData = unknown
 
 export function resolveImageUrl(imgData: ImageData): string {
-  if (!imgData) return ''
-
-  if (typeof imgData === 'object' && imgData !== null) {
-    const record = imgData as Record<string, unknown>
-    const candidate = record.url ?? record.display_url ?? record.secure_url ?? record.link
-    return typeof candidate === 'string' ? resolveImageUrl(candidate) : ''
-  }
-
   if (typeof imgData !== 'string') return ''
   const value = imgData.trim()
   if (!value) return ''
-
-  if (value.startsWith('{') || value.startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(value)
-      return resolveImageUrl(Array.isArray(parsed) ? parsed[0] : parsed)
-    } catch {
-      return ''
-    }
-  }
-
-  const clean = value.split(',')[0].trim()
-  return /^https?:\/\//i.test(clean) ? clean.replace(/^http:\/\//i, 'https://') : ''
+  if (value.startsWith('/') && !value.startsWith('//')) return value
+  return /^https?:\/\//i.test(value) ? value.replace(/^http:\/\//i, 'https://') : ''
 }
 
 export function cleanImageUrl(imgData: ImageData): string {
   return resolveImageUrl(imgData) || PRODUCT_IMAGE_FALLBACK
 }
 
-export function getValidImageUrl(item: unknown): string {
-  if (!item) return PRODUCT_IMAGE_FALLBACK
-
-  if (typeof item === 'string' || Array.isArray(item)) {
-    return resolveImageUrl(item) || PRODUCT_IMAGE_FALLBACK
-  }
-
-  if (typeof item === 'object') {
-    const record = item as Record<string, unknown>
-    const nestedProduct = record.product ?? record.products
-    const directUrl = record.image_url ?? record.image
-    const imageList = record.images ?? record.image_urls
-    return resolveImageUrl(directUrl) || resolveImageUrl(imageList) || getValidImageUrl(nestedProduct)
-  }
-
-  return PRODUCT_IMAGE_FALLBACK
+export function getImageUrl(item: unknown): string {
+  if (!item) return ''
+  if (typeof item === 'string') return resolveImageUrl(item)
+  if (typeof item !== 'object') return ''
+  const record = item as Record<string, unknown>
+  const product = record.product
+  const direct = resolveImageUrl(record.image_url)
+  if (direct) return direct
+  if (product && typeof product === 'object') return resolveImageUrl((product as Record<string, unknown>).image_url)
+  return ''
 }
 
-export const getImageUrl = (item: unknown): string => getValidImageUrl(item)
-
-export type ProductImageFields = {
-  image?: unknown
-  image_url?: unknown
-  image_urls?: unknown
-  images?: unknown
-  products?: unknown
-}
+export type ProductImageFields = { image_url?: unknown; product?: unknown }
 
 export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
-  if (!product) return PRODUCT_IMAGE_FALLBACK
-
-  const candidates = [product.image_url, product.image, product.images, product.image_urls]
-  for (const candidate of candidates) {
-    const resolved = resolveImageUrl(candidate)
-    if (resolved) return resolved
-  }
-
-  return getValidImageUrl(product.products)
+  return getImageUrl(product) || PRODUCT_IMAGE_FALLBACK
 }
 
 export function getProductImage(product: ProductImageFields | null | undefined): string {

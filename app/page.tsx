@@ -18,7 +18,7 @@ import { CouponManagement } from '@/components/coupon-management'
 import { CourierDashboard } from '@/components/courier-dashboard'
 import { OrdersManager } from '@/components/admin/OrdersManager'
 import { adminPathForTab, adminTabFromPath, fetchStaffRole, isAdminPath, staffHomePath, type StaffUser } from '@/lib/staff-roles'
-import { getImageUrl, getProductThumbnail, resolveImageUrl } from '@/lib/image-url'
+import { getImageUrl, resolveImageUrl } from '@/lib/image-url'
 
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
@@ -37,7 +37,7 @@ const AdminSettingsPanel = dynamic(
 )
 
 type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; image_url?: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
-type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image?: unknown; image_url?: unknown; images?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
+type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image_url?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
 
 function LazyViewportVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -67,7 +67,7 @@ const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image, image_url, image_urls, images, is_published, created_at'
+const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, is_published, created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -77,10 +77,10 @@ const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, st
 
 const getCleanImageUrl = (img: unknown) => resolveImageUrl(img) || PRODUCT_IMAGE_FALLBACK
 
-const getFirstProductImage = (product: ProductRow) => getImageUrl(product) || getProductThumbnail(product)
+const getFirstProductImage = (product: ProductRow) => getImageUrl(product)
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
-const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,image_url,products(title,category,image,image_url,images,image_urls)'
+const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,quantity,unit_price,color,image_url,products(title,category,image_url)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
 function validateProductImageFile(file: File): string | null {
@@ -109,7 +109,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 
 type CartItem = Product & { quantity: number; selectedColor: string; selected_color: string }
 type Order = { id: string; customer: string; email?: string; phone: string; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; date: string; status: string; address: string; city?: string; notes?: string; payment: string; items: string[]; courierId?: string | null; courierName?: string | null }
-type OrderItemProduct = { title?: string; category?: string; image_url?: unknown; images?: unknown; image_urls?: unknown }
+type OrderItemProduct = { title?: string; category?: string; image_url?: unknown }
 type OrderItemRow = { quantity: number; unit_price: number; color?: string | null; image_url?: unknown; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
 const getOrderItemProduct = (products: OrderItemRow['products']) => Array.isArray(products) ? products[0] : products
@@ -268,7 +268,7 @@ export default function Page() {
           console.warn('[v0] Storefront products load failed:', describeError(error))
           return []
         }
-        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
+        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: normalizeProductImageUrl(p.image_url) ? [normalizeProductImageUrl(p.image_url)!] : [], stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
       } catch (error) {
         console.warn('[v0] Storefront products fetch failed:', describeError(error))
         return []
@@ -354,7 +354,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: Array.isArray(p.images) && p.images.length ? p.images : typeof p.images === 'string' ? p.images.split(',').map((image) => image.trim()).filter(Boolean) : Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []), stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: normalizeProductImageUrl(p.image_url) ? [normalizeProductImageUrl(p.image_url)!] : [], stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
     }
 
     if (!orderResult.error && orderResult.data) {
@@ -523,7 +523,7 @@ if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياس�
     {confirmation && <div className="overlay" onClick={() => setConfirmation(null)}><div className="confirmation-modal" onClick={e => e.stopPropagation()}><div className="success-mark"><Check size={24}/></div><span className="eyebrow">ORDER CONFIRMED</span><h2>Thank you for your order.</h2><p>Your Cash on Delivery order is on its way to being prepared.</p><div className="confirmation-detail"><span>Order number</span><strong>{confirmation.id}</strong><span>Subtotal</span><strong>{money(confirmation.subtotal)}</strong><span>Shipping</span><strong>{confirmation.shippingFee ? money(confirmation.shippingFee) : 'Free'}</strong>{confirmation.discountAmount > 0 && <><span>Discount{confirmation.couponCode ? ` (${confirmation.couponCode})` : ''}</span><strong className="discount-value">-{money(confirmation.discountAmount)}</strong></>}<span>Total</span><strong>{money(confirmation.total)}</strong><span>Payment</span><strong>Cash on delivery</strong></div><WhatsAppButton className="whatsapp-button full" phone={whatsappNumber} message={`مرحباً Taj Menna، أريد تأكيد طلبي.\nرقم الطلب: ${confirmation.id}\nالاسم: ${confirmation.customer}\nالهاتف: ${confirmation.phone}\nالمحافظة/المدينة: ${confirmation.city}\nالعنوان: ${confirmation.address}\nالمنتجات:\n${confirmation.items}\nالإجمالي: ${money(confirmation.total)}`}><MessageCircle size={17}/> تأكيد الطلب عبر الواتساب</WhatsAppButton><button className="dark-button full" onClick={() => setConfirmation(null)}>Continue shopping <ArrowRight size={15}/></button></div></div>}
       {productModal && adminUser?.role === 'admin' && <ProductModal initialProduct={editingProduct} onClose={() => { setProductModal(false); setEditingProduct(null) }} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const imageUrls = product.imageUrls.map((url) => { const normalizedUrl = normalizeProductImageUrl(url); if (!normalizedUrl) throw new Error('Every product image must have a valid URL.'); return normalizedUrl }); if (!imageUrls.length) throw new Error('A product must have at least one valid image.'); const formattedColors = parseColors(product.colors)
       if (productColorsSupportedRef.current === false && formattedColors.length > 0) throw new Error('Product color options cannot be saved because the connected products table is missing its colors column.')
-      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], image_urls: imageUrls, images: imageUrls, ...(productColorsSupportedRef.current === false ? {} : { colors: formattedColors }), is_published: editingProduct?.published ?? true }
+      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], ...(productColorsSupportedRef.current === false ? {} : { colors: formattedColors }), is_published: editingProduct?.published ?? true }
       if (editingProduct) { const { data, error } = await supabase.from('products').update(payload).eq('id', editingProduct.id).select('id').maybeSingle(); if (error) throw new Error(describeError(error) || 'Supabase rejected the product update.'); if (!data) throw new Error('No product row was updated. Refresh the admin dashboard and try again.') } else { const { error } = await supabase.from('products').insert(payload); if (error) throw new Error(describeError(error) || 'Supabase rejected the product insert.') }
       let refreshFailed = false; try { await loadAdminData() } catch (refreshError) { refreshFailed = true; console.error('[Taj Menna] Product saved but admin refresh failed:', refreshError) } setProductModal(false); setEditingProduct(null); flash(refreshFailed ? 'Product saved, but the admin catalogue could not refresh.' : editingProduct ? 'Product updated' : 'Product added to catalogue', refreshFailed ? 'warning' : 'success') }} />}
   </main>

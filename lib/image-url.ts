@@ -41,7 +41,7 @@ export function getValidImageUrl(item: unknown): string {
 
   if (typeof item === 'object') {
     const record = item as Record<string, unknown>
-    const nestedProduct = record.products
+    const nestedProduct = record.product ?? record.products
     const directUrl = record.image_url ?? record.image
     const imageList = record.images ?? record.image_urls
     return resolveImageUrl(directUrl) || resolveImageUrl(imageList) || getValidImageUrl(nestedProduct)
@@ -49,6 +49,8 @@ export function getValidImageUrl(item: unknown): string {
 
   return PRODUCT_IMAGE_FALLBACK
 }
+
+export const getImageUrl = (item: unknown): string => getValidImageUrl(item)
 
 export type ProductImageFields = {
   image?: unknown

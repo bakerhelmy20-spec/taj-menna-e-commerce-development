@@ -50,6 +50,24 @@ export function getValidImageUrl(item: unknown): string {
   return PRODUCT_IMAGE_FALLBACK
 }
 
-export function getProductImage(product: { image_url?: unknown; images?: unknown; image_urls?: unknown } | null | undefined): string {
-  return getValidImageUrl(product)
+export type ProductImageFields = {
+  image_url?: unknown
+  image_urls?: unknown
+  images?: unknown
+}
+
+export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
+  if (!product) return PRODUCT_IMAGE_FALLBACK
+
+  const candidates = [product.image_url, product.images, product.image_urls]
+  for (const candidate of candidates) {
+    const resolved = resolveImageUrl(candidate)
+    if (resolved) return resolved
+  }
+
+  return PRODUCT_IMAGE_FALLBACK
+}
+
+export function getProductImage(product: ProductImageFields | null | undefined): string {
+  return getProductThumbnail(product)
 }

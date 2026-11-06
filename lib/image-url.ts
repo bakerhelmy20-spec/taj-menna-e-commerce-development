@@ -20,12 +20,18 @@ export function getImageUrl(item: unknown): string {
   if (typeof item !== 'object') return ''
 
   const record = item as Record<string, unknown>
-  // The database schema stores one image URL per product/order item.
-  // Do not inspect nested relations or array-shaped image fields here.
-  return resolveImageUrl(record.image_url)
+  const product = record.product && typeof record.product === 'object' ? record.product as Record<string, unknown> : null
+  const products = record.products && typeof record.products === 'object' && !Array.isArray(record.products)
+    ? record.products as Record<string, unknown>
+    : Array.isArray(record.products) && record.products[0] && typeof record.products[0] === 'object'
+      ? record.products[0] as Record<string, unknown>
+      : null
+  const imageUrls = product?.image_urls ?? products?.image_urls
+  const firstGalleryImage = Array.isArray(imageUrls) ? imageUrls[0] : undefined
+  return resolveImageUrl(record.image_url) || resolveImageUrl(product?.image_url) || resolveImageUrl(products?.image_url) || resolveImageUrl(firstGalleryImage)
 }
 
-export type ProductImageFields = { image_url?: unknown }
+export type ProductImageFields = { image_url?: unknown; image_urls?: unknown }
 
 export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
   return getImageUrl(product)

@@ -37,7 +37,7 @@ const AdminSettingsPanel = dynamic(
 )
 
 type Product = { id: number; name: string; description: string; category: string; price: number; oldPrice?: number; rating: number; image: string; image_url?: string; imageUrls: string[]; stock: number; colors: string[]; published: boolean; createdAt: number }
-type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image_url?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
+type ProductRow = { id: number | string; title?: unknown; name?: unknown; description?: unknown; category?: unknown; price?: unknown; image_url?: unknown; image_urls?: unknown; stock?: unknown; colors?: unknown; is_published?: unknown; created_at: string }
 
 function LazyViewportVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -66,7 +66,7 @@ function parseColors(_value: unknown): string[] { return [] }
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, is_published, created_at'
+const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, image_urls, is_published, created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -74,7 +74,15 @@ const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, st
   return title || name || 'Untitled product'
   }
 
-const getFirstProductImage = (product: ProductRow) => getImageUrl(product)
+function getProductImageUrls(product: ProductRow): string[] {
+  const gallery = Array.isArray(product.image_urls)
+    ? product.image_urls.filter((value): value is string => typeof value === 'string').map(normalizeProductImageUrl).filter((value): value is string => Boolean(value))
+    : []
+  const primary = normalizeProductImageUrl(product.image_url)
+  return [...new Set(primary ? [primary, ...gallery] : gallery)]
+}
+
+const getFirstProductImage = (product: ProductRow) => getProductImageUrls(product)[0] ?? ''
 
 const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,city,governorate,notes,payment_method,courier_id'
 const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,product_id,quantity,unit_price,color,image_url,products(title,category)'
@@ -222,7 +230,7 @@ export default function Page() {
     if (!supabase) return { data: null, error: new Error('Supabase is not configured.') }
     return supabase
       .from('products')
-      .select('*')
+      .select('id, title, name, description, category, price, stock, image_url, image_urls, colors, is_published, created_at')
       .or('is_published.eq.true,is_published.is.null')
       .order('id', { ascending: false })
   }
@@ -266,7 +274,7 @@ export default function Page() {
           console.warn('[v0] Storefront products load failed:', describeError(error))
           return []
         }
-        return (data ?? []).map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 0, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: normalizeProductImageUrl(p.image_url) ? [normalizeProductImageUrl(p.image_url)!] : [], stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() }))
+        return (data ?? []).map((p: ProductRow) => { const imageUrls = getProductImageUrls(p); return { id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: typeof p.category === 'string' ? p.category : '', price: Number(p.price), rating: 0, image: imageUrls[0] ?? '', image_url: imageUrls[0], imageUrls, stock: Number(p.stock ?? 0), colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() } })
       } catch (error) {
         console.warn('[v0] Storefront products fetch failed:', describeError(error))
         return []
@@ -352,7 +360,7 @@ export default function Page() {
     setMetricsReady(!publishedCount.error && !orderResult.error)
 
     if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => ({ id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: p.category, price: Number(p.price), rating: 4.8, image: getFirstProductImage(p), image_url: normalizeProductImageUrl(p.image_url) ?? undefined, imageUrls: normalizeProductImageUrl(p.image_url) ? [normalizeProductImageUrl(p.image_url)!] : [], stock: p.stock, colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() })))
+      setProducts(productRows.map((p: ProductRow) => { const imageUrls = getProductImageUrls(p); return { id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: typeof p.category === 'string' ? p.category : '', price: Number(p.price), rating: 4.8, image: imageUrls[0] ?? '', image_url: imageUrls[0], imageUrls, stock: Number(p.stock ?? 0), colors: parseColors(p.colors), published: p.is_published ?? true, createdAt: new Date(p.created_at).getTime() } }))
     }
 
     if (!orderResult.error && orderResult.data) {
@@ -522,7 +530,7 @@ if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياس�
     {confirmation && <div className="overlay" onClick={() => setConfirmation(null)}><div className="confirmation-modal" onClick={e => e.stopPropagation()}><div className="success-mark"><Check size={24}/></div><span className="eyebrow">ORDER CONFIRMED</span><h2>Thank you for your order.</h2><p>Your Cash on Delivery order is on its way to being prepared.</p><div className="confirmation-detail"><span>Order number</span><strong>{confirmation.id}</strong><span>Subtotal</span><strong>{money(confirmation.subtotal)}</strong><span>Shipping</span><strong>{confirmation.shippingFee ? money(confirmation.shippingFee) : 'Free'}</strong>{confirmation.discountAmount > 0 && <><span>Discount{confirmation.couponCode ? ` (${confirmation.couponCode})` : ''}</span><strong className="discount-value">-{money(confirmation.discountAmount)}</strong></>}<span>Total</span><strong>{money(confirmation.total)}</strong><span>Payment</span><strong>Cash on delivery</strong></div><WhatsAppButton className="whatsapp-button full" phone={whatsappNumber} message={`مرحباً Taj Menna، أريد تأكيد طلبي.\nرقم الطلب: ${confirmation.id}\nالاسم: ${confirmation.customer}\nالهاتف: ${confirmation.phone}\nالمحافظة/المدينة: ${confirmation.city}\nالعنوان: ${confirmation.address}\nالمنتجات:\n${confirmation.items}\nالإجمالي: ${money(confirmation.total)}`}><MessageCircle size={17}/> تأكيد الطلب عبر الواتساب</WhatsAppButton><button className="dark-button full" onClick={() => setConfirmation(null)}>Continue shopping <ArrowRight size={15}/></button></div></div>}
       {productModal && adminUser?.role === 'admin' && <ProductModal initialProduct={editingProduct} onClose={() => { setProductModal(false); setEditingProduct(null) }} onSave={async (product) => { if (!supabase) throw new Error('Supabase is not configured.'); const imageUrls = product.imageUrls.map((url) => { const normalizedUrl = normalizeProductImageUrl(url); if (!normalizedUrl) throw new Error('Every product image must have a valid URL.'); return normalizedUrl }); if (!imageUrls.length) throw new Error('A product must have at least one valid image.'); const formattedColors = parseColors(product.colors)
       if (productColorsSupportedRef.current === false && formattedColors.length > 0) throw new Error('Product color options cannot be saved because the connected products table is missing its colors column.')
-      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], ...(productColorsSupportedRef.current === false ? {} : { colors: formattedColors }), is_published: editingProduct?.published ?? true }
+      const payload = { title: product.title.trim(), description: product.description.trim(), price: product.price, category: product.category, stock: product.stock, image_url: imageUrls[0], image_urls: imageUrls, ...(productColorsSupportedRef.current === false ? {} : { colors: formattedColors }), is_published: editingProduct?.published ?? true }
       if (editingProduct) { const { data, error } = await supabase.from('products').update(payload).eq('id', editingProduct.id).select('id').maybeSingle(); if (error) throw new Error(describeError(error) || 'Supabase rejected the product update.'); if (!data) throw new Error('No product row was updated. Refresh the admin dashboard and try again.') } else { const { error } = await supabase.from('products').insert(payload); if (error) throw new Error(describeError(error) || 'Supabase rejected the product insert.') }
       let refreshFailed = false; try { await loadAdminData() } catch (refreshError) { refreshFailed = true; console.error('[Taj Menna] Product saved but admin refresh failed:', refreshError) } setProductModal(false); setEditingProduct(null); flash(refreshFailed ? 'Product saved, but the admin catalogue could not refresh.' : editingProduct ? 'Product updated' : 'Product added to catalogue', refreshFailed ? 'warning' : 'success') }} />}
   </main>
@@ -587,7 +595,7 @@ function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, 
 }
 
 const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {
-  const images = product.image_url ? [product.image_url] : []
+  const images = product.imageUrls.length > 0 ? product.imageUrls : product.image_url ? [product.image_url] : []
   const [active, setActive] = useState(0)
   const move = (direction: number) => setActive(current => (current + direction + images.length) % images.length)
 

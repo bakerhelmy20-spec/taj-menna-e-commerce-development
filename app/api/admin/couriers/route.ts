@@ -1,4 +1,4 @@
-import { errorResponse, isUserActive, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
+import { errorResponse, requireAdmin, AdminApiError, type CourierAccount } from '@/lib/supabase/admin'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
@@ -10,22 +10,33 @@ const isMissingColumn = (code?: string) => code === '42703' || code === 'PGRST20
 export async function GET(request: Request) {
   try {
     const { admin } = await requireAdmin(request)
-    const { data, error } = await admin.from('profiles').select('*').eq('role', 'courier').order('created_at', { ascending: false })
-    if (error) throw new AdminApiError(500, `Could not load couriers: ${error.message}`)
+    let data: ProfileRow[] | null = null
+    let error: { code?: string; message: string } | null = null
+    ;({ data, error } = await admin
+      .from('profiles')
+      .select('id, email, role, created_at, full_name, phone')
+      .eq('role', 'courier')
+      .order('created_at', { ascending: false }))
+    if (error && isMissingColumn(error.code)) {
+      ;({ data, error } = await admin
+        .from('profiles')
+        .select('id, email, role, created_at')
+        .eq('role', 'courier')
+        .order('created_at', { ascending: false }))
+    }
+    if (error) {
+      console.error('[v0] Courier profile query failed:', error)
+      throw new AdminApiError(500, `Could not load couriers: ${error.message}`)
+    }
     const profiles = (data ?? []) as ProfileRow[]
-    const couriers: CourierAccount[] = await Promise.all(profiles.map(async profile => {
-      const { data: authData } = await admin.auth.admin.getUserById(profile.id)
-      const user = authData?.user
-      const metadata = (user?.user_metadata ?? {}) as { full_name?: string; phone?: string }
-      return {
-        id: profile.id,
-        email: profile.email ?? user?.email ?? '',
-        full_name: profile.full_name ?? metadata.full_name ?? '',
-        phone: profile.phone ?? metadata.phone ?? '',
-        is_active: user ? isUserActive(user) : false,
-        created_at: profile.created_at ?? user?.created_at ?? null,
-        last_sign_in_at: user?.last_sign_in_at ?? null,
-      }
+    const couriers: CourierAccount[] = profiles.map(profile => ({
+      id: profile.id,
+      email: profile.email ?? '',
+      full_name: profile.full_name ?? '',
+      phone: profile.phone ?? '',
+      is_active: true,
+      created_at: profile.created_at ?? null,
+      last_sign_in_at: null,
     }))
     return Response.json({ couriers })
   } catch (error) {

@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { Check, Eye, EyeOff, Star, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { getImageUrl } from '@/lib/image-url'
 import { useLanguage } from '@/components/language-provider'
 
 export type ReviewStats = { average: number; count: number }
@@ -14,7 +15,7 @@ type PublicReview = { id: string; customer_name: string; rating: number; comment
 type AdminReview = PublicReview & {
   product_id: number
   is_approved: boolean
-  product?: { name?: string | null; title?: string | null; image_url?: string | null; image_urls?: string[] | null; images?: string[] | null } | null
+  product?: { name?: string | null; title?: string | null; image_url?: string | null } | null
 }
 
 const STATS_KEY = 'review-stats'
@@ -216,7 +217,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
           .order('created_at', { ascending: false }),
         supabase
           .from('products')
-          .select('id, name, title, image_url, image_urls, images'),
+          .select('id, name, title, image_url'),
       ])
       if (queryError) throw queryError
       if (productsError) console.warn('[v0] Review product details load failed:', productsError.message)
@@ -230,7 +231,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
   const pendingCount = reviews.filter((r) => !r.is_approved).length
   const visible = useMemo(() => reviews.filter((r) => (filter === 'pending' ? !r.is_approved : r.is_approved)), [reviews, filter])
   const productTitle = (review: AdminReview) => review.product?.name || review.product?.title || `#${review.product_id}`
-  const productImage = (review: AdminReview) => review.product?.image_url || review.product?.image_urls?.[0] || review.product?.images?.[0] || ''
+  const productImage = (review: AdminReview) => getImageUrl(review.product)
 
   const refreshStorefront = (productId: number) => Promise.all([mutate(STATS_KEY), mutate(reviewsKey(productId))])
 
@@ -286,7 +287,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
                   <span className="rating">{review.rating}/5</span>
                 </div>
                 <div className="admin-review-product">
-                  {productImage(review) ? <img src={productImage(review)} alt="" className="admin-review-product-image" /> : null}
+                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
                   <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
                 </div>
                 <p>{review.comment || <em>No comment</em>}</p>

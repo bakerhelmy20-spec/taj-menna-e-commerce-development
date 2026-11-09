@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCart, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { PRODUCT_IMAGE_FALLBACK, resolveImageUrl } from '@/lib/image-url'
+import { getImageUrl } from '@/lib/image-url'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -27,7 +27,7 @@ type CourierOrder = {
   items: CourierOrderItem[]
 }
 
-type OrderItemRow = { quantity: number; color: string | null; products: { title?: string; price?: number | string; images?: unknown } | { title?: string; price?: number | string; images?: unknown }[] | null }
+type OrderItemRow = { quantity: number; color: string | null; image_url?: unknown; products: { title?: string; price?: number | string; image_url?: unknown; image_urls?: unknown } | { title?: string; price?: number | string; image_url?: unknown; image_urls?: unknown }[] | null }
 
 type OrderRow = {
   id: string
@@ -48,7 +48,7 @@ type OrderRow = {
   order_items?: OrderItemRow[] | null
 }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,products(images,title,price))'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,image_url,products(title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -84,7 +84,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       createdAt: row.created_at,
       items: (row.order_items ?? []).map((item) => {
         const product = Array.isArray(item.products) ? item.products[0] : item.products
-        const imageUrl = resolveImageUrl(product?.images) || PRODUCT_IMAGE_FALLBACK
+        const imageUrl = getImageUrl({ image_url: item.image_url, product })
         return { name: product?.title ?? 'Product', quantity: Number(item.quantity), price: Number(product?.price ?? 0), color: item.color ?? undefined, image: imageUrl }
       }),
     }
@@ -168,7 +168,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
   )
 
   return (
-    <section className="admin-layout courier-layout">
+    <section className="admin-layout courier-layout w-full max-w-full overflow-x-hidden">
       <aside className="admin-sidebar">
         <strong className="courier-brand">TAJ MENNA</strong>
         {sidebar}
@@ -193,7 +193,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
         </div>
       )}
 
-      <div className="admin-main">
+      <div className="admin-main w-full max-w-full min-w-0 overflow-x-hidden">
         <header className="admin-header">
           <button type="button" className="admin-mobile-menu-button" aria-label="Open courier navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}>
             <Menu size={18} />
@@ -209,7 +209,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
           </div>
         </header>
 
-        <div className="admin-card orders-card">
+        <div className="admin-card orders-card w-full max-w-full min-w-0 overflow-hidden">
           <div className="courier-toolbar">
             <div className="courier-filters" role="group" aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}>
               {FILTERS.map((item) => (
@@ -273,15 +273,15 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
       </div>
 
       {selected && (
-        <div className="overlay order-overlay" onClick={() => setSelected(null)}>
-          <article className="order-details courier-detail" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
+        <div className="overlay order-overlay w-full max-w-full overflow-x-hidden overflow-y-auto">
+          <article className="order-details courier-detail w-[92vw] max-w-lg mx-auto min-w-0 max-h-[90vh] overflow-y-auto overflow-x-hidden" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setSelected(null)} aria-label="Close order details"><X /></button>
             <span className="eyebrow">{isArabic ? 'تفاصيل التوصيل' : 'DELIVERY DETAILS'}</span>
             <h2 id="courier-order-title">{selected.orderNumber}</h2>
 
             <section className="courier-detail-section">
               <h3>{isArabic ? 'العميل' : 'Customer'}</h3>
-              <p>{selected.customer}</p>
+              <p className="break-words">{selected.customer}</p>
               {selected.phone && (
                 <div className="courier-contact">
                   <a className="courier-action-button" href={`tel:${selected.phone}`}><Phone size={17} /> {isArabic ? 'اتصال سريع' : 'Call'}<span>{selected.phone}</span></a>
@@ -305,8 +305,8 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <h3>{isArabic ? 'المنتجات' : 'Items'}</h3>
               <div className="courier-item-cards">
                 {selected.items.length === 0 ? <p>—</p> : selected.items.map((item, index) => (
-                  <article className="courier-item-card" key={`${item.name}-${index}`}>
-                    <strong>{item.name}</strong>
+                  <article className="courier-item-card min-w-0 w-full" key={`${item.name}-${index}`}>
+                    <strong className="break-words min-w-0">{item.name}</strong>
                     {item.color && <span>{item.color}</span>}
                     <span>{isArabic ? 'الكمية' : 'Qty'}: {item.quantity}</span>
                     <b>{(item.price * item.quantity).toLocaleString()} EGP</b>
@@ -362,7 +362,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
         <div className="overlay product-image-overlay" onClick={() => setPreviewImage(null)}>
           <article className="product-image-lightbox" role="dialog" aria-modal="true" aria-label={isArabic ? 'صورة المنتج' : 'Product image'} onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setPreviewImage(null)} aria-label={isArabic ? 'إغلاق صورة المنتج' : 'Close product image'}><X /></button>
-            <img src={previewImage} alt={isArabic ? 'صورة المنتج' : 'Product'} />
+            <img src={previewImage} alt="Product Preview" className="max-w-full max-h-[80vh] object-contain" />
           </article>
         </div>
       )}

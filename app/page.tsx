@@ -66,7 +66,11 @@ function parseColors(_value: unknown): string[] { return [] }
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, image_urls, is_published, created_at'
+  const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
+  const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
+  const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
+  const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
+  const ADMIN_PRODUCT_COLUMNS = 'id, title, name, description, category, price, stock, image_url, image_urls, is_published, created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -235,12 +239,36 @@ export default function Page() {
       .order('id', { ascending: false })
   }
 
+<<<<<<< HEAD
+    const createQuery = (columns: string) => {
+      const query = supabase.from('products').select(columns)
+      const filteredQuery = publishedOnly ? query.eq('is_published', true) : query
+      return filteredQuery.order('created_at', { ascending: false })
+    }
+
+    const includeColors = productColorsSupportedRef.current !== false
+    let result = await createQuery(includeColors ? PRODUCT_COLUMNS_WITH_COLORS : PRODUCT_COLUMNS)
+
+    if (result.error && /column .*name does not exist/i.test(describeError(result.error))) {
+      result = await createQuery(includeColors ? PRODUCT_COLUMNS_WITH_COLORS_LEGACY : PRODUCT_COLUMNS_LEGACY)
+    }
+
+    if (includeColors && isMissingProductColorsColumn(result.error)) {
+      productColorsSupportedRef.current = false
+      result = await createQuery(PRODUCT_COLUMNS_LEGACY)
+    } else if (!result.error && includeColors) {
+      productColorsSupportedRef.current = true
+    }
+
+    return result
+=======
   const loadAdminProductRows = async () => {
     if (!supabase) return { data: null, error: new Error('Supabase is not configured.') }
     return supabase
       .from('products')
       .select(ADMIN_PRODUCT_COLUMNS)
       .order('id', { ascending: false })
+>>>>>>> 661924fe587ae173ba74dcd2f5635451814b1d45
   }
 
   useEffect(() => {
@@ -485,7 +513,7 @@ export default function Page() {
 
   const createOrder = async (details: { name: string; phone: string; address: string; city: string; notes: string; shippingFee: number; acceptedPolicy: boolean; couponCode?: string; discountAmount?: number }) => {
 if (!details.acceptedPolicy) { flash('يرجى الموافقة على سياسة الشحن والاسترجاع أولاً', 'warning'); return }
-  if (!/^01(?:0|1|2|5)\d{8}$/.test(details.phone)) { flash('رقم الهاتف يجب أن يكون 11 رقماً ويبدأ بـ 01', 'warning'); return }
+  if (!/^01(?:0|1|2|5)\d{8}$/.test(details.phone)) { flash('رقم الهاتف يجب أن يكون 11 رق��اً ويبدأ بـ 01', 'warning'); return }
   const orderId = crypto.randomUUID()
     const orderNumber = `#TM-${orderId.slice(0, 8).toUpperCase()}`
     if (!supabase) { flash('Supabase is not configured', 'error'); return }

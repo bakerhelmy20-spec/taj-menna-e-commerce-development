@@ -193,6 +193,12 @@ function isMissingOrderItemColorColumn(error: unknown) {
   return (code === '42703' || code === 'PGRST204') && typeof message === 'string' && (/order_items\.color/i.test(message) || /color.*schema cache/i.test(message))
 }
 
+function isMissingProductColorsColumn(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+  const { code, message } = error as { code?: string; message?: string }
+  return (code === '42703' || code === 'PGRST204') && typeof message === 'string' && /colors/i.test(message)
+}
+
 export default function Page() {
   const { isArabic, t } = useLanguage()
   const ui = { shop: t('shop'), story: t('story'), search: t('search'), collection: t('collection'), bag: t('yourBag'), selection: t('yourSelection'), emptyBag: t('emptyBag'), checkout: t('checkout'), contact: t('contact') }

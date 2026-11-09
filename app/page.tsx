@@ -67,10 +67,10 @@ const PRODUCT_IMAGE_FALLBACK = '/taj-menna-hero.png'
 const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024
 const PRODUCT_IMAGE_MIME_TYPES = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'])
 const PRODUCT_UPLOAD_CONCURRENCY = 3
-const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
-const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_active,created_at'
-const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_active,created_at'
+  const PRODUCT_COLUMNS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
+  const PRODUCT_COLUMNS_WITH_COLORS = 'id,title,name,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
+  const PRODUCT_COLUMNS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,is_published,created_at'
+  const PRODUCT_COLUMNS_WITH_COLORS_LEGACY = 'id,title,description,category,price,image_url,images,image_urls,stock,colors,is_published,created_at'
 
   const getProductName = (product: { title?: unknown; name?: unknown }) => {
   const title = typeof product.title === 'string' ? product.title.trim() : ''
@@ -230,7 +230,7 @@ export default function Page() {
 
     const createQuery = (columns: string) => {
       const query = supabase.from('products').select(columns)
-      const filteredQuery = publishedOnly ? query.eq('is_active', true) : query
+      const filteredQuery = publishedOnly ? query.eq('is_published', true) : query
       return filteredQuery.order('created_at', { ascending: false })
     }
 

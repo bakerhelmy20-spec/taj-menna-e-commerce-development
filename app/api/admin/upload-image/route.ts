@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Staff access required.' }, { status: 403 })
   }
 
-  const apiKey = process.env.IMGBB_API_KEY
+  const apiKey = process.env.IMGBB_API_KEY || process.env.NEXT_PUBLIC_IMGBB_API_KEY
   if (!apiKey) return NextResponse.json({ error: 'Image upload is not configured.' }, { status: 503 })
 
   const formData = await request.formData()

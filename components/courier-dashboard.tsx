@@ -225,8 +225,8 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
             </label>
           </div>
 
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll w-full max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="delivery-orders-table w-full min-w-[720px]">
               <thead>
                 <tr>
                   <th>{isArabic ? 'الطلب' : 'Order'}</th>

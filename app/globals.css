@@ -262,3 +262,28 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .wallet-settings-form .form-error{grid-column:1/-1;margin:0}
 .wallet-settings-form button{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px}
 @media(max-width:640px){.wallet-settings-form{grid-template-columns:minmax(0,1fr);gap:14px}.wallet-settings-form button{width:100%;justify-self:stretch}}
+
+.payment-method-admin-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;min-width:0}
+.payment-method-admin-heading h3{flex:1 1 180px;min-width:0;margin:0;line-height:1.35}
+.payment-brand-marks{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;min-width:0;max-width:100%}
+.payment-brand-mark{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:4px 8px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:.68rem;font-weight:600;line-height:1;white-space:nowrap}
+.payment-brand-mark img{display:block;width:19px;height:19px;flex:0 0 auto;object-fit:contain}
+.payment-brand-mark--we{color:#812b8e}
+.payment-brand-we{font-size:.72rem;font-weight:800;letter-spacing:-.05em}
+.payment-brand-marks--compact{justify-content:flex-start;gap:3px}
+.payment-brand-marks--compact .payment-brand-mark{width:23px;min-width:23px;height:23px;min-height:23px;padding:1px;border:0;background:transparent}
+.payment-brand-marks--compact .payment-brand-mark img{width:20px;height:20px}
+.payment-brand-mark--instapay{overflow:hidden;padding:0 4px;background:#fff;border-color:var(--line)}
+.payment-brand-instapay-logo{display:block;width:116px;height:30px;background-image:url('/payment-logos/instapay.png');background-position:center;background-repeat:no-repeat;background-size:168px 168px}
+.payment-brand-marks--compact .payment-brand-mark--instapay{width:88px;min-width:88px;height:23px;min-height:23px}
+.payment-brand-marks--compact .payment-brand-instapay-logo{width:84px;height:22px;background-size:126px 126px}
+.payment-brand-marks--all{gap:2px}
+.checkout-modal .payment-choice .payment-choice-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;width:100%}
+.checkout-modal .payment-choice .payment-choice-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;min-width:0}
+.checkout-modal .payment-choice .payment-choice-heading strong{flex:1 1 150px}
+.checkout-modal .payment-choice .payment-choice-heading .payment-brand-marks{flex:0 1 auto;flex-direction:row}
+.checkout-modal .transfer-method-card .transfer-method-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;width:100%}
+.checkout-modal .transfer-method-card .transfer-method-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;min-width:0}
+.checkout-modal .transfer-method-card .transfer-method-heading strong{flex:1 1 115px}
+.checkout-modal .transfer-method-card .transfer-method-heading .payment-brand-marks{flex-direction:row}
+@media(max-width:640px){.payment-method-admin-heading{align-items:flex-start;justify-content:flex-start}.payment-method-admin-heading h3{flex:1 1 100%}.payment-brand-marks:not(.payment-brand-marks--compact){justify-content:flex-start}.checkout-modal .transfer-method-cards{grid-template-columns:minmax(0,1fr)}}

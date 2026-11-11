@@ -287,3 +287,32 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .checkout-modal .transfer-method-card .transfer-method-heading strong{flex:1 1 115px}
 .checkout-modal .transfer-method-card .transfer-method-heading .payment-brand-marks{flex-direction:row}
 @media(max-width:640px){.payment-method-admin-heading{align-items:flex-start;justify-content:flex-start}.payment-method-admin-heading h3{flex:1 1 100%}.payment-brand-marks:not(.payment-brand-marks--compact){justify-content:flex-start}.checkout-modal .transfer-method-cards{grid-template-columns:minmax(0,1fr)}}
+/* More compact payment choices; keep the brand marks beside the title. */
+.checkout-modal .payment-choice {
+  @apply min-h-0 px-3 py-2;
+}
+
+.checkout-modal .payment-choice .payment-choice-copy {
+  @apply gap-1;
+}
+
+.checkout-modal .payment-choice .payment-choice-heading {
+  @apply flex-nowrap justify-start gap-2;
+}
+
+.checkout-modal .payment-choice .payment-choice-heading strong {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.checkout-modal .payment-choice .payment-choice-heading .payment-brand-marks {
+  flex: 0 0 auto;
+  @apply shrink-0 gap-0.5;
+}
+
+/* Let the heading breathe on narrow screens rather than squeezing the logos. */
+@media (max-width: 460px) {
+  .checkout-modal .payment-choice .payment-choice-heading {
+    flex-wrap: wrap;
+  }
+}

@@ -225,7 +225,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
             </label>
           </div>
 
-          <div className="table-scroll w-full max-w-full overflow-x-auto overscroll-x-contain">
+          <div className="table-scroll delivery-orders-scroll w-full max-w-full overflow-x-auto overscroll-x-contain" role="region" aria-label={isArabic ? 'جدول طلبات التوصيل، مرر أفقيًا لعرض جميع الأعمدة' : 'Delivery orders table, scroll horizontally to view all columns'} tabIndex={0}>
             <table className="delivery-orders-table w-full min-w-[720px]">
               <thead className="whitespace-nowrap">
                 <tr>

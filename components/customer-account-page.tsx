@@ -1,23 +1,13 @@
 'use client'
 
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
-import { ArrowRight, Package, RefreshCw, UserRound } from 'lucide-react'
+import { ArrowRight, Eye, Package, RefreshCw, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useCustomerAuthUser } from '@/lib/customer-auth'
-
-type CustomerOrder = {
-  id: string
-  order_number: string
-  status: string | null
-  created_at: string
-  payment_method: string | null
-  total_amount: number | string
-  customer_name: string | null
-  customer_email: string | null
-  customer_phone: string | null
-}
+import { CustomerOrderDetailsDialog, type CustomerOrder } from '@/components/customer-order-details-dialog'
 
 type CustomerProfile = { full_name?: string | null; phone?: string | null; email?: string | null }
 
@@ -26,13 +16,15 @@ const statusLabel = (value: string | null) => (value || 'Pending').replace(/[_-]
 export function CustomerAccountPage() {
   const router = useRouter()
   const { user, isLoading: authLoading } = useCustomerAuthUser()
+  const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null)
+  const closeOrderDetails = useCallback(() => setSelectedOrder(null), [])
   const { data: profile } = useSWR<CustomerProfile | null>(user && supabase ? ['customer-profile', user.id] : null, async () => {
     const { data, error } = await supabase!.from('profiles').select('full_name,phone,email').eq('id', user!.id).maybeSingle()
     return error ? null : data
   })
   const { data: orders, error: orderError, isLoading: ordersLoading, mutate } = useSWR<CustomerOrder[]>(user && supabase ? ['customer-orders', user.id] : null, async () => {
     const { data, error } = await supabase!.from('orders')
-      .select('id,order_number,status,created_at,payment_method,total_amount,customer_name,customer_email,customer_phone')
+      .select('id,order_number,status,created_at,payment_method,total_amount,final_total,subtotal_amount,shipping_fee,shipping_cost,discount_amount,coupon_code,delivery_address,city,customer_name,customer_email,customer_phone')
       .eq('user_id', user!.id)
       .order('created_at', { ascending: false })
     if (error) throw error
@@ -74,12 +66,13 @@ export function CustomerAccountPage() {
           {orderError && <p className="customer-order-state" role="alert">We couldn&apos;t load your orders. Please try again.</p>}
           {!ordersLoading && !orderError && (!orders || orders.length === 0) && <div className="customer-empty-orders"><Package aria-hidden="true" /><p>Your order history will appear here after checkout.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}
           {!!orders?.length && <ol className="customer-order-list">{orders.map(order => <li key={order.id} className="customer-order-item">
-            <div className="customer-order-top"><div><span className="customer-order-number">{order.order_number}</span><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div><span className={`customer-order-status customer-order-status-${(order.status || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{statusLabel(order.status)}</span></div>
+            <div className="customer-order-top"><div><div className="customer-order-number-row"><span className="customer-order-number">{order.order_number}</span><button className="customer-order-view" type="button" onClick={() => setSelectedOrder(order)} aria-label={`View details for order ${order.order_number}`}><Eye aria-hidden="true" /></button></div><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div><span className={`customer-order-status customer-order-status-${(order.status || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{statusLabel(order.status)}</span></div>
             <div className="customer-order-bottom"><span>{order.payment_method || 'Cash on delivery'}</span><strong>{Number(order.total_amount).toLocaleString('en-EG')} EGP</strong></div>
           </li>)}</ol>}
         </section>
       </div>
       <Link className="customer-account-back" href="/">Continue shopping <ArrowRight aria-hidden="true" /></Link>
+      <CustomerOrderDetailsDialog order={selectedOrder} onClose={closeOrderDetails} />
     </main>
   )
 }

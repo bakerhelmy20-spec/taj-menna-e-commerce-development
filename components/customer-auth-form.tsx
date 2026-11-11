@@ -1,0 +1,106 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import { ArrowRight, ArrowLeft } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
+import { safePostAuthPath } from '@/lib/customer-auth'
+
+type CustomerAuthFormProps = { mode: 'login' | 'register' }
+
+function postAuthPath() {
+  return safePostAuthPath(new URLSearchParams(window.location.search).get('next'))
+}
+
+function emailConfirmationUrl(next: string) {
+  const configuredUrl = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL
+  const url = new URL(configuredUrl || `${window.location.origin}/auth/callback`)
+  url.searchParams.set('next', next)
+  return url.toString()
+}
+
+export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
+  const router = useRouter()
+  const isRegister = mode === 'register'
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) {
+      setError('Account services are unavailable right now. Please try again later.')
+      return
+    }
+    if (isRegister && phone.trim() && !/^01(?:0|1|2|5)\d{8}$/.test(phone.trim())) {
+      setError('Enter a valid 11-digit Egyptian mobile number.')
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    setNotice('')
+    const next = postAuthPath()
+    try {
+      if (isRegister) {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: emailConfirmationUrl(next),
+            data: { full_name: fullName.trim(), phone: phone.trim() },
+          },
+        })
+        if (signUpError) {
+          setError(signUpError.code === 'weak_password' ? 'Choose a stronger password and try again.' : 'We could not create your account. Check your details and try again.')
+          return
+        }
+        if (!data.session) {
+          setNotice('Check your inbox for a confirmation link. After confirming your email, you will return to your account.')
+          return
+        }
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (signInError) {
+          setError(signInError.code === 'email_not_confirmed' ? 'Confirm your email using the link we sent before signing in.' : 'Invalid email or password.')
+          return
+        }
+      }
+      router.replace(next)
+      router.refresh()
+    } catch {
+      setError('Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const next = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('next')
+  const linkQuery = next ? `?next=${encodeURIComponent(safePostAuthPath(next))}` : ''
+
+  return (
+    <main className="admin-login-page customer-auth-page">
+      <section className="admin-login-card customer-auth-card" aria-labelledby="customer-auth-title">
+        <Link href="/" className="text-link customer-auth-back"><ArrowLeft aria-hidden="true" /> Back to the collection</Link>
+        <span className="eyebrow">TAJ MENNA · YOUR ACCOUNT</span>
+        <h1 id="customer-auth-title">{isRegister ? 'Create your account' : 'Welcome back'}</h1>
+        <p>{isRegister ? 'Keep your order details close and follow each delivery.' : 'Sign in to see your account and track your orders.'}</p>
+        <form onSubmit={submit}>
+          {isRegister && <label htmlFor="customer-name">Full name<input id="customer-name" autoComplete="name" required value={fullName} onChange={event => setFullName(event.target.value)} /></label>}
+          {isRegister && <label htmlFor="customer-phone">Phone number <span className="customer-auth-optional">(optional)</span><input id="customer-phone" type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value.replace(/[^\d+\s()-]/g, '').slice(0, 24))} /></label>}
+          <label htmlFor="customer-email">Email address<input id="customer-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <label htmlFor="customer-password">Password<input id="customer-password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} /></label>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          {notice && <p className="customer-auth-notice" role="status">{notice}</p>}
+          <button className="dark-button full" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>
+        </form>
+        <p className="customer-auth-switch">{isRegister ? 'Already have an account?' : 'New to Taj Menna?'} <Link href={isRegister ? `/login${linkQuery}` : `/register${linkQuery}`}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>
+      </section>
+    </main>
+  )
+}

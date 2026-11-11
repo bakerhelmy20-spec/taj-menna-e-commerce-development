@@ -4,6 +4,8 @@ export type StoreContactSettings = {
   facebook_url: string
   tiktok_url: string
   shipping_cost: number
+  wallet_number?: string
+  wallet_name?: string
 }
 
 export const defaultStoreContactSettings: StoreContactSettings = {

@@ -316,3 +316,177 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
     flex-wrap: wrap;
   }
 }
+
+/* Free shipping progress bar */
+.free-shipping-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.free-shipping-progress.is-compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.free-shipping-progress-copy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.free-shipping-progress-copy span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.free-shipping-progress-copy strong {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--rose);
+}
+
+.free-shipping-progress.is-compact .free-shipping-progress-copy {
+  flex: 1 1 auto;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.free-shipping-progress-track {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.free-shipping-progress.is-compact .free-shipping-progress-track {
+  height: 6px;
+  flex: 0 0 80px;
+  border-radius: 3px;
+}
+
+.free-shipping-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--rose);
+  border-radius: 4px;
+  transition: width 0.3s ease-out;
+}
+
+.free-shipping-progress.is-compact .free-shipping-progress-fill {
+  border-radius: 3px;
+}
+
+/* Delivery estimate text */
+.delivery-estimate {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--blush) 42%, var(--paper));
+  border-inline-start: 3px solid var(--rose);
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Top note with shipping progress */
+.top-note.top-note--shipping {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  height: auto;
+  min-height: 56px;
+  overflow: visible;
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+}
+
+.top-note-payment {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.top-note--shipping .free-shipping-progress {
+  width: min(100%, 460px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+}
+
+.top-note--shipping .free-shipping-progress-track {
+  background: rgb(255 255 255 / 24%);
+}
+
+.top-note--shipping .free-shipping-progress-fill {
+  background: currentColor;
+}
+
+.cart-drawer .free-shipping-progress {
+  width: auto;
+  margin: 10px 24px 14px;
+}
+
+.free-shipping-progress.is-compact {
+  flex: 0 1 460px;
+  min-width: 0;
+}
+
+.delivery-estimate {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 8px 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .top-note.top-note--shipping {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    min-height: 72px;
+    padding: 9px 12px;
+  }
+
+  .top-note--shipping .free-shipping-progress {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .top-note-payment {
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: 10px;
+  }
+
+  .cart-drawer .free-shipping-progress {
+    margin: 8px 16px 12px;
+  }
+}

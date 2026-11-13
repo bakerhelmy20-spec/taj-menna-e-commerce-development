@@ -3,7 +3,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { buildWebWhatsappUrl, sanitizeWhatsappNumber } from '@/lib/whatsapp'
 
-const DEFAULT_MESSAGE = 'مرحباً، أريد الاستفسار عن منتجاتكم'
+const DEFAULT_MESSAGE = 'Hello, I have a question about your products.'
 
 type WhatsAppButtonProps = {
   phone?: string | number | null

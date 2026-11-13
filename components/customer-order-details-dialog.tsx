@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
 import { Check, MapPin, Package, Tag, Truck, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useLanguage } from '@/components/language-provider'
 
 type NumericValue = number | string | null
 
@@ -58,6 +59,7 @@ function getTrackerStep(status: string | null) {
 }
 
 export function CustomerOrderDetailsDialog({ order, onClose }: { order: CustomerOrder | null; onClose: () => void }) {
+  const { isArabic } = useLanguage()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const { data: items, error, isLoading } = useSWR<OrderLine[]>(order && supabase ? ['customer-order-lines', order.id] : null, async () => {
     const { data, error: itemsError } = await supabase!.from('order_items')
@@ -119,6 +121,7 @@ export function CustomerOrderDetailsDialog({ order, onClose }: { order: Customer
     <dialog
       ref={dialogRef}
       className="customer-order-dialog"
+      dir={isArabic ? 'rtl' : 'ltr'}
       aria-labelledby="customer-order-dialog-title"
       aria-describedby="customer-order-dialog-summary"
       onCancel={event => { event.preventDefault(); onClose() }}
@@ -144,8 +147,7 @@ export function CustomerOrderDetailsDialog({ order, onClose }: { order: Customer
             {steps.map((step, index) => (
               <li key={step.title} className={`customer-tracker-step${index <= currentStep ? ' is-complete' : ''}${index === currentStep ? ' is-current' : ''}`} aria-current={index === currentStep ? 'step' : undefined}>
                 <span className="customer-tracker-marker" aria-hidden="true">{index < currentStep ? <Check /> : index + 1}</span>
-                <span className="customer-tracker-title">{step.title}</span>
-                <span className="customer-tracker-arabic" lang="ar" dir="rtl">{step.arabic}</span>
+                <span className="customer-tracker-title">{isArabic ? step.arabic : step.title}</span>
               </li>
             ))}
           </ol>

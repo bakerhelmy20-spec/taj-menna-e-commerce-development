@@ -15,9 +15,9 @@ import { LanguageProvider } from '@/components/language-provider'
 import { getDeploymentVersion } from '@/lib/deployment-version'
 
 export const metadata: Metadata = {
-  title: 'تاج منة — Taj Menna',
-  description: 'أوشحة مصممة بعناية للمرأة التي ترى الجمال في كل تفصيلة.',
-  openGraph: { locale: 'ar_EG', alternateLocale: ['en_US'] },
+  title: 'Taj Menna — Modest Fashion',
+  description: 'Thoughtfully crafted scarves and modest accessories, made for everyday elegance.',
+  openGraph: { locale: 'en_US', alternateLocale: ['ar_EG'] },
   icons: {
     icon: '/logo.jpg',
     shortcut: '/logo.jpg',
@@ -44,7 +44,7 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <body className={`${cairo.variable} ${oswald.variable} ${poppins.variable} antialiased`}>
         <DeploymentRefreshProvider currentVersion={getDeploymentVersion()}>
           <LanguageProvider>

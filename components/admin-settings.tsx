@@ -91,7 +91,7 @@ export function AdminSettings({ email, isArabic, onNotify, initialSettings = def
       return
     }
     setShippingCost(String(parsedShippingCost))
-    onNotify('تم حفظ قيمة الشحن بنجاح')
+    onNotify(isArabic ? 'تم حفظ قيمة الشحن بنجاح' : 'Shipping cost saved successfully.')
   }
 
   const updateContact = (key: keyof StoreContactSettings, value: string) => setContact(current => ({ ...current, [key]: value }))

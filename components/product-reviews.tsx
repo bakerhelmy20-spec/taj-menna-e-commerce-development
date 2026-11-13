@@ -21,7 +21,7 @@ type AdminReview = PublicReview & {
 const STATS_KEY = 'review-stats'
 const reviewsKey = (productId: number) => `product-reviews-${productId}`
 const ADMIN_KEY = 'admin-reviews'
-const REVIEW_SUBMITTED_MESSAGE = 'شكراً لتقييمك! سيتم عرضه بعد مراجعة الإدارة'
+const REVIEW_SUBMITTED_MESSAGE = 'Thank you for your review! It will appear after admin approval.'
 
 async function fetchReviewStats(): Promise<ReviewStatsMap> {
   const { data, error } = await supabase.from('reviews').select('product_id, rating').eq('is_approved', true)
@@ -138,7 +138,7 @@ export function ProductReviews({ productId }: { productId: number }) {
       toast.error(isArabic ? 'تعذر إرسال التقييم، حاولي مرة أخرى' : 'Could not submit your review. Please try again.')
       return
     }
-    toast.success(REVIEW_SUBMITTED_MESSAGE, { duration: 5000 })
+    toast.success(isArabic ? 'شكراً لتقييمك! سيتم عرضه بعد مراجعة الإدارة' : REVIEW_SUBMITTED_MESSAGE, { duration: 5000 })
     setName(''); setRating(0); setComment(''); setShowForm(false); setSubmitted(true)
   }
 
@@ -159,7 +159,7 @@ export function ProductReviews({ productId }: { productId: number }) {
         )}
       </div>
 
-      {submitted && !showForm && <p className="review-note" role="status"><Check size={14} /> {REVIEW_SUBMITTED_MESSAGE}</p>}
+      {submitted && !showForm && <p className="review-note" role="status"><Check size={14} /> {isArabic ? 'شكراً لتقييمك! سيتم عرضه بعد مراجعة الإدارة' : REVIEW_SUBMITTED_MESSAGE}</p>}
 
       {showForm && (
         <form className="review-form" onSubmit={submit} noValidate>

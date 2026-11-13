@@ -238,7 +238,7 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .checkout-modal .wallet-number-row>span{display:grid;gap:4px;min-width:0}
 .checkout-modal .wallet-number-row small,.checkout-modal .wallet-holder span{color:var(--muted);font-size:.68rem}
 .checkout-modal .wallet-number-row strong{font-size:1rem;line-height:1.3;letter-spacing:.02em;overflow-wrap:anywhere}
-.checkout-modal .wallet-number-row .light-button{min-height:40px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;font-size:.75rem;white-space:nowrap}
+.checkout-modal .wallet-number-row .payment-copy-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font-size:.72rem;font-weight:600;white-space:nowrap;transition:background-color .16s ease,border-color .16s ease,color .16s ease}.checkout-modal .wallet-number-row .payment-copy-button:hover{border-color:color-mix(in srgb,var(--rose) 45%,var(--line));background:var(--cream)}.checkout-modal .wallet-number-row .payment-copy-button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}.checkout-modal .wallet-number-row .payment-copy-button:has(svg){color:var(--rose)}
 .checkout-modal .wallet-holder{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;margin:10px 0 0;padding-top:9px;border-top:1px solid var(--line)}
 .checkout-modal .wallet-holder strong{min-width:0;font-size:.78rem;font-weight:600;text-align:end;overflow-wrap:anywhere}
 .checkout-modal .receipt-upload{display:grid;gap:7px;min-width:0;color:var(--ink);font-size:.8rem;font-weight:600}

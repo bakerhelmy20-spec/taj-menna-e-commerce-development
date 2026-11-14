@@ -1,9 +1,10 @@
 'use client'
 
 import Image from 'next/image'
-import { Globe, MessageCircle } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { WhatsAppButton } from '@/components/whatsapp-button'
+import { useLanguage } from '@/components/language-provider'
 import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
 import { supabase } from '@/lib/supabase'
 import { defaultStoreContactSettings, type StoreContactSettings } from '@/lib/store-settings'
@@ -17,8 +18,6 @@ function SocialIcon({ name, size = 19 }: { name: 'instagram' | 'facebook' | 'tik
   }[name]
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths}</svg>
 }
-import { useLanguage } from '@/components/language-provider'
-
 const logo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
 
 function Logo() {
@@ -26,7 +25,7 @@ function Logo() {
 }
 
 export function Footer() {
-  const { isArabic, toggleLanguage } = useLanguage()
+  const { isArabic } = useLanguage()
   const whatsappMessage = isArabic ? 'مرحباً، أريد الاستفسار عن منتجاتكم' : 'Hello, I have a question about your products.'
   const [contact, setContact] = useState<StoreContactSettings>(defaultStoreContactSettings)
   const [whatsappNumber, setWhatsappNumber] = useState('')
@@ -42,5 +41,5 @@ export function Footer() {
     })
   }, [])
   const labels = isArabic ? { tagline: 'ثقة هادئة. جمالك كما هو.', care: 'خدمة العملاء', faqs: 'الأسئلة الشائعة', delivery: 'التوصيل والاسترجاع', links: 'التسوق والروابط', collection: 'تشكيلتنا', story: 'قصتنا', instagram: 'Taj Menna على إنستغرام', language: 'English', copyright: '© 2026 Taj Menna. جميع الحقوق محفوظة.' } : { tagline: 'Quietly confident. Beautifully you.', care: 'Customer care', faqs: 'FAQs', delivery: 'Delivery & returns', links: 'Shop & links', collection: 'Shop collection', story: 'Our story', instagram: 'Taj Menna on Instagram', language: 'Arabic', copyright: '© 2026 Taj Menna. All rights reserved.' }
-  return <footer dir={isArabic ? 'rtl' : 'ltr'}><div className="footer-brand"><Logo/><p>{labels.tagline}</p><div className="footer-socials" aria-label="Social media links">{contact.instagram_url && <a className="footer-social-link" href={contact.instagram_url} target="_blank" rel="noopener noreferrer" aria-label={labels.instagram}><SocialIcon name="instagram" /></a>}{contact.facebook_url && <a className="footer-social-link" href={contact.facebook_url} target="_blank" rel="noopener noreferrer" aria-label="Facebook"><SocialIcon name="facebook" /></a>}{contact.tiktok_url && <a className="footer-social-link" href={contact.tiktok_url} target="_blank" rel="noopener noreferrer" aria-label="TikTok"><SocialIcon name="tiktok" /></a>}<WhatsAppButton className="footer-social-link" phone={whatsappNumber} message={whatsappMessage} ariaLabel="WhatsApp"><SocialIcon name="whatsapp" /></WhatsAppButton></div></div><div className="footer-column"><strong>{labels.care}</strong><a href="/faqs">{labels.faqs}</a><a href="/delivery-and-returns">{labels.delivery}</a></div><div className="footer-column"><strong>{labels.links}</strong><a href="/#collection">{labels.collection}</a><a href="/our-story">{labels.story}</a></div><div className="footer-bottom"><span>{labels.copyright}</span><button className="language-switcher" onClick={toggleLanguage} aria-label={isArabic ? 'Switch to English' : 'Switch to Arabic'}><Globe size={14}/><span>{isArabic ? 'AR' : 'EN'}</span><span aria-hidden="true">|</span><span>{isArabic ? 'EN' : 'AR'}</span></button></div><WhatsAppButton className="whatsapp-float" phone={whatsappNumber} message={whatsappMessage} ariaLabel="Contact Taj Menna on WhatsApp"><MessageCircle size={22}/></WhatsAppButton></footer>
+  return <footer dir={isArabic ? 'rtl' : 'ltr'}><div className="footer-brand"><Logo/><p>{labels.tagline}</p><div className="footer-socials" aria-label="Social media links">{contact.instagram_url && <a className="footer-social-link" href={contact.instagram_url} target="_blank" rel="noopener noreferrer" aria-label={labels.instagram}><SocialIcon name="instagram" /></a>}{contact.facebook_url && <a className="footer-social-link" href={contact.facebook_url} target="_blank" rel="noopener noreferrer" aria-label="Facebook"><SocialIcon name="facebook" /></a>}{contact.tiktok_url && <a className="footer-social-link" href={contact.tiktok_url} target="_blank" rel="noopener noreferrer" aria-label="TikTok"><SocialIcon name="tiktok" /></a>}<WhatsAppButton className="footer-social-link" phone={whatsappNumber} message={whatsappMessage} ariaLabel="WhatsApp"><SocialIcon name="whatsapp" /></WhatsAppButton></div></div><div className="footer-column"><strong>{labels.care}</strong><a href="/faqs">{labels.faqs}</a><a href="/delivery-and-returns">{labels.delivery}</a></div><div className="footer-column"><strong>{labels.links}</strong><a href="/#collection">{labels.collection}</a><a href="/our-story">{labels.story}</a></div><div className="footer-bottom"><span>{labels.copyright}</span></div><WhatsAppButton className="whatsapp-float" phone={whatsappNumber} message={whatsappMessage} ariaLabel="Contact Taj Menna on WhatsApp"><MessageCircle size={22}/></WhatsAppButton></footer>
 }

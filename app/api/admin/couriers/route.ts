@@ -3,7 +3,7 @@ import { errorResponse, requireAdmin, AdminApiError, type CourierAccount } from 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
 
-type ProfileRow = { id: string; email: string; role: string; created_at?: string | null; full_name?: string | null; phone?: string | null }
+type ProfileRow = { id: string; email: string; role: string; is_active?: boolean | null; created_at?: string | null; full_name?: string | null; phone?: string | null }
 
 const isMissingColumn = (code?: string) => code === '42703' || code === 'PGRST204'
 
@@ -14,15 +14,22 @@ export async function GET(request: Request) {
     let error: { code?: string; message: string } | null = null
     ;({ data, error } = await admin
       .from('profiles')
-      .select('id, email, role, created_at, full_name, phone')
+      .select('id, email, role, is_active, created_at, full_name, phone')
       .eq('role', 'courier')
       .order('created_at', { ascending: false }))
     if (error && isMissingColumn(error.code)) {
       ;({ data, error } = await admin
         .from('profiles')
-        .select('id, email, role, created_at')
+        .select('id, email, role, created_at, full_name, phone')
         .eq('role', 'courier')
         .order('created_at', { ascending: false }))
+      if (error && isMissingColumn(error.code)) {
+        ;({ data, error } = await admin
+          .from('profiles')
+          .select('id, email, role, created_at')
+          .eq('role', 'courier')
+          .order('created_at', { ascending: false }))
+      }
     }
     if (error) {
       console.error('[v0] Courier profile query failed:', error)
@@ -34,7 +41,7 @@ export async function GET(request: Request) {
       email: profile.email ?? '',
       full_name: profile.full_name ?? '',
       phone: profile.phone ?? '',
-      is_active: true,
+      is_active: profile.is_active ?? true,
       created_at: profile.created_at ?? null,
       last_sign_in_at: null,
     }))

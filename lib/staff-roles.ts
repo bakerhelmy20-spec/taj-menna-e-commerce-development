@@ -28,6 +28,17 @@ export function isStaffRole(value: unknown): value is StaffRole {
   return value === 'admin' || value === 'staff' || value === 'courier'
 }
 
+export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. Please contact the administrator.'
+
+export async function fetchCourierIsActive(client: SupabaseClient, userId: string): Promise<boolean | null> {
+  const { data, error } = await client.from('profiles').select('is_active').eq('id', userId).maybeSingle()
+  if (error) {
+    console.warn('[v0] Courier activation status lookup failed:', error.message)
+    return null
+  }
+  return (data as { is_active?: boolean | null } | null)?.is_active ?? null
+}
+
 export async function fetchStaffRole(
   client: SupabaseClient,
   userId: string,

@@ -65,10 +65,18 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
           return
         }
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (signInError) {
           setError(signInError.code === 'email_not_confirmed' ? 'Confirm your email using the link we sent before signing in.' : 'Invalid email or password.')
           return
+        }
+        if (signInData.user) {
+          const { data: profile } = await supabase.from('profiles').select('is_active').eq('id', signInData.user.id).maybeSingle()
+          if ((profile as { is_active?: boolean | null } | null)?.is_active === false) {
+            await supabase.auth.signOut()
+            setError('Your account has been deactivated. Please contact the administrator.')
+            return
+          }
         }
       }
       router.replace(next)

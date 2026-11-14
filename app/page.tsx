@@ -21,7 +21,7 @@ import { toast } from 'sonner'
 import { CouponManagement } from '@/components/coupon-management'
 import { CourierDashboard } from '@/components/courier-dashboard'
 import { OrdersManager } from '@/components/admin/OrdersManager'
-import { adminPathForTab, adminTabFromPath, fetchStaffRole, isAdminPath, staffHomePath, type StaffUser } from '@/lib/staff-roles'
+import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, isAdminPath, staffHomePath, type StaffUser } from '@/lib/staff-roles'
 import { getImageUrl, resolveImageUrl } from '@/lib/image-url'
 
 const AdminAnalyticsPanel = dynamic(
@@ -244,7 +244,7 @@ export default function Page() {
   const [productModal, setProductModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
-  const [couriers, setCouriers] = useState<Array<{ id: string; name: string; email?: string }>>([])
+  const [couriers, setCouriers] = useState<Array<{ id: string; name: string; email?: string; is_active: boolean }>>([])
   const [metrics, setMetrics] = useState<DashboardMetrics>({ revenue: 0, orders: 0, products: 0, customers: 0 })
   const [metricsReady, setMetricsReady] = useState(false)
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData>({ orders: [], items: [] })
@@ -375,6 +375,11 @@ export default function Page() {
       if (!user) { if (adminRoute) setAdminLoginOpen(true); return }
       const role = await fetchStaffRole(client, user.id, user.email, user.user_metadata)
       if (!role) { if (adminRoute) setAdminLoginOpen(true); return }
+      if (role === 'courier' && await fetchCourierIsActive(client, user.id) === false) {
+        await client.auth.signOut()
+        window.location.replace('/admin/login?deactivated=1')
+        return
+      }
       const staffUser: StaffUser = { id: user.id, email: user.email, role }
       setAdminUser(staffUser)
       if (adminRoute) enterStaffView(staffUser)
@@ -408,14 +413,14 @@ export default function Page() {
       supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('order_items').select(ADMIN_ORDER_ITEMS_COLUMNS),
       supabase.from('products').select('id', { count: 'exact', head: true }),
-      supabase.from('profiles').select('id, full_name, email').eq('role', 'courier').order('full_name'),
+      supabase.from('profiles').select('id, full_name, email, is_active').eq('role', 'courier').eq('is_active', true).order('full_name'),
     ])
     let orderResult = initialOrderResult
     if (orderResult.error && /payment_receipt_url/i.test(orderResult.error.message)) {
       orderResult = await supabase.from('orders').select(ADMIN_ORDER_COLUMNS_LEGACY).order('created_at', { ascending: false })
     }
     const productRows = productResult.data ?? []
-    const availableCouriers: Array<{ id: string; name: string; email?: string }> = (couriersResult.data ?? []).map((courier: { id: string | number; full_name?: string | null; email?: string | null }) => ({ id: String(courier.id), name: courier.full_name || courier.email || String(courier.id), email: courier.email ?? undefined }))
+    const availableCouriers: Array<{ id: string; name: string; email?: string; is_active: boolean }> = (couriersResult.data ?? []).filter((courier: { is_active?: boolean }) => courier.is_active === true).map((courier: { id: string | number; full_name?: string | null; email?: string | null; is_active: boolean }) => ({ id: String(courier.id), name: courier.full_name || courier.email || String(courier.id), email: courier.email ?? undefined, is_active: courier.is_active }))
     setCouriers(availableCouriers)
     const courierNames = new Map(availableCouriers.map((courier) => [courier.id, courier.name]))
     const orderItems = orderItemsResult.data ?? []
@@ -640,6 +645,12 @@ function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (u
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (authError || !data.user) { setBusy(false); setError('Sign-in failed. Check your credentials.'); return }
     const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
+    if (role === 'courier' && await fetchCourierIsActive(supabase, data.user.id) === false) {
+      await supabase.auth.signOut()
+      setBusy(false)
+      setError(COURIER_DEACTIVATED_MESSAGE)
+      return
+    }
     if (!role) { await supabase.auth.signOut(); setBusy(false); setError('This account is not authorized for the staff portal.'); return }
     onSuccess({ id: data.user.id, email: data.user.email, role }); setBusy(false)
   }

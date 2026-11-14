@@ -18,7 +18,7 @@ type Order = {
   courierName?: string | null
 }
 
-type Courier = { id: string; name: string; email?: string }
+type Courier = { id: string; name: string; email?: string; is_active?: boolean }
 
 type OrdersManagerProps = {
   orders: Order[]
@@ -33,6 +33,7 @@ type OrdersManagerProps = {
 
 export function OrdersManager({ orders, couriers, money, onSelect, onStatusChange, onAssignCourier, isArabic, emptyMessage }: OrdersManagerProps) {
   const [courierFilter, setCourierFilter] = useState('all')
+  const activeCouriers = useMemo(() => couriers.filter((courier) => courier.is_active === true), [couriers])
   const filteredOrders = useMemo(() => {
     if (courierFilter === 'all') return orders
     if (courierFilter === 'unassigned') return orders.filter((order) => !order.courierId)
@@ -46,7 +47,7 @@ export function OrdersManager({ orders, couriers, money, onSelect, onStatusChang
         <select value={courierFilter} onChange={(event) => setCourierFilter(event.target.value)} aria-label={isArabic ? 'تصفية الطلبات حسب المندوب' : 'Filter orders by courier'}>
           <option value="all">{isArabic ? 'كل الطلبات' : 'All orders'}</option>
           <option value="unassigned">{isArabic ? 'طلبات غير مسندة' : 'Unassigned orders'}</option>
-          {couriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}
+          {activeCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}
         </select>
       </label>
       <span className="orders-manager-count">{filteredOrders.length} {isArabic ? 'طلب' : 'orders'}</span>
@@ -55,7 +56,7 @@ export function OrdersManager({ orders, couriers, money, onSelect, onStatusChang
       {filteredOrders.length === 0 ? <tr><td colSpan={11} className="empty-table" role="status" dir={emptyMessage ? 'rtl' : undefined}>{emptyMessage ?? 'No orders found'}</td></tr> : filteredOrders.map((order) => <tr key={order.id}>
         <td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee + (order.discountAmount ?? 0)))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td className="discount-value">{order.discountAmount ? `-${money(order.discountAmount)}` : '—'}</td><td>{order.couponCode || '—'}</td><td><strong>{money(order.total)}</strong></td><td>{order.date}</td>
         <td><select className={`status-select status-${order.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td>
-        <td><select className="courier-select" value={order.courierId ?? ''} onChange={(event) => onAssignCourier(order.id, event.target.value || null)} aria-label={`${isArabic ? 'إسناد المندوب' : 'Assign courier'} ${order.id}`}><option value="">{isArabic ? 'غير مسند' : 'Unassigned'}</option>{couriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}</select></td>
+        <td><select className="courier-select" value={order.courierId ?? ''} onChange={(event) => onAssignCourier(order.id, event.target.value || null)} aria-label={`${isArabic ? 'إسناد المندوب' : 'Assign courier'} ${order.id}`}><option value="">{isArabic ? 'غير مسند' : 'Unassigned'}</option>{activeCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}</select></td>
         <td><button className="row-action" onClick={() => onSelect(order)} aria-label={`View ${order.id}`}><Eye size={16}/></button></td>
       </tr>)}
     </tbody></table></div>

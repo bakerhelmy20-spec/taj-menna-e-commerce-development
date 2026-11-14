@@ -1,14 +1,18 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { fetchStaffRole, staffHomePath } from '@/lib/staff-roles'
+import { COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, staffHomePath } from '@/lib/staff-roles'
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('deactivated') === '1') setError(COURIER_DEACTIVATED_MESSAGE)
+  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -22,6 +26,12 @@ export default function AdminLogin() {
       return
     }
     const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
+    if (role === 'courier' && await fetchCourierIsActive(supabase, data.user.id) === false) {
+      await supabase.auth.signOut()
+      setBusy(false)
+      setError(COURIER_DEACTIVATED_MESSAGE)
+      return
+    }
     if (!role) {
       await supabase.auth.signOut()
       setBusy(false)

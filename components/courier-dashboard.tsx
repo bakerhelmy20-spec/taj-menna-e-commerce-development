@@ -92,12 +92,26 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
 }
 
 export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack }: { email?: string; courierId: string; isArabic: boolean; onSignOut: () => void; onBack: () => void }) {
-  const { data: orders = [], error, isLoading, mutate } = useSWR(courierId ? ['courier-orders', courierId] : null, ([, id]: [string, string]) => fetchCourierOrders(id), { revalidateOnFocus: true })
+  const { data: courierIsActive, error: accountError } = useSWR(
+    courierId ? ['courier-active', courierId] : null,
+    async ([, id]: [string, string]) => {
+      const { data, error: profileError } = await supabase.from('profiles').select('is_active').eq('id', id).maybeSingle()
+      if (profileError) throw new Error(profileError.message)
+      return (data as { is_active?: boolean | null } | null)?.is_active === true
+    },
+    { revalidateOnFocus: true },
+  )
+  const { data: orders = [], error, isLoading, mutate } = useSWR(courierId && courierIsActive === true ? ['courier-orders', courierId] : null, ([, id]: [string, string]) => fetchCourierOrders(id), { revalidateOnFocus: true })
   const [filter, setFilter] = useState<Filter>('All')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<CourierOrder | null>(null)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  useEffect(() => {
+    if (courierIsActive !== false) return
+    void supabase.auth.signOut().finally(() => window.location.replace('/admin/login?deactivated=1'))
+  }, [courierIsActive])
 
   useEffect(() => {
     const channel = supabase
@@ -239,7 +253,11 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                 </tr>
               </thead>
               <tbody>
-                {error ? (
+                {accountError ? (
+                  <tr><td colSpan={7} className="empty-table" role="alert">{isArabic ? 'تعذر التحقق من حالة الحساب' : 'Could not verify courier account status. Please contact the administrator.'}</td></tr>
+                ) : courierIsActive !== true || isLoading ? (
+                  <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'جارٍ التحقق من الحساب…' : 'Verifying account…'}</td></tr>
+                ) : error ? (
                   <tr><td colSpan={7} className="empty-table" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.'}</td></tr>
                 ) : isLoading ? (
                   <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</td></tr>

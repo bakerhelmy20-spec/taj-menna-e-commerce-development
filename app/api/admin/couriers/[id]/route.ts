@@ -1,7 +1,5 @@
 import { errorResponse, requireAdmin, AdminApiError } from '@/lib/supabase/admin'
 
-const BAN_FOREVER = '876000h'
-
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
@@ -14,9 +12,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if ((profile as { role?: string } | null)?.role !== 'courier') throw new AdminApiError(404, 'Courier account not found.')
 
     if (action === 'deactivate' || action === 'activate') {
-      const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: action === 'deactivate' ? BAN_FOREVER : 'none' })
-      if (error) throw new AdminApiError(500, `Could not update account status: ${error.message}`)
-      return Response.json({ ok: true, is_active: action === 'activate' })
+      const isActive = action === 'activate'
+      const { error } = await admin.from('profiles').update({ is_active: isActive }).eq('id', id)
+      if (error) {
+        console.error('[v0] Courier profile status update failed:', error)
+        throw new AdminApiError(500, 'Could not update courier profile status.')
+      }
+      return Response.json({ ok: true, is_active: isActive })
     }
 
     if (action === 'reset_password') {

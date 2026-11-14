@@ -64,11 +64,21 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const toggleActive = async (courier: CourierAccount) => {
     if (courier.is_active && !window.confirm(t(`إيقاف حساب ${courier.full_name || courier.email}؟ لن يتمكن من تسجيل الدخول.`, `Deactivate ${courier.full_name || courier.email}? They will no longer be able to sign in.`))) return
     setBusyId(courier.id)
+    const nextActive = !courier.is_active
+    const action = nextActive ? 'activate' : 'deactivate'
     try {
-      const action = courier.is_active ? 'deactivate' : 'activate'
-      await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action }) })
-      await mutate(current => current?.map(item => (item.id === courier.id ? { ...item, is_active: !courier.is_active } : item)), { revalidate: false })
-      toast.success(courier.is_active ? t('تم إيقاف الحساب', 'Account deactivated') : t('تم تفعيل الحساب', 'Account reactivated'))
+      await mutate(
+        async current => {
+          await authorizedFetch(`${COURIERS_ENDPOINT}/${courier.id}`, { method: 'PATCH', body: JSON.stringify({ action }) })
+          return (current ?? []).map(item => (item.id === courier.id ? { ...item, is_active: nextActive } : item))
+        },
+        {
+          optimisticData: current => (current ?? []).map(item => (item.id === courier.id ? { ...item, is_active: nextActive } : item)),
+          rollbackOnError: true,
+          revalidate: false,
+        },
+      )
+      toast.success(courier.is_active ? t('تم إيقاف الحساب', 'Courier account deactivated successfully') : t('تم تفعيل الحساب', 'Courier account reactivated successfully'))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('تعذر تحديث الحساب.', 'Could not update the account.'))
     } finally {

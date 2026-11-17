@@ -412,12 +412,12 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 5px 20px;
+  gap: clamp(12px, 2vw, 24px);
+  padding: 4px clamp(12px, 3vw, 36px);
   height: auto;
-  min-height: 38px;
+  min-height: 34px;
   overflow: visible;
-  background: color-mix(in srgb, var(--cream) 72%, var(--paper));
+  background: color-mix(in srgb, var(--paper) 88%, white);
   color: var(--ink);
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -426,26 +426,40 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .top-note-payment {
   flex: 0 0 auto;
   white-space: nowrap;
-  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--font-poppins), var(--font-cairo), sans-serif;
+  font-size: 10px;
   font-weight: 500;
 }
 
-.top-note--shipping .free-shipping-progress {
-  width: min(100%, 560px);
+.top-note.top-note--shipping .free-shipping-progress {
+  width: min(100%, 700px);
+  flex: 1 1 560px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink);
 }
 
-.top-note--shipping .free-shipping-progress-track {
-  height: 3px;
-  flex-basis: 96px;
+.top-note.top-note--shipping .free-shipping-progress-copy {
+  font-family: var(--font-poppins), var(--font-cairo), sans-serif;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: .01em;
+}
+
+.top-note.top-note--shipping .free-shipping-progress-copy strong {
+  color: var(--rose);
+}
+
+.top-note.top-note--shipping .free-shipping-progress-track {
+  height: 2px;
+  flex-basis: 104px;
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   border-radius: 999px;
 }
 
-.top-note--shipping .free-shipping-progress-fill {
+.top-note.top-note--shipping .free-shipping-progress-fill {
   background: var(--rose);
   border-radius: 999px;
 }
@@ -476,26 +490,39 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 36px;
-    padding: 5px 10px;
+    min-height: 30px;
+    padding: 4px 12px;
   }
 
-  .top-note--shipping .free-shipping-progress {
+  .top-note.top-note--shipping .free-shipping-progress {
     width: auto;
     flex: 1 1 auto;
   }
 
-  .top-note--shipping .free-shipping-progress-copy {
+  .top-note.top-note--shipping .free-shipping-progress-copy {
     gap: 5px;
+    font-size: 10px;
+  }
+
+  .top-note.top-note--shipping .free-shipping-progress-track {
+    flex-basis: 72px;
   }
 
   .top-note-payment {
-    flex: 0 1 auto;
-    text-align: start;
-    font-size: 9px;
+    display: none;
   }
 
   .cart-drawer .free-shipping-progress {
     margin: 8px 16px 12px;
+  }
+}
+
+@media (max-width: 390px) {
+  .top-note.top-note--shipping .free-shipping-progress-copy {
+    font-size: 9px;
+  }
+
+  .top-note.top-note--shipping .free-shipping-progress-track {
+    flex-basis: 56px;
   }
 }

@@ -46,7 +46,6 @@ export default function RootLayout({
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
       <body className={`${cairo.variable} ${oswald.variable} ${poppins.variable} antialiased`}>
-        <div className="site-snow" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <span key={index}>❄</span>)}</div>
         <DeploymentRefreshProvider currentVersion={getDeploymentVersion()}>
           <LanguageProvider>
             {children}

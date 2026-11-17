@@ -183,7 +183,7 @@ const EGYPTIAN_GOVERNORATES = [
   { name: 'Suez', arabicName: 'السويس' },
 ] as const
 
-const TAJ_MENNA_LOGO_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/logo-3aXy9PelN5zaxp2luF2jiWCpn1gpOk.jpg'
+const TAJ_MENNA_LOGO_URL = '/taj-menna-logo.png'
 
 function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async', className, onClick }: { src: string; alt: string; loading?: 'eager' | 'lazy'; decoding?: 'async' | 'sync' | 'auto'; className?: string; onClick?: React.MouseEventHandler<HTMLImageElement> }) {
   const [imageFailed, setImageFailed] = useState(!src)

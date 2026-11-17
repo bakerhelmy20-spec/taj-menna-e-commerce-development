@@ -625,3 +625,25 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
     display: inline-flex;
   }
 }
+
+.brand-logo {
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  object-fit: cover;
+  object-position: center;
+  transform: none;
+}
+
+footer .brand-logo {
+  width: 48px;
+  height: 48px;
+}
+
+@media (max-width: 760px) {
+  footer .brand-logo {
+    width: 42px;
+    height: 42px;
+  }
+}

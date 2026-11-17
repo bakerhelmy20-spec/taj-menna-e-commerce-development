@@ -19,9 +19,12 @@ export const metadata: Metadata = {
   description: 'Thoughtfully crafted scarves and modest accessories, made for everyday elegance.',
   openGraph: { locale: 'en_US', alternateLocale: ['ar_EG'] },
   icons: {
-    icon: '/taj-menna-logo.png',
-    shortcut: '/taj-menna-logo.png',
-    apple: '/taj-menna-logo.png',
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/icon-192.png',
+    apple: '/apple-icon.png',
   },
 }
 

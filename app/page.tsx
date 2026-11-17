@@ -16,7 +16,7 @@ import { AdminReviews, ProductReviews, RatingSummary, useReviewStats } from '@/c
 import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
 import { PaymentBrandMarks } from '@/components/payment-brand-marks'
 import type { AnalyticsData, AnalyticsRange } from '@/components/admin-analytics'
-import { ArrowRight, Camera, BarChart3, Pencil, Trash2, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Heart, LayoutDashboard, LoaderCircle, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
+import { ArrowRight, Camera, BarChart3, Pencil, Trash2, Bell, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Star, Truck, Users, X, Eye, Download, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { CouponManagement } from '@/components/coupon-management'
 import { CourierDashboard } from '@/components/courier-dashboard'
@@ -216,7 +216,7 @@ function isMissingProductColorsColumn(error: unknown) {
 }
 
 export default function Page() {
-  const { isArabic, t } = useLanguage()
+  const { isArabic, t, toggleLanguage } = useLanguage()
   const ui = { shop: t('shop'), story: t('story'), search: t('search'), collection: t('collection'), bag: t('yourBag'), selection: t('yourSelection'), emptyBag: t('emptyBag'), checkout: t('checkout') }
   const reviewStats = useReviewStats()
   const { user: customerUser } = useCustomerAuthUser()
@@ -613,7 +613,26 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
 
   return <main className="app-shell">
     <div className="top-note top-note--shipping"><FreeShippingProgress amount={subtotal} isArabic={isArabic} compact/><span className="top-note-payment">{isArabic ? 'ادفعي بأمان عند الاستلام' : 'Pay securely on delivery'}</span></div>
-    <header className="site-header"><Logo/><nav className="main-nav"><button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}>{ui.shop}</button><a href="/our-story">{ui.story}</a></nav><div className="header-actions"><div className="search-wrap"><Search size={16}/><input aria-label="Search collection" placeholder={ui.search} value={search} onChange={e => setSearch(e.target.value)} /></div><select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}><option>EGP</option><option>USD</option></select><Link className="icon-button" aria-label={customerUser ? 'My account' : 'Sign in'} href={customerUser ? '/account' : '/login'}><CircleUserRound size={20}/></Link><button className="bag-button" onClick={() => setCartOpen(true)} aria-label={`Shopping cart with ${cartCount} items`}><ShoppingBag size={20}/><span>{cartCount}</span></button><button className="mobile-menu-button" aria-label="Open navigation menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}><Menu size={20}/></button></div></header>
+    <header className="site-header">
+      <Logo/>
+      <nav className="main-nav">
+        <button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}>{ui.shop}</button>
+        <a href="/our-story">{ui.story}</a>
+      </nav>
+      <div className="header-actions">
+        <div className="search-wrap"><Search size={16}/><input aria-label="Search collection" placeholder={ui.search} value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select aria-label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}><option>EGP</option><option>USD</option></select>
+        <button className="language-switcher" onClick={toggleLanguage} aria-label={isArabic ? 'Switch to English' : 'Switch to Arabic'}>
+          <Globe size={14} aria-hidden="true"/>
+          <span>{isArabic ? 'AR' : 'EN'}</span>
+          <span aria-hidden="true">|</span>
+          <span>{isArabic ? 'EN' : 'AR'}</span>
+        </button>
+        <Link className="icon-button" aria-label={customerUser ? 'My account' : 'Sign in'} href={customerUser ? '/account' : '/login'}><CircleUserRound size={20}/></Link>
+        <button className="bag-button" onClick={() => setCartOpen(true)} aria-label={`Shopping cart with ${cartCount} items`}><ShoppingBag size={20}/><span>{cartCount}</span></button>
+        <button className="mobile-menu-button" aria-label="Open navigation menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}><Menu size={20}/></button>
+      </div>
+    </header>
     {mobileMenuOpen && <div className="mobile-menu-overlay" onClick={() => setMobileMenuOpen(false)}><aside className="mobile-menu-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation menu"><X/></button></div><nav className="mobile-menu-links"><button onClick={() => { setView('store'); setMobileMenuOpen(false) }}>Storefront home</button><button onClick={() => { document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' }); setMobileMenuOpen(false) }}>Shop categories</button><button onClick={() => { window.location.href = customerUser ? '/account' : '/login'; setMobileMenuOpen(false) }}>{customerUser ? 'My account' : 'Sign in'}</button><button onClick={() => { setCartOpen(true); setMobileMenuOpen(false) }}>Cart <span>{cartCount}</span></button></nav></aside></div>}
     {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
       <section className="hero"><Image className="hero-image" src={HERO_IMAGE_URL} alt={isArabic ? 'تاج منة — مجموعة خريف 2026' : 'Taj Menna — Autumn 2026 collection'} fill priority={true} loading="eager" fetchPriority="high" sizes="100vw" quality={82} /><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2026</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>

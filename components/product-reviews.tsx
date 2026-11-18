@@ -287,7 +287,7 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
                   <span className="rating">{review.rating}/5</span>
                 </div>
                 <div className="admin-review-product">
-                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
+                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" loading="lazy" decoding="async" /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
                   <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
                 </div>
                 <p>{review.comment || <em>No comment</em>}</p>

@@ -38,7 +38,7 @@ export function PaymentBrandMarks({ variant, compact = false }: PaymentBrandMark
           aria-label={compact ? brand.name : undefined}
         >
           {brand.src ? (
-            <Image src={brand.src} alt="" aria-hidden="true" width={20} height={20} unoptimized />
+            <Image src={brand.src} alt="" aria-hidden="true" width={20} height={20} loading="lazy" decoding="async" unoptimized />
           ) : (
             <span className="payment-brand-we" aria-hidden="true">{brand.wordmark}</span>
           )}

@@ -478,7 +478,7 @@ export default function Page() {
   const shippingFeeFor = (_city: string, amount: number) => amount >= FREE_SHIPPING_THRESHOLD ? 0 : shippingCost
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
   const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
-    const options = { duration: 4000 }
+    const options = { duration: 2800 }
     if (type === 'error') toast.error(message, options)
     else if (type === 'warning') toast.warning(message, options)
     else if (type === 'info') toast.info(message, options)

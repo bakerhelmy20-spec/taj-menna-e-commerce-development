@@ -6,13 +6,13 @@ import { useLanguage } from '@/components/language-provider'
 
 const toastThemeStyle = {
   fontFamily: 'Cairo, sans-serif',
-  '--border-radius': '14px',
-  '--normal-bg': '#fffdfa',
-  '--normal-border': '#e7ddd6',
-  '--normal-text': '#332e2b',
-  '--success-bg': '#eff7ef',
-  '--success-border': '#c8dfca',
-  '--success-text': '#285333',
+  '--border-radius': '12px',
+  '--normal-bg': '#FBF8F3',
+  '--normal-border': '#E5DDD3',
+  '--normal-text': '#2C241E',
+  '--success-bg': '#2C241E',
+  '--success-border': '#4A3F36',
+  '--success-text': '#FBF8F3',
   '--info-bg': '#edf5f6',
   '--info-border': '#cbdde0',
   '--info-text': '#31545b',
@@ -31,24 +31,23 @@ export function AppToaster() {
     <Toaster
       containerAriaLabel={isArabic ? 'الإشعارات' : 'Notifications'}
       closeButton
-      className="!fixed !top-20 sm:!top-24 !left-1/2 !right-auto !bottom-auto !-translate-x-1/2 !translate-y-0 !z-[100] !w-[calc(100%-2rem)] !max-w-md"
+      className="!z-[100] !w-[calc(100%-2rem)] !max-w-sm"
       dir={isArabic ? 'rtl' : 'ltr'}
-      duration={4000}
+      duration={2800}
       expand={false}
-      mobileOffset={{ top: 14, left: 14, right: 14 }}
-      offset={18}
-      position={isArabic ? 'top-right' : 'top-left'}
+      mobileOffset={{ bottom: 84, right: 16 }}
+      offset={24}
+      position="bottom-right"
       richColors
       theme="light"
       toastOptions={{
         closeButtonAriaLabel: isArabic ? 'إغلاق التنبيه' : 'Close notification',
         style: {
           fontFamily: 'Cairo, sans-serif',
-          fontSize: '14px',
-          lineHeight: 1.6,
-          padding: '15px 18px',
-          boxShadow: '0 12px 32px rgba(40, 31, 28, 0.15)',
-          animation: 'toast-center-in 300ms ease-out both',
+          fontSize: '13px',
+          lineHeight: 1.45,
+          padding: '10px 14px',
+          boxShadow: '0 8px 24px rgba(44, 36, 30, 0.16)',
         },
       }}
       style={toastThemeStyle}

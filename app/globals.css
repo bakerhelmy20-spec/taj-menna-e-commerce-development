@@ -3,9 +3,17 @@
 
 @import 'shadcn/tailwind.css';
 
-@keyframes toast-center-in {
-  from { opacity: 0; transform: translateX(12px) scale(.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+@keyframes toast-slide-in {
+  from { opacity: 0; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-slide-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(100%); }
+}
+@keyframes toast-progress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 @custom-variant dark (&:is(.dark *));
 .delivery-orders-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;scrollbar-width:auto;scrollbar-color:var(--rose) var(--line);scrollbar-gutter:stable}.delivery-orders-scroll::-webkit-scrollbar{height:8px}.delivery-orders-scroll::-webkit-scrollbar-track{background:var(--line);border-radius:999px}.delivery-orders-scroll::-webkit-scrollbar-thumb{background:var(--rose);border-radius:999px}.delivery-orders-scroll::-webkit-scrollbar-thumb:hover{background:var(--ink)}.delivery-orders-table{width:max-content;min-width:720px;table-layout:auto}.delivery-orders-table th,.delivery-orders-table td{white-space:nowrap}.delivery-orders-table th{min-width:max-content}
@@ -645,5 +653,60 @@ footer .brand-logo {
   footer .brand-logo {
     width: 42px;
     height: 42px;
+  }
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  animation: toast-slide-in 320ms cubic-bezier(.2, .8, .2, 1);
+}
+[data-sonner-toaster] [data-sonner-toast] > [data-content] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  position: static !important;
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: .72;
+  transform: none !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-removed="true"] {
+  animation: toast-slide-out 220ms ease-in forwards;
+}
+[data-sonner-toaster] [data-sonner-toast]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  content: "";
+  opacity: .28;
+  pointer-events: none;
+  transform: scaleX(1);
+  transform-origin: left;
+  animation: toast-progress 2800ms linear forwards;
+}
+[data-sonner-toaster] [data-sonner-toast]:dir(rtl)::after {
+  transform-origin: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast],
+  [data-sonner-toaster] [data-sonner-toast]::after {
+    animation-duration: .01ms;
   }
 }

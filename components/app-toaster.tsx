@@ -35,9 +35,9 @@ export function AppToaster() {
       dir={isArabic ? 'rtl' : 'ltr'}
       duration={2800}
       expand={false}
-      mobileOffset={{ bottom: 84, right: 16 }}
-      offset={24}
-      position="bottom-right"
+      mobileOffset={{ top: 88, right: 16 }}
+      offset={88}
+      position="top-right"
       richColors
       theme="light"
       toastOptions={{

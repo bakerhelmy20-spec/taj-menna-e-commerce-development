@@ -145,6 +145,17 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
     return result
   }, [orders])
 
+  let orderState: { message: string; role: 'alert' | 'status' } | null = null
+  if (accountError) {
+    orderState = { message: isArabic ? 'تعذر التحقق من حالة الحساب' : 'Could not verify courier account status. Please contact the administrator.', role: 'alert' }
+  } else if (courierIsActive !== true || isLoading) {
+    orderState = { message: isArabic ? 'جارٍ التحقق من الحساب…' : 'Verifying account…', role: 'status' }
+  } else if (error) {
+    orderState = { message: isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.', role: 'alert' }
+  } else if (visibleOrders.length === 0) {
+    orderState = { message: isArabic ? 'لا توجد طلبات' : 'No orders found', role: 'status' }
+  }
+
   const updateStatus = async (order: CourierOrder, status: string) => {
     if (status === order.status) return
     const optimistic = orders.map((item) => (item.dbId === order.dbId ? { ...item, status } : item))
@@ -230,7 +241,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
 
         <div className="admin-card orders-card w-full max-w-full min-w-0 overflow-hidden">
           <div className="courier-toolbar">
-            <div className="courier-filters" role="group" aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}>
+            <div className="courier-filters flex gap-2 overflow-x-auto whitespace-nowrap scrollbar-none" role="group" aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}>
               {FILTERS.map((item) => (
                 <button type="button" key={item} className={filter === item ? 'active' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>
                   {item === 'All' ? (isArabic ? 'الكل' : 'All') : label(item)} <span>{counts[item] ?? 0}</span>
@@ -244,7 +255,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
             </label>
           </div>
 
-          <div className="table-scroll delivery-orders-scroll w-full max-w-full overflow-x-auto overscroll-x-contain" role="region" aria-label={isArabic ? 'جدول طلبات التوصيل، مرر أفقيًا لعرض جميع الأعمدة' : 'Delivery orders table, scroll horizontally to view all columns'} tabIndex={0}>
+          <div className="table-scroll delivery-orders-scroll hidden w-full max-w-full overflow-x-auto overscroll-x-contain md:block" role="region" aria-label={isArabic ? 'جدول طلبات التوصيل، مرر أفقيًا لعرض جميع الأعمدة' : 'Delivery orders table, scroll horizontally to view all columns'} tabIndex={0}>
             <table className="delivery-orders-table w-full min-w-[720px]">
               <thead className="whitespace-nowrap">
                 <tr>
@@ -258,16 +269,8 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
                 </tr>
               </thead>
               <tbody>
-                {accountError ? (
-                  <tr><td colSpan={7} className="empty-table" role="alert">{isArabic ? 'تعذر التحقق من حالة الحساب' : 'Could not verify courier account status. Please contact the administrator.'}</td></tr>
-                ) : courierIsActive !== true || isLoading ? (
-                  <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'جارٍ التحقق من الحساب…' : 'Verifying account…'}</td></tr>
-                ) : error ? (
-                  <tr><td colSpan={7} className="empty-table" role="alert">{isArabic ? 'تعذر تحميل الطلبات' : 'Could not load orders. Check that your courier account has access.'}</td></tr>
-                ) : isLoading ? (
-                  <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'جارٍ التحميل…' : 'Loading orders…'}</td></tr>
-                ) : visibleOrders.length === 0 ? (
-                  <tr><td colSpan={7} className="empty-table" role="status">{isArabic ? 'لا توجد طلبات' : 'No orders found'}</td></tr>
+                {orderState ? (
+                  <tr><td colSpan={7} className="empty-table" role={orderState.role}>{orderState.message}</td></tr>
                 ) : (
                   visibleOrders.map((order) => (
                     <tr key={order.dbId}>
@@ -292,12 +295,53 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               </tbody>
             </table>
           </div>
+          <div className="delivery-order-cards grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4 md:hidden" aria-label={isArabic ? 'طلبات التوصيل' : 'Delivery orders'}>
+            {orderState ? (
+              <p className="delivery-orders-empty" role={orderState.role}>{orderState.message}</p>
+            ) : visibleOrders.map((order) => (
+              <article className="delivery-order-card" key={order.dbId}>
+                <header className="delivery-order-card-header">
+                  <div className="delivery-order-field">
+                    <span>{isArabic ? 'الطلب' : 'Order'}</span>
+                    <strong>{order.orderNumber}</strong>
+                  </div>
+                  <button type="button" className="row-action" onClick={() => setSelected(order)} aria-label={`${isArabic ? 'عرض' : 'View'} ${order.orderNumber}`}><Eye size={16} /></button>
+                </header>
+                <div className="delivery-order-card-fields">
+                  <div className="delivery-order-field">
+                    <span>{isArabic ? 'العميل' : 'Customer'}</span>
+                    <strong>{order.customer}</strong>
+                  </div>
+                  <div className="delivery-order-field">
+                    <span>{isArabic ? 'الهاتف' : 'Phone'}</span>
+                    {order.phone ? <a href={`tel:${order.phone}`} className="admin-link">{order.phone}</a> : <strong>—</strong>}
+                  </div>
+                  <div className="delivery-order-field">
+                    <span>{isArabic ? 'منطقة التوصيل' : 'Delivery area'}</span>
+                    <strong>{order.city || '—'}</strong>
+                  </div>
+                  <div className="delivery-order-field">
+                    <span>{isArabic ? 'التاريخ' : 'Date'}</span>
+                    <strong>{new Date(order.createdAt).toLocaleDateString()}</strong>
+                  </div>
+                  <label className="delivery-order-field">
+                    <span>{isArabic ? 'الحالة' : 'Status'}</span>
+                    <select className={`status-select status-${order.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.orderNumber}`} value={order.status} onChange={(event) => void updateStatus(order, event.target.value)}>
+                      {statusOptions(order.status).map((status) => (
+                        <option key={status} value={status} disabled={!(COURIER_ORDER_STATUSES as readonly string[]).includes(status)}>{label(status)}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </div>
 
       {selected && (
         <div className="overlay order-overlay w-full max-w-full overflow-x-hidden overflow-y-auto">
-          <article className="order-details courier-detail w-[92vw] max-w-lg mx-auto min-w-0 max-h-[90vh] overflow-y-auto overflow-x-hidden" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
+          <article className="order-details courier-detail w-full max-w-lg md:max-w-2xl min-w-0 max-h-[90vh] overflow-y-auto overflow-x-hidden" role="dialog" aria-modal="true" aria-labelledby="courier-order-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" onClick={() => setSelected(null)} aria-label="Close order details"><X /></button>
             <span className="eyebrow">{isArabic ? 'تفاصيل التوصيل' : 'DELIVERY DETAILS'}</span>
             <h2 id="courier-order-title">{selected.orderNumber}</h2>
@@ -318,12 +362,12 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <p><MapPin size={14} aria-hidden="true" /> {selected.city || '—'}</p>
               <p>{selected.address || '—'}</p>
               {selectedLocationUrl && (
-                <a className="admin-link" href={selectedLocationUrl} target="_blank" rel="noopener noreferrer">
+                <a className="courier-action-button courier-map-button" href={selectedLocationUrl} target="_blank" rel="noopener noreferrer">
                   Open in Google Maps
                 </a>
               )}
               {!selected.locationUrl && selected.address && (
-                <a className="admin-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">
+                <a className="courier-action-button courier-map-button" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">
                   {isArabic ? 'فتح في الخرائط' : 'Open in Maps'}
                 </a>
               )}

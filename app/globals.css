@@ -354,6 +354,31 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
   opacity: .65;
 }
 
+.checkout-modal .checkout-location-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, #4f7758 30%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, #4f7758 8%, var(--paper));
+  color: #376343;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.checkout-modal .checkout-location-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--danger, #b44b42);
+  background: color-mix(in srgb, var(--danger, #b44b42) 5%, var(--paper));
+  color: var(--danger, #b44b42);
+  font-size: .75rem;
+  line-height: 1.45;
+}
+
 /* Free shipping progress bar */
 .free-shipping-progress {
   display: flex;

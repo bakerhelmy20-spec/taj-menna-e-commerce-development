@@ -706,14 +706,21 @@ function Checkout({ cart, subtotal, shippingFeeFor, money, customerUser, onClose
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
           setLocationUrl(`https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`)
-          setLocationNotice({ type: 'success', message: 'Location captured. It will be saved with your order.' })
+          setLocationNotice({ type: 'success', message: 'Your GPS location was captured and will be saved with your order.' })
           setDetectingLocation(false)
         },
-        () => {
-          setLocationNotice({ type: 'error', message: 'Location could not be detected. You can still type your address or area, or paste a Google Maps link manually, and complete your order normally.' })
+        (error) => {
+          const message = error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Allow location access for this site in your browser and device settings, or paste a Google Maps link or enter your address manually to complete your order.'
+            : error.code === error.POSITION_UNAVAILABLE
+              ? 'Your device could not determine your current location right now. You can paste a Google Maps link or enter your address manually and complete your order.'
+              : error.code === error.TIMEOUT
+                ? 'Getting your location took too long. Try again, or paste a Google Maps link or enter your address manually and complete your order.'
+                : 'Location could not be detected. You can retry, paste a Google Maps link, or enter your address manually and complete your order.'
+          setLocationNotice({ type: 'error', message })
           setDetectingLocation(false)
         },
-        { timeout: 15000 },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
       )
     } catch (locationError) {
       console.warn('[v0] Location detection failed:', locationError)

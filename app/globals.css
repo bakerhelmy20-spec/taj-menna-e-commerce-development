@@ -222,9 +222,9 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 .delivery-orders-empty{grid-column:1/-1;margin:0;padding:1.5rem 1rem;color:var(--muted);text-align:center}
 .courier-layout .courier-detail{width:100%;max-width:42rem;max-height:90vh;max-height:90dvh;padding:3.75rem 1.5rem 1.5rem;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .courier-layout .courier-detail .modal-close{position:absolute;top:.85rem;inset-inline-end:.85rem;margin:0}
-.courier-layout .courier-detail .courier-contact{display:flex;flex-wrap:wrap;gap:.75rem;width:100%}
-.courier-layout .courier-detail .courier-action-button{flex:1 1 12rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
-.courier-layout .courier-detail .courier-map-button{align-self:flex-start;text-decoration:none}
+.courier-layout .courier-detail .courier-contact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem;width:100%}
+.courier-layout .courier-detail .courier-action-button{flex:0 1 auto;min-width:0;max-width:100%;min-height:2.5rem;padding:.5rem .75rem;gap:.4rem;font-size:.875rem;line-height:1.25;overflow-wrap:anywhere}
+.courier-layout .courier-detail .courier-map-button{flex:0 0 auto;align-self:flex-start;width:fit-content;min-height:2.5rem;padding:.5rem .75rem;text-decoration:none}
 @media(max-width:767px){
   .courier-layout .delivery-orders-scroll{display:none}
   .courier-layout .courier-filters{max-width:100%;flex-wrap:nowrap;gap:.5rem;overflow-x:auto;padding-bottom:.25rem}

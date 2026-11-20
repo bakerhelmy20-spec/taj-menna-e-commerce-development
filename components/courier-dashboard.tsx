@@ -350,10 +350,13 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <h3>{isArabic ? 'العميل' : 'Customer'}</h3>
               <p className="break-words">{selected.customer}</p>
               {selected.phone && (
-                <div className="courier-contact">
-                  <a className="courier-action-button" href={`tel:${selected.phone}`}><Phone size={17} /> {isArabic ? 'اتصال سريع' : 'Call'}<span>{selected.phone}</span></a>
-                  <a className="courier-action-button" href={`https://wa.me/${selected.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp</a>
-                </div>
+                <>
+                  <p>{selected.phone}</p>
+                  <div className="courier-contact">
+                    <a className="courier-action-button" href={`tel:${selected.phone}`}><Phone size={17} /> {isArabic ? 'اتصال سريع' : 'Call'}</a>
+                    <a className="courier-action-button" href={`https://wa.me/${selected.phone.replace(/\D/g, '').replace(/^0/, '20')}`} target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp</a>
+                  </div>
+                </>
               )}
             </section>
 
@@ -363,11 +366,12 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <p>{selected.address || '—'}</p>
               {selectedLocationUrl && (
                 <a className="courier-action-button courier-map-button" href={selectedLocationUrl} target="_blank" rel="noopener noreferrer">
-                  Open in Google Maps
+                  <MapPin size={16} aria-hidden="true" /> Open in Google Maps
                 </a>
               )}
               {!selected.locationUrl && selected.address && (
                 <a className="courier-action-button courier-map-button" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">
+                  <MapPin size={16} aria-hidden="true" />
                   {isArabic ? 'فتح في الخرائط' : 'Open in Maps'}
                 </a>
               )}

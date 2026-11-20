@@ -6,6 +6,7 @@ import { Eye, MapPin, Menu, MessageCircle, Phone, RefreshCw, Search, ShoppingCar
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { getImageUrl } from '@/lib/image-url'
+import { getSafeExternalUrl } from '@/lib/utils'
 import { COURIER_ORDER_STATUSES } from '@/lib/staff-roles'
 
 type CourierOrderItem = { name: string; quantity: number; price: number; color?: string; image?: string }
@@ -16,6 +17,7 @@ type CourierOrder = {
   customer: string
   phone: string
   address: string
+  locationUrl: string | null
   city: string
   notes: string
   payment: string
@@ -35,6 +37,7 @@ type OrderRow = {
   customer_name: string | null
   customer_phone: string | null
   delivery_address: string | null
+  location_url: string | null
   city: string | null
   governorate: string | null
   notes: string | null
@@ -48,7 +51,7 @@ type OrderRow = {
   order_items?: OrderItemRow[] | null
 }
 
-const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,image_url,products(title,price))'
+const COURIER_ORDER_COLUMNS = 'id,order_number,customer_name,customer_phone,delivery_address,location_url,city,governorate,notes,payment_method,total_amount,discount_amount,coupon_code,status,created_at,courier_id,order_items(quantity,color,image_url,products(title,price))'
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   Pending: { en: 'Pending', ar: 'قيد الانتظار' },
@@ -74,6 +77,7 @@ async function fetchCourierOrders(courierId: string): Promise<CourierOrder[]> {
       customer: row.customer_name ?? '—',
       phone: row.customer_phone ?? '',
       address: row.delivery_address ?? '',
+      locationUrl: row.location_url?.trim() || null,
       city: [row.city, row.governorate].filter(Boolean).join(', '),
       notes: row.notes ?? '',
       payment,
@@ -107,6 +111,7 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
   const [selected, setSelected] = useState<CourierOrder | null>(null)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const selectedLocationUrl = getSafeExternalUrl(selected?.locationUrl)
 
   useEffect(() => {
     if (courierIsActive !== false) return
@@ -312,7 +317,12 @@ export function CourierDashboard({ email, courierId, isArabic, onSignOut, onBack
               <h3>{isArabic ? 'العنوان' : 'Address'}</h3>
               <p><MapPin size={14} aria-hidden="true" /> {selected.city || '—'}</p>
               <p>{selected.address || '—'}</p>
-              {selected.address && (
+              {selectedLocationUrl && (
+                <a className="admin-link" href={selectedLocationUrl} target="_blank" rel="noopener noreferrer">
+                  Open in Google Maps
+                </a>
+              )}
+              {!selected.locationUrl && selected.address && (
                 <a className="admin-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([selected.address, selected.city].filter(Boolean).join(', '))}`} target="_blank" rel="noreferrer">
                   {isArabic ? 'فتح في الخرائط' : 'Open in Maps'}
                 </a>

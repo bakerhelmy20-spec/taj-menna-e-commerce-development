@@ -203,7 +203,7 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 
 /* Compact policy agreement and balanced checkout action bar. */
 .checkout-modal .policy-agreement{margin:12px 0 0;min-width:0}
-.admin-sidebar .brand-name,.admin-mobile-drawer .brand-name{color:#3B2820}
+.admin-sidebar .logo>.brand-name,.admin-mobile-drawer .logo>.brand-name{color:#3B2820;opacity:1}
 .checkout-modal .policy-checkbox{display:flex;align-items:flex-start;gap:9px;min-height:0;margin:0;padding:0;color:var(--ink);font-size:.8rem;line-height:1.55;cursor:pointer}
 .checkout-modal .policy-checkbox-input{flex:0 0 17px;width:17px;height:17px;min-height:0;margin:2px 0 0;padding:0;accent-color:var(--rose)}
 .checkout-modal .policy-checkbox>span{min-width:0;overflow-wrap:anywhere}

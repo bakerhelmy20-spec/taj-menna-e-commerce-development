@@ -201,6 +201,18 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 @media(max-width:600px){.courier-layout .admin-header,.courier-layout .courier-toolbar{padding-inline:1rem}.courier-layout .courier-toolbar{min-width:0}.courier-layout .courier-filters{max-width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:.25rem}.courier-layout .courier-filters button{flex:0 0 auto}.courier-layout .courier-search{width:100%;min-width:0}.courier-layout table{width:100%;min-width:0;table-layout:fixed}.courier-layout th,.courier-layout td{overflow-wrap:anywhere;word-break:break-word}.courier-detail{width:92vw;max-width:none;padding:3.5rem 1rem 1rem}.order-overlay{padding:.75rem}}
 @media(max-width:420px){.courier-layout th,.courier-layout td{padding-inline:.5rem;font-size:.6875rem}.courier-layout .status-select{max-width:100%;font-size:.6875rem}}
 
+.checkout-saved-addresses{display:grid;gap:.45rem;margin:0 0 1rem}
+.checkout-saved-addresses>span{color:var(--muted);font-size:.7rem;font-weight:600}
+.checkout-saved-addresses>div{display:flex;flex-wrap:wrap;gap:.45rem}
+.checkout-saved-addresses button{padding:.45rem .7rem;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:.7rem;cursor:pointer}
+.checkout-saved-addresses button.selected{border-color:var(--rose);background:#f3e6e1;color:var(--rose)}
+.checkout-saved-addresses small{color:var(--muted);font-size:.68rem}
+.checkout-save-address{display:grid;gap:.6rem}
+.checkout-modal .checkout-save-address label{display:flex;align-items:center;gap:.5rem;font-size:.75rem}
+.checkout-modal .checkout-save-address label+label{display:grid;align-items:initial;gap:.4rem}
+.checkout-modal .checkout-save-address input[type=checkbox]{width:1rem;height:1rem;min-height:0;margin:0;accent-color:var(--rose)}
+.checkout-modal .checkout-save-address select{width:100%;min-height:2.7rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.5rem;background:var(--paper);color:var(--ink);font:inherit}
+
 /* Compact policy agreement and balanced checkout action bar. */
 .checkout-modal .policy-agreement{margin:12px 0 0;min-width:0}
 .admin-sidebar .logo>.brand-name,.admin-mobile-drawer .logo>.brand-name{color:#3B2820;opacity:1}

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { ArrowRight, ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { safePostAuthPath } from '@/lib/customer-auth'
+import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 
 type CustomerAuthFormProps = { mode: 'login' | 'register' }
 
@@ -25,8 +26,11 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
   const isRegister = mode === 'register'
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
+  const [governorate, setGovernorate] = useState('')
+  const [address, setAddress] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [forgotPassword, setForgotPassword] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,12 +57,37 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
           password,
           options: {
             emailRedirectTo: emailConfirmationUrl(next),
-            data: { full_name: fullName.trim(), phone: phone.trim() },
+            data: { full_name: fullName.trim(), phone: phone.trim(), governorate, address: address.trim() },
           },
         })
         if (signUpError) {
           setError(signUpError.code === 'weak_password' ? 'Choose a stronger password and try again.' : 'We could not create your account. Check your details and try again.')
           return
+        }
+        if (data.session && data.user) {
+          const { error: profileError } = await supabase.from('profiles').upsert({
+            id: data.user.id,
+            email: data.user.email || email.trim(),
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+          }, { onConflict: 'id' })
+          if (profileError) {
+            setError('Your account was created, but we could not save your profile details. Please contact support.')
+            return
+          }
+          if (governorate || address.trim()) {
+            const { error: addressError } = await supabase.from('customer_addresses').insert({
+              user_id: data.user.id,
+              label: 'Home',
+              governorate,
+              address: address.trim(),
+              is_default: true,
+            })
+            if (addressError) {
+              setError('Your account was created, but we could not save your delivery address. You can add it from your account.')
+              return
+            }
+          }
         }
         if (!data.session) {
           setNotice('Check your inbox for a confirmation link. After confirming your email, you will return to your account.')
@@ -88,6 +117,32 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
     }
   }
 
+  const sendPasswordReset = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) {
+      setError('Account services are unavailable right now. Please try again later.')
+      return
+    }
+    if (!email.trim()) {
+      setError('Enter your email address to receive a password reset link.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/account`,
+      })
+      if (resetError) setError('We could not send a reset link. Check your email address and try again.')
+      else setNotice('If an account exists for this email, a password reset link is on its way.')
+    } catch {
+      setError('We could not send a reset link. Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const next = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('next')
   const linkQuery = next ? `?next=${encodeURIComponent(safePostAuthPath(next))}` : ''
 
@@ -98,16 +153,26 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
         <span className="eyebrow">TAJ MENNA · YOUR ACCOUNT</span>
         <h1 id="customer-auth-title">{isRegister ? 'Create your account' : 'Welcome back'}</h1>
         <p>{isRegister ? 'Keep your order details close and follow each delivery.' : 'Sign in to see your account and track your orders.'}</p>
-        <form onSubmit={submit}>
+        {forgotPassword && !isRegister && <form onSubmit={sendPasswordReset}>
+          <label htmlFor="reset-email">Email address<input id="reset-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          {notice && <p className="customer-auth-notice" role="status">{notice}</p>}
+          <button className="dark-button full" disabled={busy}>{busy ? 'Please wait…' : 'Send reset link'} <ArrowRight aria-hidden="true" /></button>
+          <button className="customer-auth-forgot" type="button" onClick={() => { setForgotPassword(false); setError(''); setNotice('') }}>Back to sign in</button>
+        </form>}
+        {!forgotPassword && <form onSubmit={submit}>
           {isRegister && <label htmlFor="customer-name">Full name<input id="customer-name" autoComplete="name" required value={fullName} onChange={event => setFullName(event.target.value)} /></label>}
           {isRegister && <label htmlFor="customer-phone">Phone number <span className="customer-auth-optional">(optional)</span><input id="customer-phone" type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value.replace(/[^\d+\s()-]/g, '').slice(0, 24))} /></label>}
+          {isRegister && <label htmlFor="customer-governorate">Governorate <span className="customer-auth-optional">(optional)</span><select id="customer-governorate" value={governorate} onChange={event => setGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>}
+          {isRegister && <label htmlFor="customer-address">Delivery address <span className="customer-auth-optional">(optional)</span><input id="customer-address" autoComplete="street-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="Street, building, apartment" /></label>}
           <label htmlFor="customer-email">Email address<input id="customer-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
-          <label htmlFor="customer-password">Password<input id="customer-password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} /></label>
+          <div className="customer-auth-password-heading"><label htmlFor="customer-password">Password</label>{!isRegister && <button className="customer-auth-forgot" type="button" onClick={() => { setForgotPassword(true); setError(''); setNotice('') }}>Forgot password?</button>}</div>
+          <input id="customer-password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} />
           {error && <p className="auth-error" role="alert">{error}</p>}
           {notice && <p className="customer-auth-notice" role="status">{notice}</p>}
           <button className="dark-button full" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>
-        </form>
-        <p className="customer-auth-switch">{isRegister ? 'Already have an account?' : 'New to Taj Menna?'} <Link href={isRegister ? `/login${linkQuery}` : `/register${linkQuery}`}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>
+        </form>}
+        {!forgotPassword && <p className="customer-auth-switch">{isRegister ? 'Already have an account?' : 'New to Taj Menna?'} <Link href={isRegister ? `/login${linkQuery}` : `/register${linkQuery}`}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>}
       </section>
     </main>
   )

@@ -616,7 +616,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
 
   return <main className="app-shell">
     {!isAdminRoute && view !== 'admin' && <>
-    <div className="top-note top-note--shipping"><FreeShippingProgress amount={subtotal} isArabic={isArabic} compact/><span className="top-note-payment">{isArabic ? 'ادفعي بأمان عند الاستلام' : 'Pay securely on delivery'}</span></div>
+    <div className="top-note top-note--shipping w-full px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs"><FreeShippingProgress amount={subtotal} isArabic={isArabic} compact/><span className="top-note-payment">{isArabic ? 'ادفعي بأمان عند الاستلام' : 'Pay securely on delivery'}</span></div>
     <header className="site-header">
       <Logo/>
       <nav className="main-nav">

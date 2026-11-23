@@ -512,18 +512,27 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 
 /* Top note with shipping progress */
 .top-note.top-note--shipping {
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(12px, 2vw, 24px);
-  padding: 4px clamp(12px, 3vw, 36px);
+  gap: 8px;
+  padding: 8px 12px;
   height: auto;
-  min-height: 34px;
+  min-height: 0;
   overflow: visible;
   background: color-mix(in srgb, var(--paper) 88%, white);
   color: var(--ink);
+  font-size: 12px;
   border: 0;
   border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 640px) {
+  .top-note.top-note--shipping {
+    padding-inline: 24px;
+  }
 }
 
 .top-note-payment {
@@ -536,8 +545,11 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 }
 
 .top-note.top-note--shipping .free-shipping-progress {
-  width: min(100%, 700px);
-  flex: 1 1 560px;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -545,10 +557,15 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 }
 
 .top-note.top-note--shipping .free-shipping-progress-copy {
+  min-width: 0;
   font-family: var(--font-poppins), var(--font-cairo), sans-serif;
   font-size: 11px;
   line-height: 1.2;
   letter-spacing: .01em;
+}
+
+.top-note.top-note--shipping .free-shipping-progress-copy span {
+  overflow-wrap: anywhere;
 }
 
 .top-note.top-note--shipping .free-shipping-progress-copy strong {
@@ -593,13 +610,14 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 30px;
-    padding: 4px 12px;
+    min-height: 0;
+    padding: 8px 12px;
   }
 
   .top-note.top-note--shipping .free-shipping-progress {
     width: auto;
     flex: 1 1 auto;
+    min-width: 0;
   }
 
   .top-note.top-note--shipping .free-shipping-progress-copy {
@@ -622,7 +640,7 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 
 @media (max-width: 390px) {
   .top-note.top-note--shipping .free-shipping-progress-copy {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .top-note.top-note--shipping .free-shipping-progress-track {

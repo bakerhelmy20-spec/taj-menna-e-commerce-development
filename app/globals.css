@@ -44,6 +44,30 @@ html[dir='rtl'] .mobile-menu-drawer{box-shadow:-18px 0 50px #2b29282b;animation-
 html[dir='rtl'] .mobile-menu-links button{text-align:right}
 html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 @keyframes drawer-in-rtl{from{transform:translateX(100%);opacity:.7}to{transform:translateX(0);opacity:1}}
+
+.storefront-mobile-menu-overlay{background:rgba(0,0,0,.4);animation:mobile-menu-backdrop-in .24s ease both}
+.storefront-mobile-menu-drawer{display:flex;flex-direction:column}
+.mobile-menu-accordion-list{gap:0}
+.mobile-menu-accordion-group{border-bottom:1px solid var(--line)}
+.mobile-menu-accordion-trigger{width:100%;font-weight:600}
+.mobile-menu-accordion-trigger svg{flex:0 0 auto;transition:transform .24s ease}
+.mobile-menu-accordion-trigger[aria-expanded='true'] svg{transform:rotate(180deg)}
+.mobile-menu-accordion-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .24s ease}
+.mobile-menu-accordion-panel.is-open{grid-template-rows:1fr}
+.mobile-menu-accordion-content{min-height:0;overflow:hidden;display:grid;gap:2px;padding-left:8px;border-left:1px solid var(--line)}
+.mobile-menu-accordion-content button,.mobile-menu-accordion-content a{display:flex;align-items:center;gap:8px;min-height:36px;padding:8px 10px;text-align:left;color:var(--muted);font:inherit;font-size:12px}
+.mobile-menu-accordion-content button:hover,.mobile-menu-accordion-content a:hover{background:#f3e6e1;color:var(--rose)}
+.mobile-menu-accordion-content .active{background:#f3e6e1;color:var(--rose)}
+.mobile-menu-utilities{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:8px}
+.mobile-menu-utility-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+.mobile-menu-utility-actions a,.mobile-menu-utility-actions button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;padding:9px 5px;text-align:center;color:var(--muted);font:inherit;font-size:12px;white-space:nowrap}
+.mobile-menu-utility-actions .mobile-menu-count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin:0;padding:0 4px;border-radius:999px;background:var(--rose);color:#fff;font-size:9px;line-height:1}
+.mobile-menu-utility-switchers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mobile-menu-utility-switcher,.mobile-menu-currency{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:inherit;font-size:12px}
+.mobile-menu-currency select{max-width:68px;border:0;outline:0;background:transparent;color:inherit;font:inherit}
+html[dir='rtl'] .mobile-menu-accordion-content{padding-left:0;padding-right:8px;border-left:0;border-right:1px solid var(--line)}
+html[dir='rtl'] .mobile-menu-accordion-content button,html[dir='rtl'] .mobile-menu-accordion-content a{text-align:right}
+@keyframes mobile-menu-backdrop-in{from{opacity:0}to{opacity:1}}
 @media (max-width:1100px){html[dir='rtl'] .main-nav{margin-right:0}}
 @media (max-width:760px){html[dir='rtl'] .header-actions{margin-left:0;margin-right:auto}}
 

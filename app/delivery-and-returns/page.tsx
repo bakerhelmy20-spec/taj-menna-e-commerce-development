@@ -26,7 +26,7 @@ export default function DeliveryAndReturnsPage() {
       <div className="max-w-3xl mx-auto px-4 pb-16 space-y-8">
         
         {/* القسم الأول: سياسة الشحن والتوصيل */}
-        <section className="policy-card bg-card border border-border rounded-2xl p-6 shadow-sm">
+        <section id="shipping-delivery" className="policy-card bg-card border border-border rounded-2xl p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-4 text-primary">
             <Truck size={22} />
             <h2 className="text-xl font-bold text-foreground">{isArabic ? 'سياسة الشحن والتوصيل' : 'Shipping and delivery'}</h2>
@@ -47,7 +47,7 @@ export default function DeliveryAndReturnsPage() {
         </section>
 
         {/* القسم الثاني: سياسة الاستبدال والاسترجاع */}
-        <section className="policy-card bg-card border border-border rounded-2xl p-6 shadow-sm">
+        <section id="return-exchange" className="policy-card bg-card border border-border rounded-2xl p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-4 text-primary">
             <RotateCcw size={22} />
             <h2 className="text-xl font-bold text-foreground">{isArabic ? 'سياسة الاستبدال والاسترجاع' : 'Exchanges and returns'}</h2>

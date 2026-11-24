@@ -3,21 +3,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import useSWR from 'swr'
-import { ArrowRight, Camera, Eye, MapPin, Package, RefreshCw, Trash2, UserRound } from 'lucide-react'
+import useSWR, { useSWRConfig } from 'swr'
+import { ArrowRight, Camera, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useCustomerAuthUser } from '@/lib/customer-auth'
 import { CustomerOrderDetailsDialog, type CustomerOrder } from '@/components/customer-order-details-dialog'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
+import { loadCustomerWishlistIds } from '@/lib/customer-wishlist'
+import { getImageUrl } from '@/lib/image-url'
 import type { AuthChangeEvent } from '@supabase/supabase-js'
 
 type CustomerProfile = { full_name?: string | null; phone?: string | null; email?: string | null; avatar_url?: string | null }
 type CustomerAddress = { id: string; label: string; governorate: string; address: string; location_url: string | null; is_default: boolean; created_at: string }
+type SavedWishlistProduct = { id: number; name: string; price: number; image: string }
+type SavedWishlistProductRow = { id: number | string; title?: string | null; name?: string | null; price: number | string; image_url?: string | null; image_urls?: unknown }
 
 const statusLabel = (value: string | null) => (value || 'Pending').replace(/[_-]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
 
 export function CustomerAccountPage() {
   const router = useRouter()
+  const { mutate: mutateCache } = useSWRConfig()
   const { user, isLoading: authLoading } = useCustomerAuthUser()
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null)
   const closeOrderDetails = useCallback(() => setSelectedOrder(null), [])
@@ -39,11 +44,42 @@ export function CustomerAccountPage() {
     if (error) throw error
     return (data ?? []) as CustomerOrder[]
   })
+  const { data: wishlistProducts, error: wishlistError, isLoading: wishlistLoading, mutate: mutateWishlist } = useSWR<SavedWishlistProduct[]>(user && supabase ? ['customer-wishlist-products', user.id] : null, async () => {
+    const productIds = await loadCustomerWishlistIds(user!.id)
+    if (!productIds.length) return []
+
+    let { data, error } = await supabase!.from('products')
+      .select('id,title,name,price,image_url,image_urls,is_published')
+      .in('id', productIds)
+      .eq('is_published', true)
+    if (error && /column .*name does not exist/i.test(error.message)) {
+      const result = await supabase!.from('products')
+        .select('id,title,price,image_url,image_urls,is_published')
+        .in('id', productIds)
+        .eq('is_published', true)
+      data = result.data
+      error = result.error
+    }
+    if (error) throw error
+
+    const productsById = new Map(((data ?? []) as SavedWishlistProductRow[]).map(row => {
+      const productId = Number(row.id)
+      return [productId, {
+        id: productId,
+        name: row.title?.trim() || row.name?.trim() || 'Untitled product',
+        price: Number(row.price),
+        image: getImageUrl(row),
+      } satisfies SavedWishlistProduct]
+    }))
+    return productIds.map(productId => productsById.get(productId)).filter((product): product is SavedWishlistProduct => Boolean(product))
+  })
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
+  const [wishlistMessage, setWishlistMessage] = useState('')
+  const [removingWishlistId, setRemovingWishlistId] = useState<number | null>(null)
   const [addressFormOpen, setAddressFormOpen] = useState(false)
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null)
   const [addressLabel, setAddressLabel] = useState('Home')
@@ -259,6 +295,37 @@ export function CustomerAccountPage() {
     router.refresh()
   }
 
+  const removeWishlistProduct = async (productId: number) => {
+    if (!supabase || !user || removingWishlistId !== null) return
+    setRemovingWishlistId(productId)
+    setWishlistMessage('')
+    try {
+      await mutateWishlist(current => (current ?? []).filter(product => product.id !== productId), { revalidate: false })
+      await mutateCache<number[]>(['customer-wishlist-ids', user.id], current => (current ?? []).filter(id => id !== productId), { revalidate: false })
+      const { error } = await supabase.from('wishlist_items')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('product_id', productId)
+      if (error) throw error
+      setWishlistMessage('Item removed from your saved items.')
+    } catch (error) {
+      console.error('[Taj Menna] Saved item could not be removed:', error)
+      setWishlistMessage('We could not remove this item. Please try again.')
+      await mutateCache<number[]>(['customer-wishlist-ids', user.id], current => current?.includes(productId) ? current : [...(current ?? []), productId], { revalidate: false })
+      try {
+        await mutateWishlist()
+      } catch (refreshError) {
+        console.error('[Taj Menna] Saved items could not be refreshed:', refreshError)
+      }
+    } finally {
+      setRemovingWishlistId(null)
+    }
+  }
+
+  const addWishlistProductToBag = (productId: number) => {
+    router.push(`/?addToBag=${encodeURIComponent(String(productId))}`)
+  }
+
   if (authLoading) return <main className="admin-login-page"><p role="status">Loading your account…</p></main>
   if (!user) return <main className="admin-login-page"><section className="admin-login-card"><span className="eyebrow">TAJ MENNA · YOUR ACCOUNT</span><h1>Sign in to continue</h1><p>Your account is required to view your order history.</p><Link className="dark-button full" href="/login">Sign in <ArrowRight aria-hidden="true" /></Link></section></main>
 
@@ -295,6 +362,24 @@ export function CustomerAccountPage() {
           {!!addresses?.length && <ul className="customer-address-list">{addresses.map(address => <li className="customer-address-item" key={address.id}><div className="customer-address-top"><strong>{address.label}</strong>{address.is_default && <span className="customer-address-default">Default</span>}</div><p>{address.address}{address.governorate ? `, ${address.governorate}` : ''}</p>{address.location_url && <a href={address.location_url} target="_blank" rel="noreferrer">View map</a>}<div className="customer-address-actions"><button type="button" onClick={() => editAddress(address)}>Edit</button>{!address.is_default && <button type="button" onClick={() => void setDefaultAddress(address.id)}>Set as default</button>}<button type="button" onClick={() => void deleteAddress(address.id)}><Trash2 aria-hidden="true" /> Delete</button></div></li>)}</ul>}
           {addressFormOpen && <form className="customer-account-form customer-address-form" onSubmit={saveAddress}><h3>{editingAddressId ? 'Edit address' : 'Add address'}</h3><label>Label<select value={addressLabel} onChange={event => setAddressLabel(event.target.value)}><option>Home</option><option>Work</option><option value="Custom">Custom</option></select></label>{addressLabel === 'Custom' && <label>Custom label<input required value={customAddressLabel} onChange={event => setCustomAddressLabel(event.target.value)} placeholder="e.g. Parents&apos; home" /></label>}<label>Governorate<select required value={addressGovernorate} onChange={event => setAddressGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label><label>Street / building address<input required autoComplete="street-address" value={streetAddress} onChange={event => setStreetAddress(event.target.value)} /></label><label>Google Maps link (optional)<input type="url" value={addressLocationUrl} onChange={event => setAddressLocationUrl(event.target.value)} /></label><label className="customer-checkbox-label"><input type="checkbox" checked={addressDefault} onChange={event => setAddressDefault(event.target.checked)} /> Set as default</label>{addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}<div className="customer-address-form-actions"><button className="dark-button" disabled={addressBusy}>{addressBusy ? 'Saving…' : 'Save address'}</button><button className="customer-secondary-button" type="button" onClick={resetAddressForm}>Cancel</button></div></form>}
           {!addressFormOpen && addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}
+        </section>
+        <section className="customer-account-card customer-wishlist-card" aria-labelledby="customer-wishlist-title">
+          <div className="customer-account-card-heading"><Heart aria-hidden="true" /><div><span className="eyebrow">WISHLIST · SAVED ITEMS</span><h2 id="customer-wishlist-title">Your wishlist</h2></div><button className="customer-refresh" type="button" onClick={() => void mutateWishlist()} aria-label="Refresh wishlist"><RefreshCw aria-hidden="true" /></button></div>
+          {wishlistLoading && <p className="customer-order-state" role="status">Loading your saved items…</p>}
+          {wishlistError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your wishlist. Please try again.</p>}
+          {wishlistMessage && <p className={`customer-account-message${wishlistMessage.startsWith('We could not') ? ' customer-account-error' : ''}`} role="status">{wishlistMessage}</p>}
+          {!wishlistLoading && !wishlistError && !wishlistProducts?.length && <div className="customer-empty-orders"><Heart aria-hidden="true" /><p>Your saved products will appear here.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}
+          {!!wishlistProducts?.length && <ul className="customer-wishlist-list">{wishlistProducts.map(product => <li className="customer-wishlist-item" key={product.id}>
+            {product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <span className="customer-wishlist-image-placeholder" aria-hidden="true"><Package /></span>}
+            <div className="customer-wishlist-product">
+              <h3>{product.name}</h3>
+              <strong>{Number.isFinite(product.price) ? `${product.price.toLocaleString('en-EG')} EGP` : 'Price unavailable'}</strong>
+              <div className="customer-wishlist-actions">
+                <button className="customer-wishlist-add" type="button" onClick={() => addWishlistProductToBag(product.id)}>Add to Bag</button>
+                <button className="customer-wishlist-remove" type="button" disabled={removingWishlistId !== null} onClick={() => void removeWishlistProduct(product.id)}>{removingWishlistId === product.id ? 'Removing…' : 'Remove'}</button>
+              </div>
+            </div>
+          </li>)}</ul>}
         </section>
         <section className="customer-account-card" aria-labelledby="customer-password-title">
           <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">SECURITY</span><h2 id="customer-password-title">Change Password</h2></div></div>

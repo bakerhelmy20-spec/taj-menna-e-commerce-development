@@ -91,6 +91,18 @@
 .customer-address-form-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 .customer-address-form-actions .dark-button{min-height:2.5rem}
 .customer-address-form-actions .customer-secondary-button{min-height:2.5rem}
+.customer-wishlist-card{grid-column:1/-1}
+.customer-wishlist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+.customer-wishlist-item{display:grid;grid-template-columns:5rem minmax(0,1fr);align-items:center;gap:.8rem;min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:.7rem;background:var(--cream)}
+.customer-wishlist-item>img,.customer-wishlist-image-placeholder{display:grid;place-items:center;width:5rem;height:5.5rem;border-radius:.45rem;background:var(--paper);color:var(--muted);object-fit:cover}
+.customer-wishlist-image-placeholder svg{width:1.4rem;height:1.4rem}
+.customer-wishlist-product{display:grid;align-content:center;gap:.35rem;min-width:0}
+.customer-wishlist-product h3{margin:0;color:var(--ink);font:500 .9rem/1.35 Georgia,serif;overflow-wrap:anywhere}
+.customer-wishlist-product>strong{color:var(--muted);font-size:.72rem}
+.customer-wishlist-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:.25rem}
+.customer-wishlist-actions button{min-height:2rem;padding:.4rem .6rem;border:1px solid var(--line);border-radius:.4rem;background:var(--paper);color:var(--rose);font:inherit;font-size:.67rem;font-weight:600;cursor:pointer}
+.customer-wishlist-actions .customer-wishlist-add{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.customer-wishlist-actions button:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){.customer-address-list{grid-template-columns:minmax(0,1fr)}.customer-welcome-row{align-items:flex-start}.customer-avatar-large{width:3.25rem;height:3.25rem}.customer-profile-avatar-row{flex-wrap:wrap}.customer-profile-avatar-row>div:nth-child(2){flex-basis:calc(100% - 5rem)}.customer-addresses-card .customer-account-card-heading{flex-wrap:wrap}.customer-addresses-card .customer-account-card-heading>.customer-secondary-button{margin-left:0}}
 .customer-auth-checkout-link{display:flex;align-items:center;justify-content:center;gap:.45rem;margin:1rem 0;padding:.65rem .8rem;border:1px solid var(--line);border-radius:.5rem;font-size:.76rem;text-align:center}
 @media(max-width:700px){.customer-account-page{width:calc(100% - 2rem)}.customer-account-grid{grid-template-columns:minmax(0,1fr)}.customer-account-intro{padding:2.5rem 0 1.5rem}.customer-order-top,.customer-order-bottom{align-items:flex-start}.customer-order-top{flex-direction:column;gap:.7rem}.customer-order-status{align-self:flex-start}.customer-order-bottom{align-items:center}}

@@ -3,7 +3,7 @@ import { mutate as mutateSWR } from 'swr'
 
 export const CUSTOMER_WISHLIST_STORAGE_KEY = 'tajmenna-wishlist'
 
-export function readGuestWishlistIds(): number[] {
+export function readGuestWishlistIds(): string[] {
   if (typeof window === 'undefined') return []
 
   try {
@@ -14,15 +14,16 @@ export function readGuestWishlistIds(): number[] {
     if (!Array.isArray(parsed)) return []
 
     return [...new Set(parsed
-      .map(value => Number(value))
-      .filter(value => Number.isSafeInteger(value) && value > 0))]
+      .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+      .map(String)
+      .filter(value => value.length > 0))]
   } catch (error) {
     console.warn('[Taj Menna] Could not read the guest wishlist:', error)
     return []
   }
 }
 
-export async function loadCustomerWishlistIds(userId: string): Promise<number[]> {
+export async function loadCustomerWishlistIds(userId: string): Promise<string[]> {
   if (!supabase) throw new Error('Supabase is not configured.')
 
   const guestIds = readGuestWishlistIds()
@@ -54,7 +55,7 @@ export async function loadCustomerWishlistIds(userId: string): Promise<number[]>
   }
 
   const productIds = ((data ?? []) as Array<{ product_id: number | string }>)
-    .map(item => Number(item.product_id))
-    .filter(productId => Number.isSafeInteger(productId) && productId > 0)
+    .map(item => String(item.product_id))
+    .filter(productId => productId.length > 0)
   return [...new Set(productIds)]
 }

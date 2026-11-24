@@ -15,7 +15,7 @@ import type { AuthChangeEvent } from '@supabase/supabase-js'
 
 type CustomerProfile = { full_name?: string | null; phone?: string | null; email?: string | null; avatar_url?: string | null }
 type CustomerAddress = { id: string; label: string; governorate: string; address: string; location_url: string | null; is_default: boolean; created_at: string }
-type SavedWishlistProduct = { id: number; name: string; price: number; image: string }
+type SavedWishlistProduct = { id: string; name: string; price: number; image: string }
 type SavedWishlistProductRow = { id: number | string; title?: string | null; name?: string | null; price: number | string; image_url?: string | null; image_urls?: unknown }
 
 const statusLabel = (value: string | null) => (value || 'Pending').replace(/[_-]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
@@ -63,7 +63,7 @@ export function CustomerAccountPage() {
     if (error) throw error
 
     const productsById = new Map(((data ?? []) as SavedWishlistProductRow[]).map(row => {
-      const productId = Number(row.id)
+      const productId = String(row.id)
       return [productId, {
         id: productId,
         name: row.title?.trim() || row.name?.trim() || 'Untitled product',
@@ -79,7 +79,7 @@ export function CustomerAccountPage() {
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
   const [wishlistMessage, setWishlistMessage] = useState('')
-  const [removingWishlistId, setRemovingWishlistId] = useState<number | null>(null)
+  const [removingWishlistId, setRemovingWishlistId] = useState<string | null>(null)
   const [addressFormOpen, setAddressFormOpen] = useState(false)
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null)
   const [addressLabel, setAddressLabel] = useState('Home')
@@ -295,13 +295,13 @@ export function CustomerAccountPage() {
     router.refresh()
   }
 
-  const removeWishlistProduct = async (productId: number) => {
+  const removeWishlistProduct = async (productId: string) => {
     if (!supabase || !user || removingWishlistId !== null) return
     setRemovingWishlistId(productId)
     setWishlistMessage('')
     try {
       await mutateWishlist(current => (current ?? []).filter(product => product.id !== productId), { revalidate: false })
-      await mutateCache<number[]>(['customer-wishlist-ids', user.id], current => (current ?? []).filter(id => id !== productId), { revalidate: false })
+      await mutateCache<string[]>(['customer-wishlist-ids', user.id], current => (current ?? []).filter(id => id !== productId), { revalidate: false })
       const { error } = await supabase.from('wishlist_items')
         .delete()
         .eq('user_id', user.id)
@@ -311,7 +311,7 @@ export function CustomerAccountPage() {
     } catch (error) {
       console.error('[Taj Menna] Saved item could not be removed:', error)
       setWishlistMessage('We could not remove this item. Please try again.')
-      await mutateCache<number[]>(['customer-wishlist-ids', user.id], current => current?.includes(productId) ? current : [...(current ?? []), productId], { revalidate: false })
+      await mutateCache<string[]>(['customer-wishlist-ids', user.id], current => current?.includes(productId) ? current : [...(current ?? []), productId], { revalidate: false })
       try {
         await mutateWishlist()
       } catch (refreshError) {
@@ -322,7 +322,7 @@ export function CustomerAccountPage() {
     }
   }
 
-  const addWishlistProductToBag = (productId: number) => {
+  const addWishlistProductToBag = (productId: string) => {
     router.push(`/?addToBag=${encodeURIComponent(String(productId))}`)
   }
 

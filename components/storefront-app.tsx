@@ -1077,15 +1077,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
                 setQuickView(product)
               }}
             >
-              <Image
-                src={product.image || '/placeholder.jpg'}
-                alt={product.name}
-                fill
-                sizes="(max-width: 760px) 68vw, min(68vw, 760px)"
-                className="showcase-image object-cover w-full h-full"
-                draggable={false}
-                quality={80}
-              />
+              <ShowcaseProductImage product={product}/>
             </button>)}
           </div>
         </div>}
@@ -1366,15 +1358,18 @@ function canOptimizeProductImage(src: string) {
 
 type ProductGalleryImageProps = {
   alt: string
+  className?: string
   fetchPriority: 'high' | 'low' | 'auto'
+  fill?: boolean
   height: number
   loading: 'eager' | 'lazy'
+  onError?: () => void
   sizes: string
   src: string
   width: number
 }
 
-function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, width }: ProductGalleryImageProps) {
+function ProductGalleryImage({ alt, className, fetchPriority, fill = false, height, loading, onError, sizes, src, width }: ProductGalleryImageProps) {
   const [imageFailed, setImageFailed] = useState(!src)
 
   useEffect(() => {
@@ -1382,15 +1377,44 @@ function ProductGalleryImage({ alt, fetchPriority, height, loading, sizes, src, 
   }, [src])
 
   if (imageFailed) return <span className="missing-product-image" role="img" aria-label={`${alt} unavailable`} />
-  const handleError = () => setImageFailed(true)
-  if (!canOptimizeProductImage(src)) {
-    return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized onError={handleError} />
+  const handleError = () => {
+    setImageFailed(true)
+    onError?.()
   }
-  return <Image src={src} alt={alt} width={width} height={height} sizes={sizes} quality={width > 100 ? 80 : 75} loading={loading} decoding="async" fetchPriority={fetchPriority} onError={handleError} />
+  const imageLayout = fill ? { fill: true as const } : { width, height }
+  if (!canOptimizeProductImage(src)) {
+    return <Image src={src} alt={alt} {...imageLayout} sizes={sizes} className={className} loading={loading} decoding="async" fetchPriority={fetchPriority} unoptimized onError={handleError} />
+  }
+  return <Image src={src} alt={alt} {...imageLayout} sizes={sizes} className={className} quality={width > 100 ? 80 : 75} loading={loading} decoding="async" fetchPriority={fetchPriority} onError={handleError} />
+}
+
+function getProductGalleryImages(product: Product): string[] {
+  return product.imageUrls.length > 0 ? product.imageUrls : product.image_url ? [product.image_url] : []
+}
+
+function ShowcaseProductImage({ product }: { product: Product }) {
+  const images = getProductGalleryImages(product)
+  const [imageIndex, setImageIndex] = useState(0)
+  const imageSources = images.length > 0 ? images : ['/placeholder.jpg']
+
+  return <ProductGalleryImage
+    src={imageSources[imageIndex] ?? '/placeholder.jpg'}
+    alt={product.name}
+    width={800}
+    height={1000}
+    fill
+    sizes="(max-width: 760px) 68vw, min(68vw, 760px)"
+    className="showcase-image object-cover w-full h-full"
+    loading="lazy"
+    fetchPriority="low"
+    onError={() => {
+      if (imageIndex < imageSources.length - 1) setImageIndex(current => current + 1)
+    }}
+  />
 }
 
 const ProductGallery = memo(function ProductGallery({ product, compact = false }: { product: Product; compact?: boolean }) {
-  const images = product.imageUrls.length > 0 ? product.imageUrls : product.image_url ? [product.image_url] : []
+  const images = getProductGalleryImages(product)
   const [active, setActive] = useState(0)
   const move = (direction: number) => setActive(current => (current + direction + images.length) % images.length)
 

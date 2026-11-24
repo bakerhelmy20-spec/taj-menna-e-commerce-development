@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
@@ -20,12 +20,38 @@ type SavedWishlistProductRow = { id: number | string; title?: string | null; nam
 
 const statusLabel = (value: string | null) => (value || 'Pending').replace(/[_-]+/g, ' ').replace(/\b\w/g, character => character.toUpperCase())
 
+type AccountTab = 'orders' | 'profile' | 'wishlist'
+
+type AccountTabButtonProps = {
+  tab: AccountTab
+  active: boolean
+  label: string
+  icon: ReactNode
+  onSelect: (tab: AccountTab) => void
+}
+
+function AccountTabButton({ tab, active, label, icon, onSelect }: AccountTabButtonProps) {
+  return (
+    <button type="button" className={`customer-account-nav-item${active ? ' active' : ''}`} aria-pressed={active} onClick={() => onSelect(tab)}>
+      {icon}
+      {label}
+    </button>
+  )
+}
+
+const ACCOUNT_TABS: { id: AccountTab; label: string; icon: ReactNode }[] = [
+  { id: 'orders', label: 'Your orders', icon: <Package aria-hidden="true" /> },
+  { id: 'profile', label: 'Your profile', icon: <UserRound aria-hidden="true" /> },
+  { id: 'wishlist', label: 'Your wishlist', icon: <Heart aria-hidden="true" /> },
+]
+
 export function CustomerAccountPage() {
   const router = useRouter()
   const { mutate: mutateCache } = useSWRConfig()
   const { user, isLoading: authLoading } = useCustomerAuthUser()
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null)
   const closeOrderDetails = useCallback(() => setSelectedOrder(null), [])
+  const [activeTab, setActiveTab] = useState<AccountTab>('orders')
   const { data: profile, mutate: mutateProfile } = useSWR<CustomerProfile | null>(user && supabase ? ['customer-profile', user.id] : null, async () => {
     const { data, error } = await supabase!.from('profiles').select('full_name,phone,email,avatar_url').eq('id', user!.id).maybeSingle()
     if (error) throw error
@@ -342,8 +368,24 @@ export function CustomerAccountPage() {
         <div className="customer-welcome-row"><div className="customer-avatar customer-avatar-large">{avatarUrl ? <img src={avatarUrl} alt="" /> : <span>{initials}</span>}</div><h1>Welcome back, {name.split(' ')[0]}</h1></div>
         <p>Manage your details and follow your orders from dispatch to delivery.</p>
       </section>
-      <div className="customer-account-grid">
-        <section className="customer-account-card" aria-labelledby="account-profile-title">
+
+      <nav className="customer-account-mobile-tabs" aria-label="Account sections">
+        <div className="customer-account-tab-bar">
+          {ACCOUNT_TABS.map(tab => (
+            <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={setActiveTab} />
+          ))}
+        </div>
+      </nav>
+
+      <div className="customer-account-layout">
+        <nav className="customer-account-sidebar" aria-label="Account sections">
+          {ACCOUNT_TABS.map(tab => (
+            <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={setActiveTab} />
+          ))}
+        </nav>
+        <div className="customer-account-content">
+          {activeTab === 'profile' && (
+            <section className="customer-account-card" aria-labelledby="account-profile-title">
           <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">ACCOUNT DETAILS</span><h2 id="account-profile-title">Your profile</h2></div></div>
           <div className="customer-profile-avatar-row"><div className="customer-avatar">{avatarUrl ? <img src={avatarUrl} alt={`${name}'s profile`} /> : <span>{initials}</span>}</div><div><strong>{name}</strong><span>{profile?.email || user.email || '—'}</span></div><input ref={fileInputRef} className="customer-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void uploadAvatar(event.target.files?.[0])} /><button className="customer-secondary-button" type="button" disabled={avatarBusy} onClick={() => fileInputRef.current?.click()}><Camera aria-hidden="true" />{avatarBusy ? 'Uploading…' : 'Change photo'}</button></div>
           <form className="customer-account-form" onSubmit={saveProfile}>
@@ -354,7 +396,9 @@ export function CustomerAccountPage() {
             {profileMessage && <p className="customer-account-message" role="status">{profileMessage}</p>}
           </form>
         </section>
-        <section className="customer-account-card customer-addresses-card" aria-labelledby="customer-addresses-title">
+        )}
+        {activeTab === 'profile' && (
+          <section className="customer-account-card customer-addresses-card" aria-labelledby="customer-addresses-title">
           <div className="customer-account-card-heading"><MapPin aria-hidden="true" /><div><span className="eyebrow">DELIVERY DETAILS</span><h2 id="customer-addresses-title">Saved Addresses</h2></div><button className="customer-secondary-button" type="button" onClick={() => { resetAddressForm(); setAddressFormOpen(true); setAddressMessage('') }}><span aria-hidden="true">+</span> Add address</button></div>
           {addressError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your saved addresses. Please refresh the page.</p>}
           {addressesLoading && <p className="customer-order-state" role="status">Loading your addresses…</p>}
@@ -363,7 +407,9 @@ export function CustomerAccountPage() {
           {addressFormOpen && <form className="customer-account-form customer-address-form" onSubmit={saveAddress}><h3>{editingAddressId ? 'Edit address' : 'Add address'}</h3><label>Label<select value={addressLabel} onChange={event => setAddressLabel(event.target.value)}><option>Home</option><option>Work</option><option value="Custom">Custom</option></select></label>{addressLabel === 'Custom' && <label>Custom label<input required value={customAddressLabel} onChange={event => setCustomAddressLabel(event.target.value)} placeholder="e.g. Parents&apos; home" /></label>}<label>Governorate<select required value={addressGovernorate} onChange={event => setAddressGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label><label>Street / building address<input required autoComplete="street-address" value={streetAddress} onChange={event => setStreetAddress(event.target.value)} /></label><label>Google Maps link (optional)<input type="url" value={addressLocationUrl} onChange={event => setAddressLocationUrl(event.target.value)} /></label><label className="customer-checkbox-label"><input type="checkbox" checked={addressDefault} onChange={event => setAddressDefault(event.target.checked)} /> Set as default</label>{addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}<div className="customer-address-form-actions"><button className="dark-button" disabled={addressBusy}>{addressBusy ? 'Saving…' : 'Save address'}</button><button className="customer-secondary-button" type="button" onClick={resetAddressForm}>Cancel</button></div></form>}
           {!addressFormOpen && addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}
         </section>
-        <section className="customer-account-card customer-wishlist-card" aria-labelledby="customer-wishlist-title">
+        )}
+        {activeTab === 'wishlist' && (
+          <section className="customer-account-card customer-wishlist-card" aria-labelledby="customer-wishlist-title">
           <div className="customer-account-card-heading"><Heart aria-hidden="true" /><div><span className="eyebrow">WISHLIST · SAVED ITEMS</span><h2 id="customer-wishlist-title">Your wishlist</h2></div><button className="customer-refresh" type="button" onClick={() => void mutateWishlist()} aria-label="Refresh wishlist"><RefreshCw aria-hidden="true" /></button></div>
           {wishlistLoading && <p className="customer-order-state" role="status">Loading your saved items…</p>}
           {wishlistError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your wishlist. Please try again.</p>}
@@ -380,13 +426,17 @@ export function CustomerAccountPage() {
               </div>
             </div>
           </li>)}</ul>}
-        </section>
-        <section className="customer-account-card" aria-labelledby="customer-password-title">
+          </section>
+        )}
+        {activeTab === 'profile' && (
+          <section className="customer-account-card" aria-labelledby="customer-password-title">
           <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">SECURITY</span><h2 id="customer-password-title">Change Password</h2></div></div>
           {recoveryNotice && <p className="customer-account-message" role="status">Choose a new password to finish resetting your account.</p>}
           <form className="customer-account-form" onSubmit={changePassword}><label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} /></label><button className="dark-button full" disabled={passwordBusy}>{passwordBusy ? 'Updating…' : 'Update password'}</button>{passwordMessage && <p className="customer-account-message" role="status">{passwordMessage}</p>}</form>
         </section>
-        <section className="customer-account-card customer-orders-card" aria-labelledby="customer-orders-title">
+        )}
+        {activeTab === 'orders' && (
+          <section className="customer-account-card customer-orders-card" aria-labelledby="customer-orders-title">
           <div className="customer-account-card-heading"><Package aria-hidden="true" /><div><span className="eyebrow">ORDER HISTORY</span><h2 id="customer-orders-title">Your orders</h2></div><button className="customer-refresh" type="button" onClick={() => void mutate()} aria-label="Refresh orders"><RefreshCw aria-hidden="true" /></button></div>
           {ordersLoading && <p className="customer-order-state" role="status">Loading your orders…</p>}
           {orderError && <p className="customer-order-state" role="alert">We couldn&apos;t load your orders. Please try again.</p>}
@@ -395,7 +445,9 @@ export function CustomerAccountPage() {
             <div className="customer-order-top"><div><div className="customer-order-number-row"><span className="customer-order-number">{order.order_number}</span><button className="customer-order-view" type="button" onClick={() => setSelectedOrder(order)} aria-label={`View details for order ${order.order_number}`}><Eye aria-hidden="true" /></button></div><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div><span className={`customer-order-status customer-order-status-${(order.status || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{statusLabel(order.status)}</span></div>
             <div className="customer-order-bottom"><span>{order.payment_method || 'Cash on delivery'}</span><strong>{Number(order.total_amount).toLocaleString('en-EG')} EGP</strong></div>
           </li>)}</ol>}
-        </section>
+          </section>
+        )}
+        </div>
       </div>
       <Link className="customer-account-back" href="/">Continue shopping <ArrowRight aria-hidden="true" /></Link>
       <CustomerOrderDetailsDialog order={selectedOrder} onClose={closeOrderDetails} />

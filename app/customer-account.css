@@ -153,3 +153,20 @@
 .customer-order-detail-state,.customer-order-detail-error{margin:.5rem 0;color:var(--muted);font:13px/1.6 Georgia,serif}
 .customer-order-detail-error{color:#8a3028}
 @media(max-width:600px){.customer-order-dialog{width:100vw;max-width:none;max-height:94dvh;margin:auto 0 0;border-radius:1rem 1rem 0 0}.customer-order-dialog-header{padding:.9rem 1rem}.customer-order-dialog-body{padding:.85rem;max-height:calc(94dvh - 4.6rem)}.customer-order-summary{grid-template-columns:1fr;gap:.55rem}.customer-order-summary>div{grid-template-columns:minmax(4.5rem,.7fr) minmax(0,1.3fr);align-items:center;padding:.65rem}.customer-order-detail-grid{grid-template-columns:minmax(0,1fr)}.customer-order-product{gap:.55rem;padding:.55rem}.customer-order-product>img,.customer-order-product-placeholder{width:2.9rem;height:2.9rem}.customer-order-unit-price{font-size:.7rem}}
+/* Account section navigation */
+.customer-account-layout{display:grid;grid-template-columns:1fr;gap:1.5rem;margin-top:1rem}
+.customer-account-content{display:flex;flex-direction:column;gap:1.5rem}
+.customer-account-mobile-tabs{margin-top:1rem}
+.customer-account-tab-bar{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:thin;border:1px solid var(--line);border-radius:.5rem;background:var(--paper);padding:.2rem}
+.customer-account-tab-bar .customer-account-nav-item{flex:0 0 auto;min-width:max-content;border:1px solid var(--line);text-align:center;justify-content:center}
+.customer-account-nav-item{display:flex;align-items:center;gap:.35rem;padding:.6rem .75rem;border:1px solid transparent;border-radius:.5rem;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;text-align:left;white-space:nowrap;cursor:pointer}
+.customer-account-nav-item:hover{background:var(--cream);color:var(--ink)}
+.customer-account-nav-item.active{background:var(--rose);color:var(--paper)}
+.customer-account-nav-item.active svg{color:var(--paper)}
+.customer-account-sidebar{display:none}
+@media (min-width:768px){
+  .customer-account-layout{grid-template-columns:220px 1fr}
+  .customer-account-sidebar{display:flex;flex-direction:column;gap:.25rem;padding:.7rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .customer-account-sidebar .customer-account-nav-item{width:100%;border:0}
+  .customer-account-mobile-tabs{display:none}
+}

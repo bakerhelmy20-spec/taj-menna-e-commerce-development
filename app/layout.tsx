@@ -48,6 +48,10 @@ export default function RootLayout({
 
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://i.ibb.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://i.ibb.co" />
+      </head>
       <body className={`${cairo.variable} ${oswald.variable} ${poppins.variable} antialiased`}>
         <DeploymentRefreshProvider currentVersion={getDeploymentVersion()}>
           <LanguageProvider>

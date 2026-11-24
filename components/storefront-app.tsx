@@ -260,10 +260,14 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const [adminLoginOpen, setAdminLoginOpen] = useState(false)
   const [isAdminRoute, setIsAdminRoute] = useState(initialAdminRoute)
   const [products, setProducts] = useState<Product[]>([])
+  const [showcaseIndex, setShowcaseIndex] = useState(0)
   const [showcaseHovered, setShowcaseHovered] = useState(false)
   const [showcaseInteracting, setShowcaseInteracting] = useState(false)
+  const showcaseViewportRef = useRef<HTMLDivElement>(null)
   const showcaseTrackRef = useRef<HTMLDivElement>(null)
   const showcaseInteractionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showcasePointerStart = useRef<number | null>(null)
+  const suppressShowcaseClick = useRef(false)
   const drawerCategories = useMemo(
     () => [...new Set(products.map(product => getDisplayCategory(product.category).trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, isArabic ? 'ar' : 'en')),
@@ -725,30 +729,52 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       showcaseInteractionTimeout.current = null
     }, 5000)
   }
-  const holdShowcaseForInteraction = () => {
+  const holdShowcaseForInteraction = (event: React.PointerEvent<HTMLDivElement>) => {
     setShowcaseInteracting(true)
     if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
     showcaseInteractionTimeout.current = null
+    showcasePointerStart.current = event.clientX
+    suppressShowcaseClick.current = false
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const finishShowcaseInteraction = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pointerStart = showcasePointerStart.current
+    showcasePointerStart.current = null
+    if (pointerStart !== null && Math.abs(event.clientX - pointerStart) > 40 && showcaseProducts.length > 1) {
+      const direction = event.clientX < pointerStart ? 1 : -1
+      setShowcaseIndex(index => (index + direction + showcaseProducts.length) % showcaseProducts.length)
+      suppressShowcaseClick.current = true
+      window.setTimeout(() => { suppressShowcaseClick.current = false }, 250)
+    }
+    pauseShowcaseForInteraction()
   }
   useEffect(() => {
-    if (showcaseHovered || showcaseInteracting || showcaseProducts.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    setShowcaseIndex(0)
+  }, [showcaseProducts])
+  useEffect(() => {
+    if (showcaseHovered || showcaseInteracting || quickView || showcaseProducts.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const interval = window.setInterval(() => {
-      const track = showcaseTrackRef.current
-      const cards = track?.querySelectorAll<HTMLElement>('[data-showcase-card]')
-      if (!track || !cards || cards.length < 2) return
-
-      const step = cards[1].offsetLeft - cards[0].offsetLeft
-      const lastScrollPosition = track.scrollWidth - track.clientWidth
-      if (track.scrollLeft >= lastScrollPosition - 2) {
-        track.scrollTo({ left: 0, behavior: 'smooth' })
-      } else {
-        track.scrollBy({ left: step, behavior: 'smooth' })
-      }
+      setShowcaseIndex(index => (index + 1) % showcaseProducts.length)
     }, 5000)
-
     return () => window.clearInterval(interval)
-  }, [showcaseHovered, showcaseInteracting, showcaseProducts.length])
+  }, [showcaseHovered, showcaseInteracting, quickView, showcaseProducts.length])
+  useEffect(() => {
+    const viewport = showcaseViewportRef.current
+    const track = showcaseTrackRef.current
+    const centerActiveSlide = () => {
+      const activeSlide = track?.children.item(showcaseIndex)
+      if (!viewport || !track || !(activeSlide instanceof HTMLElement)) return
+      const offset = activeSlide.offsetLeft + activeSlide.offsetWidth / 2 - viewport.clientWidth / 2
+      track.style.transform = `translate3d(${-offset}px, 0, 0)`
+    }
+    const frame = window.requestAnimationFrame(centerActiveSlide)
+    window.addEventListener('resize', centerActiveSlide)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', centerActiveSlide)
+    }
+  }, [showcaseIndex, showcaseProducts.length])
   useEffect(() => () => {
     if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
   }, [])
@@ -1021,44 +1047,47 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
           </div>
         </div>
         {showcaseProducts.length > 0 && <div
-          ref={showcaseTrackRef}
-          className="showcase-track"
+          ref={showcaseViewportRef}
+          className="showcase-viewport"
           role="region"
-          aria-label={isArabic ? 'تشكيلتنا الجديدة' : 'New collection products'}
-          tabIndex={0}
+          aria-label={isArabic ? 'صور تشكيلتنا الجديدة' : 'New collection images'}
           onMouseEnter={() => setShowcaseHovered(true)}
           onMouseLeave={() => setShowcaseHovered(false)}
           onPointerDown={holdShowcaseForInteraction}
-          onPointerUp={pauseShowcaseForInteraction}
-          onPointerCancel={pauseShowcaseForInteraction}
+          onPointerUp={finishShowcaseInteraction}
+          onPointerCancel={() => {
+            showcasePointerStart.current = null
+            pauseShowcaseForInteraction()
+          }}
           onFocusCapture={pauseShowcaseForInteraction}
         >
-          {showcaseProducts.map(product => <article className="product-card showcase-card" data-showcase-card key={product.id}>
-            <div className="product-image">
-              <ProductGallery product={product} compact/>
-              {product.is_new && <span className="showcase-new-badge">{isArabic ? 'جديد' : 'NEW'}</span>}
-              <button type="button" className="quick-view" onClick={() => setQuickView(product)}>{isArabic ? 'معاينة سريعة' : 'Quick view'}</button>
-            </div>
-            <div className="product-info">
-              <div>
-                <span className="product-category">{getDisplayCategory(product.category)}</span>
-                <button type="button" className="showcase-product-title" onClick={() => setQuickView(product)}>{product.name}</button>
-                {product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`${isArabic ? 'الألوان المتاحة لـ' : 'Available colors for'} ${product.name}`}>
-                  {parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}>
-                    <span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}
-                  </button>)}
-                </div>}
-              </div>
-              <div className="product-meta">
-                <RatingSummary stats={reviewStats[product.id]}/>
-                <ProductOfferPrice product={product} money={money}/>
-              </div>
-              <button className="add-button group/btn transition-all duration-200 ease-out active:scale-[0.98]" disabled={product.stock <= 0} onClick={() => addProductCardToCart(product)}>
-                {product.stock <= 0 ? (isArabic ? 'نفد من المخزون' : 'Out of stock') : recentlyAddedProductId === product.id ? (isArabic ? 'تمت الإضافة' : 'ADDED') : (isArabic ? 'أضيفي إلى الحقيبة' : 'Add to bag')}
-                {product.stock > 0 && (recentlyAddedProductId === product.id ? <Check size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/> : <ShoppingBag size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/>)}
-              </button>
-            </div>
-          </article>)}
+          <div ref={showcaseTrackRef} className="showcase-track">
+            {showcaseProducts.map((product, index) => <button
+              type="button"
+              className={`showcase-slide${index === showcaseIndex ? ' is-active' : ''}`}
+              key={product.id}
+              aria-label={isArabic ? `عرض تفاصيل ${product.name}` : `View details for ${product.name}`}
+              aria-current={index === showcaseIndex ? 'true' : undefined}
+              onClick={event => {
+                if (suppressShowcaseClick.current) {
+                  event.preventDefault()
+                  suppressShowcaseClick.current = false
+                  return
+                }
+                setQuickView(product)
+              }}
+            >
+              <Image
+                src={product.image || '/placeholder.jpg'}
+                alt={product.name}
+                fill
+                sizes="(max-width: 760px) 68vw, min(68vw, 760px)"
+                className="showcase-image object-cover w-full h-full"
+                draggable={false}
+                quality={80}
+              />
+            </button>)}
+          </div>
         </div>}
       </section>
       <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">A Story to Wear</h2></div><p>Quiet details, unforgettable presence.<br/>Discover a collection designed to accompany you with effortless elegance.</p></div><div className="lookbook-grid"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>Elegance in Every Detail</h3></div></article><div className="lookbook-stills"><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-27%20at%2011.10.00%20AM-MFPyL1zDaj4nurUxi6I1Lrv7ozLtHn.jpeg" alt="Model wearing a black hijab and Taj Menna look in front of a bright window"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>Light Touches Every Detail</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%209.23.36%20AM-UVJ8tJl1cCHereX9PnaRKFWB0Y5A9B.jpeg" alt="Model wearing a navy hijab and Taj Menna gold scarf in front of an ornate wooden door" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>Your Presence, Your Way</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="Model wearing a soft gray Taj Menna look"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>Simplicity That Leaves a Mark</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%206.42.49%20PM-kzeaxtegZuva7dKk95Qv5Tn3uMPyVF.jpeg" alt={isArabic ? 'امرأة ترتدي حجاباً بنياً ونظارات شمسية ووشاحاً ذهبياً أمام خلفية من الزخارف الهندسية الملونة' : 'Woman wearing a brown hijab, sunglasses, and a gold scarf against a colorful geometric background'} decoding="async"/><div className="lookbook-caption"><span>05 / THE MOSAIC EDIT</span><h3>{isArabic ? 'حكاية من دفء الألوان' : 'A story in warm colors'}</h3></div></article></div></div></section>

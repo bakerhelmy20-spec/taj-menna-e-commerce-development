@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
-import { ArrowRight, Camera, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound } from 'lucide-react'
+import { ArrowRight, Camera, ChevronDown, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useCustomerAuthUser } from '@/lib/customer-auth'
 import { CustomerOrderDetailsDialog, type CustomerOrder } from '@/components/customer-order-details-dialog'
@@ -52,6 +52,7 @@ export function CustomerAccountPage() {
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null)
   const closeOrderDetails = useCallback(() => setSelectedOrder(null), [])
   const [activeTab, setActiveTab] = useState<AccountTab>('orders')
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { data: profile, mutate: mutateProfile } = useSWR<CustomerProfile | null>(user && supabase ? ['customer-profile', user.id] : null, async () => {
     const { data, error } = await supabase!.from('profiles').select('full_name,phone,email,avatar_url').eq('id', user!.id).maybeSingle()
     if (error) throw error
@@ -370,11 +371,17 @@ export function CustomerAccountPage() {
       </section>
 
       <nav className="customer-account-mobile-tabs" aria-label="Account sections">
-        <div className="customer-account-tab-bar">
-          {ACCOUNT_TABS.map(tab => (
-            <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={setActiveTab} />
-          ))}
-        </div>
+        <button type="button" className="customer-account-mobile-toggle" onClick={() => setIsMobileMenuOpen(prev => !prev)} aria-expanded={isMobileMenuOpen}>
+          {ACCOUNT_TABS.find(tab => tab.id === activeTab)?.label || 'Your orders'}
+          <ChevronDown className={`chevron${isMobileMenuOpen ? ' is-open' : ''}`} aria-hidden="true" />
+        </button>
+        {isMobileMenuOpen && (
+          <div className="customer-account-mobile-menu">
+            {ACCOUNT_TABS.map(tab => (
+              <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={nextTab => { setActiveTab(nextTab); setIsMobileMenuOpen(false); }} />
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="customer-account-layout">

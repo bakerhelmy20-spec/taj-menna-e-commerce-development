@@ -367,26 +367,43 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
 }
 
 /* Checkout location capture */
+.checkout-modal .field-grid{gap:12px}
+.checkout-modal .field-grid>label{display:grid;align-content:start;gap:5px;min-width:0;color:var(--ink);font-size:.76rem;font-weight:600;line-height:1.35}
+.checkout-modal .field-grid input:not([type=checkbox]),.checkout-modal .field-grid select{height:40px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:.875rem;line-height:1.25}
+.checkout-modal .field-grid input:not([type=checkbox]):focus-visible,.checkout-modal .field-grid select:focus-visible{outline:2px solid var(--rose);outline-offset:1px}
+.checkout-modal .checkout-location{display:grid;gap:5px;min-width:0}
+.checkout-modal .checkout-location-heading{display:grid;gap:2px;color:var(--ink);font-size:.76rem;font-weight:600;line-height:1.35}
+.checkout-modal .checkout-location-heading small{color:var(--muted);font-size:.7rem;font-weight:400}
+.checkout-modal .checkout-save-address>label:first-child{display:flex;align-items:center;gap:.5rem;font-size:.75rem}
 .checkout-modal .checkout-location-control {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
+@media (min-width: 640px) and (max-width: 760px) {
+  .checkout-modal .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .checkout-modal .field-grid .wide{grid-column:1/-1}
+}
+
+.checkout-modal .checkout-location-control input{height:40px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:.875rem}
 .checkout-modal .location-detect-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  height: 40px;
   min-height: 40px;
-  padding: 9px 14px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-  font-size: .78rem;
+  font-size: .75rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -401,12 +418,9 @@ html[dir='rtl'] .mobile-menu-links button span{margin-left:0;margin-right:auto}
   gap: 6px;
   max-width: 100%;
   margin: 0;
-  padding: 7px 10px;
-  border: 1px solid color-mix(in srgb, #4f7758 30%, var(--line));
-  border-radius: 999px;
-  background: color-mix(in srgb, #4f7758 8%, var(--paper));
+  padding: 0;
   color: #376343;
-  font-size: .75rem;
+  font-size: .72rem;
   line-height: 1.4;
 }
 

@@ -260,6 +260,10 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const [adminLoginOpen, setAdminLoginOpen] = useState(false)
   const [isAdminRoute, setIsAdminRoute] = useState(initialAdminRoute)
   const [products, setProducts] = useState<Product[]>([])
+  const [showcaseHovered, setShowcaseHovered] = useState(false)
+  const [showcaseInteracting, setShowcaseInteracting] = useState(false)
+  const showcaseTrackRef = useRef<HTMLDivElement>(null)
+  const showcaseInteractionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const drawerCategories = useMemo(
     () => [...new Set(products.map(product => getDisplayCategory(product.category).trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, isArabic ? 'ar' : 'en')),
@@ -606,6 +610,13 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       }
       return sort === 'price-low' ? a.price - b.price : sort === 'price-high' ? b.price - a.price : sort === 'newest' ? b.createdAt - a.createdAt : a.id - b.id
     }), [products, category, newArrivalsOnly, normalizedSearch, sort, customerUser, wishlistIds])
+  const showcaseProducts = useMemo(() => {
+    const newestProducts = products
+      .filter(product => product.published)
+      .sort((a, b) => b.createdAt - a.createdAt)
+    const newProducts = newestProducts.filter(product => product.is_new)
+    return newProducts.length ? newProducts : newestProducts
+  }, [products])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingFeeFor = (_city: string, amount: number) => amount >= FREE_SHIPPING_THRESHOLD ? 0 : shippingCost
@@ -706,6 +717,41 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       cardAddedTimeout.current = null
     }, 1300)
   }
+  const pauseShowcaseForInteraction = () => {
+    setShowcaseInteracting(true)
+    if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
+    showcaseInteractionTimeout.current = setTimeout(() => {
+      setShowcaseInteracting(false)
+      showcaseInteractionTimeout.current = null
+    }, 5000)
+  }
+  const holdShowcaseForInteraction = () => {
+    setShowcaseInteracting(true)
+    if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
+    showcaseInteractionTimeout.current = null
+  }
+  useEffect(() => {
+    if (showcaseHovered || showcaseInteracting || showcaseProducts.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const interval = window.setInterval(() => {
+      const track = showcaseTrackRef.current
+      const cards = track?.querySelectorAll<HTMLElement>('[data-showcase-card]')
+      if (!track || !cards || cards.length < 2) return
+
+      const step = cards[1].offsetLeft - cards[0].offsetLeft
+      const lastScrollPosition = track.scrollWidth - track.clientWidth
+      if (track.scrollLeft >= lastScrollPosition - 2) {
+        track.scrollTo({ left: 0, behavior: 'smooth' })
+      } else {
+        track.scrollBy({ left: step, behavior: 'smooth' })
+      }
+    }, 5000)
+
+    return () => window.clearInterval(interval)
+  }, [showcaseHovered, showcaseInteracting, showcaseProducts.length])
+  useEffect(() => () => {
+    if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
+  }, [])
   useEffect(() => {
     const url = new URL(window.location.href)
     const requestedProductId = url.searchParams.get('addToBag')
@@ -967,6 +1013,54 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
     </>}
     {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
       <section className="hero"><Image className="hero-image" src={HERO_IMAGE_URL} alt={isArabic ? 'تاج منة — مجموعة خريف 2026' : 'Taj Menna — Autumn 2026 collection'} fill loading="eager" fetchPriority="high" sizes="100vw" quality={80} /><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2026</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
+      <section className="new-collection" aria-labelledby="new-collection-title" dir={isArabic ? 'rtl' : 'ltr'}>
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">TAJ MENNA · {isArabic ? 'وصل حديثاً' : 'JUST ARRIVED'}</span>
+            <h2 id="new-collection-title">{isArabic ? 'اكتشفي تشكيلتنا الجديدة' : 'Discover Our New Collection'}</h2>
+          </div>
+        </div>
+        {showcaseProducts.length > 0 && <div
+          ref={showcaseTrackRef}
+          className="showcase-track"
+          role="region"
+          aria-label={isArabic ? 'تشكيلتنا الجديدة' : 'New collection products'}
+          tabIndex={0}
+          onMouseEnter={() => setShowcaseHovered(true)}
+          onMouseLeave={() => setShowcaseHovered(false)}
+          onPointerDown={holdShowcaseForInteraction}
+          onPointerUp={pauseShowcaseForInteraction}
+          onPointerCancel={pauseShowcaseForInteraction}
+          onFocusCapture={pauseShowcaseForInteraction}
+        >
+          {showcaseProducts.map(product => <article className="product-card showcase-card" data-showcase-card key={product.id}>
+            <div className="product-image">
+              <ProductGallery product={product} compact/>
+              {product.is_new && <span className="showcase-new-badge">{isArabic ? 'جديد' : 'NEW'}</span>}
+              <button type="button" className="quick-view" onClick={() => setQuickView(product)}>{isArabic ? 'معاينة سريعة' : 'Quick view'}</button>
+            </div>
+            <div className="product-info">
+              <div>
+                <span className="product-category">{getDisplayCategory(product.category)}</span>
+                <button type="button" className="showcase-product-title" onClick={() => setQuickView(product)}>{product.name}</button>
+                {product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`${isArabic ? 'الألوان المتاحة لـ' : 'Available colors for'} ${product.name}`}>
+                  {parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}>
+                    <span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}
+                  </button>)}
+                </div>}
+              </div>
+              <div className="product-meta">
+                <RatingSummary stats={reviewStats[product.id]}/>
+                <ProductOfferPrice product={product} money={money}/>
+              </div>
+              <button className="add-button group/btn transition-all duration-200 ease-out active:scale-[0.98]" disabled={product.stock <= 0} onClick={() => addProductCardToCart(product)}>
+                {product.stock <= 0 ? (isArabic ? 'نفد من المخزون' : 'Out of stock') : recentlyAddedProductId === product.id ? (isArabic ? 'تمت الإضافة' : 'ADDED') : (isArabic ? 'أضيفي إلى الحقيبة' : 'Add to bag')}
+                {product.stock > 0 && (recentlyAddedProductId === product.id ? <Check size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/> : <ShoppingBag size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/>)}
+              </button>
+            </div>
+          </article>)}
+        </div>}
+      </section>
       <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">A Story to Wear</h2></div><p>Quiet details, unforgettable presence.<br/>Discover a collection designed to accompany you with effortless elegance.</p></div><div className="lookbook-grid"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>Elegance in Every Detail</h3></div></article><div className="lookbook-stills"><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-27%20at%2011.10.00%20AM-MFPyL1zDaj4nurUxi6I1Lrv7ozLtHn.jpeg" alt="Model wearing a black hijab and Taj Menna look in front of a bright window"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>Light Touches Every Detail</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%209.23.36%20AM-UVJ8tJl1cCHereX9PnaRKFWB0Y5A9B.jpeg" alt="Model wearing a navy hijab and Taj Menna gold scarf in front of an ornate wooden door" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>Your Presence, Your Way</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="Model wearing a soft gray Taj Menna look"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>Simplicity That Leaves a Mark</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%206.42.49%20PM-kzeaxtegZuva7dKk95Qv5Tn3uMPyVF.jpeg" alt={isArabic ? 'امرأة ترتدي حجاباً بنياً ونظارات شمسية ووشاحاً ذهبياً أمام خلفية من الزخارف الهندسية الملونة' : 'Woman wearing a brown hijab, sunglasses, and a gold scarf against a colorful geometric background'} decoding="async"/><div className="lookbook-caption"><span>05 / THE MOSAIC EDIT</span><h3>{isArabic ? 'حكاية من دفء الألوان' : 'A story in warm colors'}</h3></div></article></div></div></section>
       <section className="collection" id="collection"><div className="section-heading"><div><span className="eyebrow">CURATED FOR YOU</span><h2>The collection</h2></div><p>Pieces designed to move with you,<br/>from morning light to evening glow.</p></div><div className="catalog-tools"><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? 'selected' : ''} onClick={() => { setCategory(item); setNewArrivalsOnly(false) }}>{item}</button>)}</div><label className="sort-control"><SlidersHorizontal size={14}/><span>Sort</span><select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="newest">Newest arrivals</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><div className="product-grid">{filtered.length === 0 ? <div className="empty-state" role={storefrontProductsError ? 'alert' : 'status'}><Package size={28}/><h3>{storefrontProductsError ? 'The collection could not be loaded' : 'No products available yet'}</h3><p>{storefrontProductsError ? 'Please refresh the page and try again.' : 'Published products will appear here once they are added in the admin dashboard.'}</p></div> : filtered.map(product => <article className="product-card" key={product.id}><div className="product-image"><ProductGallery product={product} compact/><button type="button" className={`heart${wishlistIds.includes(String(product.id)) ? ' active' : ''}`} aria-label={wishlistIds.includes(String(product.id)) ? `Remove ${product.name} from wishlist` : `Save ${product.name}`} aria-pressed={wishlistIds.includes(String(product.id))} onClick={() => void toggleWishlist(product)}><Heart size={17} fill={wishlistIds.includes(String(product.id)) ? 'currentColor' : 'none'}/></button>{(product.is_new === true || getProductOffer(product).hasOffer) && <div className="absolute left-[13px] top-[13px] z-10 flex items-center gap-1.5">{product.is_new === true && <span className="rounded-sm bg-[#3B2820] px-2.5 py-1 text-[10px] uppercase tracking-widest text-[#F5EFEA]">{isArabic ? 'جديد' : 'NEW'}</span>}<ProductOfferBadge product={product} isArabic={isArabic}/></div>}{product.oldPrice && <span className="sale-badge" style={product.is_new || getProductOffer(product).hasOffer ? { top: 42 } : undefined}>SALE</span>}<button className="quick-view" onClick={() => setQuickView(product)}>Quick view</button></div><div className="product-info"><div><span className="product-category">{getDisplayCategory(product.category)}</span><h3>{product.name}</h3>{product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`Available colors for ${product.name}`}>{parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}><span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}</button>)}</div>}</div><div className="product-meta"><div><RatingSummary stats={reviewStats[product.id]}/></div><ProductOfferPrice product={product} money={money}/></div><button className="add-button group/btn transition-all duration-200 ease-out active:scale-[0.98]" disabled={product.stock <= 0} onClick={() => addProductCardToCart(product)}>{product.stock <= 0 ? 'Out of stock' : recentlyAddedProductId === product.id ? (isArabic ? 'تمت الإضافة' : 'ADDED') : 'Add to bag'}{product.stock > 0 && (recentlyAddedProductId === product.id ? <Check size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/> : <ShoppingBag size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover/btn:-translate-y-0.5"/>)}</button></div></article>)}</div></section>
       <section className="values"><div className="section-heading centered"><span className="eyebrow">{t('promise')}</span><h2>{t('cherished')}</h2></div><div className="value-grid"><div><Package size={25}/><h3>{t('premium')}</h3><p>{t('premiumBody')}</p></div><div><Truck size={25}/><h3>{t('express')}</h3><p>{t('expressBody')}</p></div></div></section>

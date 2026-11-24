@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -23,6 +23,17 @@ import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCo
 import { getImageUrl, resolveImageUrl } from '@/lib/image-url'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 import { CUSTOMER_WISHLIST_STORAGE_KEY, loadCustomerWishlistIds, readGuestWishlistIds } from '@/lib/customer-wishlist'
+import {
+  CartItemRow,
+  clearCustomerCart,
+  clearGuestCart,
+  GuestCartItem,
+  loadCustomerCart,
+  readGuestCartItems,
+  removeCustomerCartItem,
+  saveCustomerCartItem,
+  writeGuestCartItems,
+} from '@/lib/customer-cart'
 
 const CouponManagement = dynamic(
   () => import('@/components/coupon-management').then(({ CouponManagement }) => CouponManagement),
@@ -201,6 +212,26 @@ function createCartItem(product: Product, quantity: number, selectedColor: strin
   return { ...product, originalPrice: product.price, price: discountedPrice, quantity, selectedColor, selected_color: selectedColor }
 }
 
+function rowsToCartItems(rows: CartItemRow[], allProducts: Product[]): CartItem[] {
+  return rows
+    .map(row => {
+      const product = allProducts.find(p => String(p.id) === String(row.product_id))
+      if (!product) return null
+      return createCartItem(product, row.quantity, row.selected_variant ?? '')
+    })
+    .filter(Boolean) as CartItem[]
+}
+
+function guestToCartItems(items: GuestCartItem[], allProducts: Product[]): CartItem[] {
+  return items
+    .map(item => {
+      const product = allProducts.find(p => String(p.id) === String(item.id))
+      if (!product) return null
+      return createCartItem(product, item.quantity, item.selectedColor || '')
+    })
+    .filter(Boolean) as CartItem[]
+}
+
 const getOrderItemProduct = (products: OrderItemRow['products']) => Array.isArray(products) ? products[0] : products
 type DashboardMetrics = { revenue: number; orders: number; products: number; customers: number }
 
@@ -286,6 +317,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const [newArrivalsOnly, setNewArrivalsOnly] = useState(false)
   const [sort, setSort] = useState('featured')
   const [cart, setCart] = useState<CartItem[]>([])
+  const cartRefreshing = useRef(false)
   const [selectedColors, setSelectedColors] = useState<Record<number, string>>({})
   const [colorRequired, setColorRequired] = useState<number | null>(null)
   const [recentlyAddedProductId, setRecentlyAddedProductId] = useState<Product['id'] | null>(null)
@@ -459,6 +491,63 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   useEffect(() => {
     if (storefrontProductData) setProducts(storefrontProductData)
   }, [storefrontProductData])
+
+  const refreshCart = useCallback(async () => {
+    if (cartRefreshing.current) return
+    cartRefreshing.current = true
+    try {
+      if (customerUser) {
+        try {
+          const rows = await loadCustomerCart(customerUser.id)
+          setCart(rowsToCartItems(rows, storefrontProductData ?? []))
+        } catch (error) {
+          console.error('[Taj Menna] Could not load saved cart:', error)
+        }
+      } else {
+        setCart(guestToCartItems(readGuestCartItems(), storefrontProductData ?? []))
+      }
+    } finally {
+      cartRefreshing.current = false
+    }
+  }, [customerUser, storefrontProductData])
+
+  const persistCartItem = async (productId: number, quantity: number, selectedColor: string) => {
+    if (customerUser) {
+      try {
+        await saveCustomerCartItem(customerUser.id, productId, quantity, selectedColor)
+      } catch (error) {
+        console.error('[Taj Menna] Could not save cart item:', error)
+      }
+    } else {
+      const key = selectedColor || ''
+      const guest = readGuestCartItems()
+      const existing = guest.find(item => item.id === productId && (item.selectedColor || '') === key)
+      const updated = existing
+        ? guest.map(item => (item.id === productId && (item.selectedColor || '') === key ? { ...item, quantity } : item))
+        : [...guest, { id: productId, quantity, selectedColor: key }]
+      writeGuestCartItems(updated)
+    }
+  }
+
+  const removePersistedCartItem = async (productId: number, selectedColor: string) => {
+    if (customerUser) {
+      try {
+        await removeCustomerCartItem(customerUser.id, productId, selectedColor)
+      } catch (error) {
+        console.error('[Taj Menna] Could not remove cart item:', error)
+      }
+    } else {
+      const key = selectedColor || ''
+      const guest = readGuestCartItems()
+      writeGuestCartItems(guest.filter(item => !(item.id === productId && (item.selectedColor || '') === key)))
+    }
+  }
+
+  useEffect(() => {
+    if (customerAuthLoading) return
+    if (storefrontProductData === undefined) return
+    void refreshCart()
+  }, [customerUser, customerAuthLoading, storefrontProductData, refreshCart])
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -701,15 +790,16 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     if (parseColors(product.colors).length > 0 && !selectedColor) { setColorRequired(product.id); flash(isArabic ? 'برجاء اختيار المقاس أولاً' : 'Please select a size first', 'warning'); return false }
     const currentItem = cart.find(item => item.id === product.id && item.selectedColor === selectedColor)
     if (currentItem && currentItem.quantity >= product.stock) { flash(isArabic ? `الحد الأقصى المتاح هو ${product.stock}` : `Only ${product.stock} available`, 'warning'); return false }
+    const nextQuantity = (currentItem?.quantity ?? 0) + 1
     setCart(current => {
       const found = current.find(item => item.id === product.id && item.selectedColor === selectedColor)
       if (found) {
-        if (found.quantity >= product.stock) { flash(isArabic ? `الحد الأقصى المتاح هو ${product.stock}` : `Only ${product.stock} available`, 'warning'); return current }
         return current.map(item => item.id === product.id && item.selectedColor === selectedColor ? { ...item, quantity: item.quantity + 1 } : item)
       }
       return [...current, createCartItem(product, 1, selectedColor)]
     })
     flash(`${product.name} added to your bag`)
+    void persistCartItem(product.id, nextQuantity, selectedColor)
     return true
   }
   const addProductCardToCart = (product: Product) => {
@@ -836,7 +926,9 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const cartKey = (item: Pick<CartItem, 'id' | 'selectedColor'>) => `${item.id}::${item.selectedColor}`
   const updateQty = (target: CartItem, delta: number) => {
     if (delta > 0 && target.quantity >= target.stock) { flash(isArabic ? `الحد الأقصى المتاح هو ${target.stock}` : `Only ${target.stock} available`, 'warning'); return }
-    setCart(items => items.map(item => cartKey(item) === cartKey(target) ? { ...item, quantity: Math.min(item.stock, Math.max(1, item.quantity + delta)) } : item))
+    const nextQuantity = Math.min(target.stock, Math.max(1, target.quantity + delta))
+    setCart(items => items.map(item => cartKey(item) === cartKey(target) ? { ...item, quantity: nextQuantity } : item))
+    void persistCartItem(target.id, nextQuantity, target.selectedColor)
   }
   const removeFromCart = (target: CartItem) => {
     const key = cartKey(target)
@@ -847,6 +939,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       setCart(items => items.filter(item => cartKey(item) !== key))
       setRemovingKeys(keys => keys.filter(k => k !== key))
       flash(isArabic ? `تم حذف ${target.name} من الحقيبة` : `${target.name} removed from your bag`, 'info')
+      void removePersistedCartItem(target.id, target.selectedColor)
     }, reduceMotion ? 0 : 320)
   }
   const signOutAdmin = async () => {
@@ -958,7 +1051,19 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
           toast.error('Your order was placed, but the address could not be saved to your account.')
         }
       }
-      setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, discountAmount, couponCode: couponCode ?? undefined, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false); setCartOpen(false); setCart([]); if (adminUser) await loadAdminData()
+      setConfirmation({ id: orderNumber, subtotal: subtotalAmount, shippingFee, discountAmount, couponCode: couponCode ?? undefined, total: orderPayload.total_amount, customer: details.name.trim(), phone: details.phone.trim(), address: details.address.trim(), city: details.city.trim(), items: cart.map(item => `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ''}`).join('\n') }); setCheckout(false)
+      setCartOpen(false)
+      setCart([])
+      if (customerUser) {
+        try {
+          await clearCustomerCart(customerUser.id)
+        } catch (error) {
+          console.error('[Taj Menna] Could not clear saved cart after order:', error)
+        }
+      } else {
+        clearGuestCart()
+      }
+      if (adminUser) await loadAdminData()
     } catch (error) {
       console.error('[v0] Unexpected checkout failure:', error)
       flash('We could not complete checkout. Please try again.', 'error')

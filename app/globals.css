@@ -870,5 +870,16 @@ footer .brand-logo {
 .quick-wishlist-button{display:inline-flex;align-items:center;gap:.45rem;min-height:2.1rem;margin:0 0 .35rem;padding:.4rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:.72rem;cursor:pointer}
 .quick-wishlist-button.active{border-color:color-mix(in srgb,var(--rose) 45%,var(--line));color:var(--rose)}
 
-.product-form .new-arrival-toggle{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:2px;background:var(--paper);color:var(--ink);font-size:12px;cursor:pointer}
-.product-form .new-arrival-toggle input{width:16px;height:16px;min-height:0;flex:0 0 16px;margin:0;padding:0;accent-color:#3B2820}
+.product-form .product-toggle-row{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:34px;margin:0;padding:2px 0;border:0;background:transparent;color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
+.product-toggle-control{position:relative;display:inline-flex;flex:0 0 36px;width:36px;height:20px}
+.product-form .product-toggle-input{position:absolute;inset:0;z-index:1;width:36px;height:20px;min-width:36px;min-height:20px;margin:0;padding:0;border:0;background:transparent;font-size:inherit;opacity:0;cursor:pointer}
+.product-toggle-track{display:flex;align-items:center;width:36px;height:20px;padding:2px;border-radius:999px;background:var(--line);transition:background .2s ease}
+.product-toggle-thumb{display:block;width:16px;height:16px;flex:0 0 16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(40,31,28,.2);transition:transform .2s ease}
+.product-toggle-input:checked+.product-toggle-track{background:#3B2820}
+.product-toggle-input:checked+.product-toggle-track .product-toggle-thumb{transform:translateX(16px)}
+.product-toggle-row[dir='rtl'] .product-toggle-input:checked+.product-toggle-track .product-toggle-thumb{transform:translateX(-16px)}
+.product-toggle-input:focus-visible+.product-toggle-track{outline:2px solid #3B2820;outline-offset:2px}
+.product-offer-group{display:grid;grid-column:1/-1;gap:8px}
+.product-offer-fields{display:grid;gap:8px}
+.product-offer-preview{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;line-height:1.4}
+.product-offer-preview strong{color:var(--ink);font-weight:600}

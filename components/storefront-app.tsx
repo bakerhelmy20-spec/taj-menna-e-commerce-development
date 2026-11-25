@@ -535,6 +535,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         await removeCustomerCartItem(customerUser.id, productId, selectedColor)
       } catch (error) {
         console.error('[Taj Menna] Could not remove cart item:', error)
+        toast.error(isArabic ? 'تعذر حذف المنتج من الحقيبة. يرجى المحاولة مرة أخرى.' : 'Could not remove this item from your bag. Please try again.')
       }
     } else {
       const key = selectedColor || ''

@@ -147,12 +147,15 @@ export async function removeCustomerCartItem(
   selectedColor: string,
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured.')
-  const { error } = await supabase
+  let query = supabase
     .from('cart_items')
     .delete()
     .eq('user_id', userId)
     .eq('product_id', productId)
-    .eq('selected_variant', selectedColor || null)
+  query = selectedColor
+    ? query.eq('selected_variant', selectedColor)
+    : query.or('selected_variant.is.null,selected_variant.eq.""')
+  const { error } = await query
   if (error) throw error
 }
 

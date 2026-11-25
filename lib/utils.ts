@@ -1,10 +1,3 @@
-import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-
 export function getSafeExternalUrl(value: string | null | undefined) {
   const trimmed = value?.trim()
   if (!trimmed) return null

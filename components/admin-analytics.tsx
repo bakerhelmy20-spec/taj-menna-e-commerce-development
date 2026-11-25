@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BarChart3, CalendarDays, CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
+import { CalendarDays, CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string; city?: string | null; governorate?: string | null }

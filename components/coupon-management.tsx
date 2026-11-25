@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useLanguage } from '@/components/language-provider'
 import { CalendarClock, Hash, ListFilter, Plus, ShoppingBag, TicketPercent, ToggleLeft, ToggleRight, Trash2, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import type { SupabaseClient } from '@supabase/supabase-js'
 
 type Coupon = { id: string; code: string; discount_type: 'percentage' | 'fixed' | 'free_shipping'; discount_value: number; min_order_amount: number; max_uses: number | null; uses_count: number; expires_at: string | null; is_active: boolean }
 

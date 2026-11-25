@@ -6,8 +6,9 @@ describe("فحص شامل للمتجر ولوحة الأدمن", () => {
     cy.get("body").should("be.visible");
 
     cy.get("img").each(($img) => {
-      if ($img[0].complete) {
-        expect($img[0].naturalWidth).to.be.greaterThan(0);
+      const image = $img[0] as HTMLImageElement;
+      if (image.complete) {
+        expect(image.naturalWidth).to.be.greaterThan(0);
       }
     });
 

@@ -148,51 +148,51 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
         {loadError ? (
           <p className="form-error" role="alert">{loadError.message}</p>
         ) : (
-          <div className="table-scroll">
-            <table className="courier-table">
-              <thead>
-                <tr>
-                  <th>{t('الاسم', 'Name')}</th>
-                  <th>{t('البريد الإلكتروني', 'Email')}</th>
-                  <th>{t('الهاتف', 'Phone')}</th>
-                  <th>{t('الحالة', 'Status')}</th>
-                  <th><span className="sr-only">{t('إجراءات', 'Actions')}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {isLoading ? (
-                  <tr><td colSpan={5} className="empty-table">{t('جارٍ التحميل...', 'Loading...')}</td></tr>
-                ) : !couriers?.length ? (
-                  <tr><td colSpan={5} className="empty-table">{t('لا توجد حسابات شحن بعد', 'No courier accounts yet')}</td></tr>
-                ) : couriers.map(courier => (
-                  <tr key={courier.id}>
-                    <td data-label={t('الاسم', 'Name')}><strong>{courier.full_name || 'N/A'}</strong></td>
-                    <td data-label={t('البريد الإلكتروني', 'Email')} dir="ltr"><strong>{courier.email || 'N/A'}</strong></td>
-                    <td data-label={t('الهاتف', 'Phone')} dir="ltr"><strong>{courier.phone || 'N/A'}</strong></td>
-                    <td data-label={t('الحالة', 'Status')}><span className={`courier-status ${courier.is_active ? 'active' : 'inactive'}`}>{courier.is_active ? t('نشط', 'Active') : t('موقوف', 'Inactive')}</span></td>
-                    <td>
-                      {resetId === courier.id ? (
-                        <form className="courier-reset-form" onSubmit={event => void submitReset(event, courier)}>
-                          <label className="sr-only" htmlFor={`reset-${courier.id}`}>{t('كلمة المرور الجديدة', 'New password')}</label>
-                          <input id={`reset-${courier.id}`} type="password" minLength={8} maxLength={72} autoComplete="new-password" dir="ltr" autoFocus value={resetPassword} onChange={event => setResetPassword(event.target.value)} placeholder={t('كلمة مرور جديدة', 'New password')} />
-                          <button type="submit" className="row-action" disabled={busyId === courier.id}>{t('حفظ', 'Save')}</button>
-                          <button type="button" className="row-action" onClick={() => { setResetId(null); setResetPassword('') }}>{t('إلغاء', 'Cancel')}</button>
-                        </form>
-                      ) : (
-                        <div className="courier-actions">
-                          <button type="button" className="row-action" onClick={() => { setResetId(courier.id); setResetPassword('') }} disabled={busyId === courier.id}>
-                            <KeyRound size={14} aria-hidden="true" />{t('إعادة تعيين كلمة المرور', 'Reset password')}
-                          </button>
-                          <button type="button" className={`row-action ${courier.is_active ? 'danger' : ''}`} onClick={() => void toggleActive(courier)} disabled={busyId === courier.id}>
-                            <Power size={14} aria-hidden="true" />{courier.is_active ? t('إيقاف', 'Deactivate') : t('تفعيل', 'Activate')}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="courier-account-list" aria-label={t('قائمة حسابات شركات الشحن', 'Courier account list')}>
+            {isLoading ? (
+              <p className="courier-account-empty">{t('جارٍ التحميل...', 'Loading...')}</p>
+            ) : !couriers?.length ? (
+              <p className="courier-account-empty">{t('لا توجد حسابات شحن بعد', 'No courier accounts yet')}</p>
+            ) : couriers.map(courier => (
+              <article className="courier-account-card" key={courier.id}>
+                <div className="courier-account-heading">
+                  <div className="courier-account-name">
+                    <span className="courier-account-label">{t('الاسم', 'Name')}</span>
+                    <strong>{courier.full_name || 'N/A'}</strong>
+                  </div>
+                  <span className={`courier-status ${courier.is_active ? 'active' : 'inactive'}`}>{courier.is_active ? t('نشط', 'Active') : t('موقوف', 'Inactive')}</span>
+                </div>
+                <dl className="courier-account-details">
+                  <div>
+                    <dt>{t('البريد الإلكتروني', 'Email')}</dt>
+                    <dd dir="ltr">{courier.email || 'N/A'}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('الهاتف', 'Phone')}</dt>
+                    <dd dir="ltr">{courier.phone || 'N/A'}</dd>
+                  </div>
+                </dl>
+                <div className="courier-account-actions">
+                  {resetId === courier.id ? (
+                    <form className="courier-reset-form" onSubmit={event => void submitReset(event, courier)}>
+                      <label className="sr-only" htmlFor={`reset-${courier.id}`}>{t('كلمة المرور الجديدة', 'New password')}</label>
+                      <input id={`reset-${courier.id}`} type="password" minLength={8} maxLength={72} autoComplete="new-password" dir="ltr" autoFocus value={resetPassword} onChange={event => setResetPassword(event.target.value)} placeholder={t('كلمة مرور جديدة', 'New password')} />
+                      <button type="submit" className="row-action" disabled={busyId === courier.id}>{t('حفظ', 'Save')}</button>
+                      <button type="button" className="row-action" onClick={() => { setResetId(null); setResetPassword('') }}>{t('إلغاء', 'Cancel')}</button>
+                    </form>
+                  ) : (
+                    <div className="courier-actions">
+                      <button type="button" className="row-action" onClick={() => { setResetId(courier.id); setResetPassword('') }} disabled={busyId === courier.id}>
+                        <KeyRound size={14} aria-hidden="true" />{t('إعادة تعيين كلمة المرور', 'Reset password')}
+                      </button>
+                      <button type="button" className={`row-action ${courier.is_active ? 'danger' : ''}`} onClick={() => void toggleActive(courier)} disabled={busyId === courier.id}>
+                        <Power size={14} aria-hidden="true" />{courier.is_active ? t('إيقاف', 'Deactivate') : t('تفعيل', 'Activate')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </div>

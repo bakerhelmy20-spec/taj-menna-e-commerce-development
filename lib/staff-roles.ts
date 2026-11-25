@@ -30,6 +30,13 @@ export function isStaffRole(value: unknown): value is StaffRole {
 
 export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. Please contact the administrator.'
 
+export function syncStaffRoleCookie(role: StaffRole | null) {
+  if (typeof document === 'undefined') return
+  const value = role === 'courier' ? 'courier' : ''
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `tajmenna_staff_role=${value}; Path=/; SameSite=Lax${secure}${value ? '' : '; Max-Age=0'}`
+}
+
 export async function fetchCourierIsActive(client: SupabaseClient, userId: string): Promise<boolean | null> {
   const { data, error } = await client.from('profiles').select('is_active').eq('id', userId).maybeSingle()
   if (error) {

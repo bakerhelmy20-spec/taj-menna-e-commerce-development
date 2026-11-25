@@ -1,9 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-// Render admin URLs through a wrapper that marks the client dashboard before hydration.
-// Sessions live in sessionStorage (not cookies), so role enforcement happens client-side for UI
-// and in Supabase RLS (scripts/courier-access.sql) for data.
+// Courier sessions are identified client-side after Supabase verifies the user. The role cookie
+// is only a navigation guard; data access remains enforced by Supabase RLS.
 export function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+  if (request.cookies.get('tajmenna_staff_role')?.value === 'courier' && pathname !== '/admin/orders') {
+    return NextResponse.redirect(new URL('/admin/orders', request.url))
+  }
+
+  const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|analytics|settings)$/.test(pathname)
+  if (!isAdminSection) return NextResponse.next()
+
   const destination = request.nextUrl.clone()
   destination.pathname = '/admin-dashboard'
   destination.searchParams.set('admin', '1')
@@ -11,5 +18,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:section(overview|products|orders|customers|coupons|reviews|analytics|settings)'],
+  matcher: ['/', '/admin/:path*', '/admin-dashboard'],
 }

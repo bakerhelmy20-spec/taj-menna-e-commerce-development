@@ -1,8 +1,7 @@
 import 'server-only'
 
-import { Buffer } from 'node:buffer'
 import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
-import { supabaseAnonKey, supabaseUrl } from './config'
+import { supabaseUrl } from './config'
 
 export type CourierAccount = {
   id: string
@@ -34,21 +33,17 @@ export async function requireAdmin(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   if (!token) throw new AdminApiError(401, 'Missing admin session.')
   const serviceKey = serviceRoleKey()
-  const admin = serviceKey
-    ? createSupabaseClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
-    : createSupabaseClient(supabaseUrl, supabaseAnonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      })
+  if (!serviceKey) throw new AdminApiError(503, 'Courier management is not configured: set SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) on the server.')
+  const admin = createSupabaseClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data: userData, error: userError } = await admin.auth.getUser(token)
   if (userError || !userData.user) {
-    if (userError) console.error('[v0] Could not verify Supabase admin session:', userError)
+    if (userError) console.warn('[courier-management] Supabase session verification failed', { code: userError.code, status: userError.status, message: userError.message })
     throw new AdminApiError(401, 'Admin session is invalid or expired.')
   }
   const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
   if (profileError) {
-    console.error('[v0] Could not read admin role from profiles:', profileError)
-    throw new AdminApiError(500, 'Could not verify admin role.')
+    console.error('[courier-management] Admin profile lookup failed', { code: profileError.code, message: profileError.message, hint: profileError.hint })
+    throw new AdminApiError(500, `Could not verify admin role: ${profileError.message}`)
   }
   if ((profile as { role?: string } | null)?.role !== 'admin') throw new AdminApiError(403, 'Only admins can manage courier accounts.')
   return { admin, adminUser: userData.user }
@@ -66,10 +61,17 @@ export function errorResponse(error: unknown) {
       ? error.message
       : String(error)
   const status = error instanceof AdminApiError ? error.status : 500
-  console.error('[v0] Courier management request failed:', { status, message })
+  const detail = error && typeof error === 'object' ? error as Record<string, unknown> : null
+  console.error('[courier-management] Request failed', {
+    status,
+    message,
+    code: typeof detail?.code === 'string' ? detail.code : undefined,
+    hint: typeof detail?.hint === 'string' ? detail.hint : undefined,
+    details: typeof detail?.details === 'string' ? detail.details : undefined,
+  })
 
   return Response.json(
-    { error: 'Courier management is temporarily unavailable. Please try again later.' },
+    { error: error instanceof AdminApiError ? message : 'Unexpected courier management error. Check the server logs for details.' },
     { status },
   )
 }

@@ -31,5 +31,22 @@ export function CouponManagement({ money, onNotify }: { money: (amount: number) 
     <label><span><CalendarClock aria-hidden="true" />{text('تاريخ الانتهاء', 'Expiration date')}</span><input type="datetime-local" value={form.expires} onChange={e => setForm({ ...form, expires: e.target.value })} /><small>{text('اختياري — لا ينتهي الكوبون بدونه', 'Optional — leave blank for no expiration')}</small></label>
   </div>
   <button className="dark-button coupon-submit" type="submit"><Plus aria-hidden="true" /><span>{text('إضافة الكوبون', 'Add coupon')}</span><span className="coupon-submit-spinner" aria-hidden="true" /></button>
-</form><div className="table-scroll"><table><thead><tr><th>{text('الكود', 'Code')}</th><th>{text('العرض', 'Offer')}</th><th>{text('الحد الأدنى', 'Minimum')}</th><th>{text('الاستخدامات', 'Uses')}</th><th>{text('الانتهاء', 'Expires')}</th><th>{text('الحالة', 'Status')}</th><th /></tr></thead><tbody>{coupons.length === 0 ? <tr><td colSpan={7} className="empty-table">{text('لم يتم إنشاء كوبونات بعد', 'No coupons created yet')}</td></tr> : coupons.map(coupon => <tr key={coupon.id}><td><strong>{coupon.code}</strong></td><td>{coupon.discount_type === 'percentage' ? text(`${coupon.discount_value}% خصم`, `${coupon.discount_value}% off`) : coupon.discount_type === 'fixed' ? text(`خصم ${money(coupon.discount_value)}`, `${money(coupon.discount_value)} off`) : text('شحن مجاني', 'Free shipping')}</td><td>{money(coupon.min_order_amount)}</td><td>{coupon.uses_count}{coupon.max_uses ? ` / ${coupon.max_uses}` : ' / ∞'}</td><td>{coupon.expires_at ? new Date(coupon.expires_at).toLocaleDateString(isArabic ? 'ar-EG' : 'en-EG') : 'Never'}</td><td><button className="row-action" onClick={() => void toggle(coupon)} aria-label={text(`تفعيل أو إيقاف ${coupon.code}`, `Toggle ${coupon.code}`)}>{coupon.is_active ? <ToggleRight size={20}/> : <ToggleLeft size={20}/>}</button></td><td><button className="row-action" onClick={() => void remove(coupon)} aria-label={text(`حذف ${coupon.code}`, `Delete ${coupon.code}`)}><Trash2 size={16}/></button></td></tr>)}</tbody></table></div></div>
+</form><div className="coupon-list" dir={isArabic ? 'rtl' : 'ltr'} aria-label="Coupon list">
+  {coupons.length === 0 ? <p className="coupon-empty">No coupons created yet</p> : coupons.map(coupon => <article className="coupon-item" key={coupon.id}>
+    <div className="coupon-item-head">
+      <div className="coupon-code-group"><span className="coupon-detail-label">Code</span><strong className="coupon-code" dir="ltr">{coupon.code}</strong></div>
+      <span className={`coupon-status${coupon.is_active ? ' is-active' : ' is-inactive'}`}>{coupon.is_active ? 'Active' : 'Inactive'}</span>
+    </div>
+    <dl className="coupon-details">
+      <div><dt>Offer</dt><dd>{coupon.discount_type === 'percentage' ? `${coupon.discount_value}% off` : coupon.discount_type === 'fixed' ? `${money(coupon.discount_value)} off` : 'Free shipping'}</dd></div>
+      <div><dt>Minimum order</dt><dd>{money(coupon.min_order_amount)}</dd></div>
+      <div><dt>Uses</dt><dd>{coupon.uses_count}{coupon.max_uses ? ` / ${coupon.max_uses}` : ' / unlimited'}</dd></div>
+      <div><dt>Expires</dt><dd>{coupon.expires_at ? new Date(coupon.expires_at).toLocaleDateString(isArabic ? 'ar-EG' : 'en-EG') : 'Never'}</dd></div>
+    </dl>
+    <div className="coupon-actions">
+      <button className="row-action" type="button" onClick={() => void toggle(coupon)} aria-label={`Toggle ${coupon.code}`}>{coupon.is_active ? <ToggleRight size={20}/> : <ToggleLeft size={20}/>}<span>{coupon.is_active ? 'Deactivate' : 'Activate'}</span></button>
+      <button className="row-action coupon-delete-action" type="button" onClick={() => void remove(coupon)} aria-label={`Delete ${coupon.code}`}><Trash2 size={16}/><span>Delete</span></button>
+    </div>
+  </article>)}
+</div></div>
 }

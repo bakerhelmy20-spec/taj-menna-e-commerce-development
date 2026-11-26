@@ -1,32 +1,20 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
+import { CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string; city?: string | null; governorate?: string | null }
-type AnalyticsItem = { product: string; category: string; color?: string; quantity: number; revenue: number; createdAt: string }
+type AnalyticsOrder = { orderNumber: string; total: number; status: string; city?: string | null; governorate?: string | null }
+type AnalyticsItem = { product: string; category: string; color?: string; quantity: number; revenue: number }
 export type AnalyticsData = { orders: AnalyticsOrder[]; items: AnalyticsItem[] }
-export type AnalyticsRange = 'today' | '7d' | '30d' | 'all'
-type Range = AnalyticsRange
 type Trend = 'daily' | 'weekly' | 'monthly'
 
 const colors = ['#a98270', '#b59a72', '#6f6259', '#d4c3ac', '#8d7568', '#c5aa8d']
-const rangeLabels = { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', all: 'All time' }
 
-export function AdminAnalytics({ data, money, isArabic, range = '30d', onRangeChange }: { data: AnalyticsData; money: (value: number) => string; isArabic: boolean; range?: Range; onRangeChange?: (range: Range) => void }) {
+export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData; money: (value: number) => string; isArabic: boolean }) {
   const [trend, setTrend] = useState<Trend>('daily')
-  const cutoff = useMemo(() => {
-    if (range === 'all') return 0
-    const date = new Date()
-    date.setHours(0, 0, 0, 0)
-    if (range === 'today') return date.getTime()
-    date.setDate(date.getDate() - (range === '7d' ? 6 : 29))
-    return date.getTime()
-  }, [range])
-
-  const orders = useMemo(() => data.orders.filter(order => new Date(order.createdAt).getTime() >= cutoff), [data.orders, cutoff])
-  const items = useMemo(() => data.items.filter(item => new Date(item.createdAt).getTime() >= cutoff), [data.items, cutoff])
+  const orders = data.orders
+  const items = data.items
   const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid'].includes(order.status.toLowerCase()))
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? revenue / revenueOrders.length : 0
@@ -88,13 +76,6 @@ export function AdminAnalytics({ data, money, isArabic, range = '30d', onRangeCh
     <section className="analytics-panel" dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="analytics-head">
         <div><span className="eyebrow">{t.title}</span><h2>{t.title}</h2></div>
-        <div className="analytics-filters admin-date-range-filter" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {(Object.keys(rangeLabels) as Range[]).map(key => (
-            <button type="button" key={key} className={range === key ? 'active' : ''} onClick={() => onRangeChange?.(key)}>
-              <CalendarDays size={13}/>{isArabic ? ({ today: 'اليوم', '7d': 'آخر ٧ أيام', '30d': 'آخر ٣٠ يوماً', all: 'كل الوقت' }[key]) : rangeLabels[key]}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="analytics-metrics">

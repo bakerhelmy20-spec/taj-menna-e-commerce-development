@@ -41,6 +41,7 @@ export function AdminNotificationCenter() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
   const [devicePushState, setDevicePushState] = useState<DevicePushState>('checking')
   const [devicePushBusy, setDevicePushBusy] = useState(false)
+  const [testPushBusy, setTestPushBusy] = useState(false)
   const [iosInstallRequired, setIosInstallRequired] = useState(false)
   const devicePushIsActive = useRef(false)
 
@@ -210,6 +211,28 @@ export function AdminNotificationCenter() {
     }
   }
 
+  const sendTestPush = async () => {
+    if (testPushBusy) return
+    setTestPushBusy(true)
+    try {
+      const { data: { session } } = await client.auth.getSession()
+      if (!session?.access_token) throw new Error('Your admin session has expired. Sign in again to test device alerts.')
+      const response = await fetch('/api/admin/push/test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      const result = await response.json().catch(() => null) as { error?: string; delivery?: { sent?: number; failed?: number; expiredRemoved?: number } } | null
+      if (!response.ok) throw new Error(result?.error || 'The test push could not be sent.')
+      const sent = result?.delivery?.sent ?? 0
+      const failed = result?.delivery?.failed ?? 0
+      toast.success(`Test push sent to ${sent} device${sent === 1 ? '' : 's'}${failed ? `; ${failed} failed` : ''}.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The test push could not be sent.')
+    } finally {
+      setTestPushBusy(false)
+    }
+  }
+
   return (
     <div className="admin-notification-center">
       <button type="button" className="admin-notification-trigger" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(value => !value)}>
@@ -225,6 +248,7 @@ export function AdminNotificationCenter() {
         {permission === 'denied' && <p className="admin-notification-permission-note">Browser notifications are blocked. Allow them in your browser’s site settings.</p>}
         {permission === 'unsupported' && <p className="admin-notification-permission-note">Browser notifications aren’t supported here.</p>}
         {devicePushState === 'active' && <button type="button" className="admin-notification-device-push active" aria-label="Turn off device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Updating device alerts…' : 'Device alerts active'}</button>}
+        {devicePushState === 'active' && <button type="button" className="admin-notification-device-push" disabled={testPushBusy} onClick={() => void sendTestPush()}>{testPushBusy ? 'Sending test push…' : 'Send test push'}</button>}
         {devicePushState === 'inactive' && <button type="button" className="admin-notification-device-push" aria-label="Enable device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Enabling device alerts…' : 'Enable device push notifications'}</button>}
         {devicePushState === 'checking' && <p className="admin-notification-permission-note">Checking device push support…</p>}
         {devicePushState === 'unconfigured' && <p className="admin-notification-permission-note">Device push notifications are not configured yet.</p>}

@@ -1,5 +1,5 @@
 import { createAdminClient, errorResponse, requireAdmin } from '@/lib/supabase/admin'
-import { sendAdminPushNotifications } from '@/lib/supabase/push-delivery'
+import { sendAdminPushNotifications, type PushDeliverySummary } from '@/lib/supabase/push-delivery'
 
 export const runtime = 'nodejs'
 
@@ -9,12 +9,14 @@ function parseType(value: unknown): NotificationEvent | null {
   return value === 'new_order' || value === 'new_review' || value === 'new_customer' || value === 'low_stock' ? value : null
 }
 
-async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: NotificationEvent, entityKey: string, title: string, message: string, link: string, unreadOnly = false) {
+type NotificationInsertResult = { inserted: boolean; reason?: string; delivery?: PushDeliverySummary }
+
+async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: NotificationEvent, entityKey: string, title: string, message: string, link: string, unreadOnly = false): Promise<NotificationInsertResult> {
   let query = admin.from('notifications').select('id').contains('metadata', { entity_key: entityKey }).eq('type', type).limit(1)
   if (unreadOnly) query = query.eq('is_read', false)
   const { data, error } = await query
   if (error) throw error
-  if (data?.length) return
+  if (data?.length) return { inserted: false, reason: 'Notification already exists.' }
   const { data: inserted, error: insertError } = await admin.from('notifications').insert({
     type,
     title,
@@ -24,7 +26,8 @@ async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: Not
     is_read: false,
   }).select('id').single()
   if (insertError) throw insertError
-  await sendAdminPushNotifications(admin, { title, body: message, url: link, tag: `taj-menna-${inserted.id}` })
+  const delivery = await sendAdminPushNotifications(admin, { title, body: message, url: link, tag: `taj-menna-${inserted.id}` })
+  return { inserted: true, delivery }
 }
 
 export async function POST(request: Request) {
@@ -41,11 +44,12 @@ export async function POST(request: Request) {
       if (error) throw error
       if (!product || Number(product.stock) > 2) return Response.json({ ok: true, skipped: true })
       const name = typeof product.title === 'string' ? product.title : typeof product.name === 'string' ? product.name : 'A product'
-      await insertOnce(admin, type, `product:${productId}`, 'Low stock alert', `${name} has ${product.stock} units remaining.`, '/admin/products', true)
-      return Response.json({ ok: true })
+      const notification = await insertOnce(admin, type, `product:${productId}`, 'Low stock alert', `${name} has ${product.stock} units remaining.`, '/admin/products', true)
+      return Response.json({ ok: true, notification })
     }
 
     const admin = createAdminClient()
+    let notification: NotificationInsertResult
     if (type === 'new_order') {
       const orderNumber = typeof body.order_number === 'string' ? body.order_number.trim() : ''
       if (!orderNumber) return Response.json({ error: 'Order number is required.' }, { status: 400 })
@@ -53,7 +57,7 @@ export async function POST(request: Request) {
       if (error) throw error
       if (!order) return Response.json({ error: 'Order not found.' }, { status: 404 })
       const customer = typeof order.customer_name === 'string' ? order.customer_name : 'A customer'
-      await insertOnce(admin, type, `order:${order.id}`, 'New order received', `${customer} placed order ${order.order_number}.`, '/admin/orders')
+      notification = await insertOnce(admin, type, `order:${order.id}`, 'New order received', `${customer} placed order ${order.order_number}.`, '/admin/orders')
     } else if (type === 'new_review') {
       const reviewId = typeof body.id === 'string' ? body.id : ''
       if (!reviewId) return Response.json({ error: 'Review id is required.' }, { status: 400 })
@@ -61,7 +65,7 @@ export async function POST(request: Request) {
       if (error) throw error
       if (!review) return Response.json({ error: 'Review not found.' }, { status: 404 })
       const customer = typeof review.customer_name === 'string' ? review.customer_name : 'A customer'
-      await insertOnce(admin, type, `review:${review.id}`, 'New customer review', `${customer} submitted a product review.`, '/admin/reviews')
+      notification = await insertOnce(admin, type, `review:${review.id}`, 'New customer review', `${customer} submitted a product review.`, '/admin/reviews')
     } else {
       const userId = typeof body.id === 'string' ? body.id : ''
       if (!userId) return Response.json({ error: 'Customer id is required.' }, { status: 400 })
@@ -71,10 +75,10 @@ export async function POST(request: Request) {
       if (!user) return Response.json({ error: 'Customer account not found.' }, { status: 404 })
       if (Date.now() - new Date(user.created_at).getTime() > 15 * 60 * 1000) return Response.json({ ok: true, skipped: true })
       const customer = typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : user.email || 'A customer'
-      await insertOnce(admin, type, `customer:${user.id}`, 'New customer account', `${customer} created an account.`, '/admin/customers')
+      notification = await insertOnce(admin, type, `customer:${user.id}`, 'New customer account', `${customer} created an account.`, '/admin/customers')
     }
 
-    return Response.json({ ok: true })
+    return Response.json({ ok: true, notification })
   } catch (error) {
     return errorResponse(error)
   }

@@ -12,7 +12,16 @@ export type PushDeliverySummary = {
   sent: number
   expiredRemoved: number
   failed: number
+  failures: Array<{ endpointOrigin: string; statusCode: number | null; message: string; responseBody?: string }>
   reason?: string
+}
+
+function getPushErrorDetails(error: unknown) {
+  const detail = typeof error === 'object' && error !== null ? error as Record<string, unknown> : {}
+  const statusCode = typeof detail.statusCode === 'number' ? detail.statusCode : null
+  const responseBody = typeof detail.body === 'string' ? detail.body.slice(0, 2000) : undefined
+  const message = error instanceof Error ? error.message : String(error)
+  return { statusCode, message, responseBody }
 }
 
 export async function sendAdminPushNotifications(admin: SupabaseClient, payload: PushPayload, userId?: string): Promise<PushDeliverySummary> {
@@ -21,7 +30,7 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
   const subject = process.env.VAPID_SUBJECT?.trim()
   if (!publicKey || !privateKey || !subject) {
     console.error('[Taj Menna] Web Push skipped: configure NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT.')
-    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, reason: 'VAPID settings are incomplete.' }
+    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: 'VAPID settings are incomplete.' }
   }
 
   let query = admin.from('push_subscriptions').select('endpoint,p256dh,auth')
@@ -29,26 +38,26 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
   const { data: subscriptions, error } = await query
   if (error) {
     console.error('[Taj Menna] Web Push skipped: could not load saved subscriptions:', error.message)
-    return { configured: true, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, reason: 'Could not load saved subscriptions.' }
+    return { configured: true, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: `Could not load saved subscriptions: ${error.message}` }
   }
 
   const savedSubscriptions = (subscriptions ?? []) as SavedSubscription[]
   if (savedSubscriptions.length === 0) {
     console.warn('[Taj Menna] Web Push skipped: no saved subscriptions were found.', userId ? { userId } : undefined)
-    return { configured: true, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, reason: 'No saved device subscriptions.' }
+    return { configured: true, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: 'No saved device subscriptions.' }
   }
 
   try {
     setVapidDetails(subject, publicKey, privateKey)
   } catch (error) {
     console.error('[Taj Menna] Web Push skipped: VAPID settings are invalid.', error)
-    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, reason: 'VAPID settings are invalid.' }
+    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: error instanceof Error ? error.message : 'VAPID settings are invalid.' }
   }
 
   const outcomes = await Promise.all(savedSubscriptions.map(async (subscription) => {
     try {
       await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload))
-      return 'sent' as const
+      return { result: 'sent' as const }
     } catch (error) {
       const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error
         ? Number((error as { statusCode: unknown }).statusCode)
@@ -61,23 +70,28 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
         const { error: deleteError } = await admin.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint)
         if (deleteError) {
           console.error('[Taj Menna] Expired Web Push subscription could not be removed:', { endpointOrigin, message: deleteError.message })
-          return 'failed' as const
+          const details = getPushErrorDetails(error)
+          return { result: 'failed' as const, endpointOrigin, ...details, message: `${details.message}; expired subscription cleanup also failed: ${deleteError.message}` }
         }
         console.info('[Taj Menna] Removed expired Web Push subscription:', { endpointOrigin, statusCode })
-        return 'expired' as const
+        return { result: 'expired' as const }
       }
 
-      console.error('[Taj Menna] Web Push delivery failed:', { endpointOrigin, statusCode, message: error instanceof Error ? error.message : String(error) })
-      return 'failed' as const
+      const details = getPushErrorDetails(error)
+      console.error('[Taj Menna] Web Push delivery failed:', { endpointOrigin, ...details })
+      return { result: 'failed' as const, endpointOrigin, ...details }
     }
   }))
 
   const summary: PushDeliverySummary = {
     configured: true,
     attempted: outcomes.length,
-    sent: outcomes.filter(outcome => outcome === 'sent').length,
-    expiredRemoved: outcomes.filter(outcome => outcome === 'expired').length,
-    failed: outcomes.filter(outcome => outcome === 'failed').length,
+    sent: outcomes.filter(outcome => outcome.result === 'sent').length,
+    expiredRemoved: outcomes.filter(outcome => outcome.result === 'expired').length,
+    failed: outcomes.filter(outcome => outcome.result === 'failed').length,
+    failures: outcomes.flatMap(outcome => outcome.result === 'failed'
+      ? [{ endpointOrigin: outcome.endpointOrigin, statusCode: outcome.statusCode, message: outcome.message, responseBody: outcome.responseBody }]
+      : []),
   }
   console.info('[Taj Menna] Web Push delivery finished:', summary)
   return summary

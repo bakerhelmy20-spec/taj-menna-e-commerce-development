@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
   }
 
   const title = typeof payload.title === 'string' && payload.title ? payload.title : 'Taj Menna'
-  const body = typeof payload.body === 'string' ? payload.body : ''
+  const body = typeof payload.body === 'string' && payload.body.trim() ? payload.body : 'You have a new update.'
   const tag = typeof payload.tag === 'string' ? payload.tag : 'taj-menna-admin'
   const path = typeof payload.url === 'string' && payload.url.startsWith('/admin') ? payload.url : '/admin'
 

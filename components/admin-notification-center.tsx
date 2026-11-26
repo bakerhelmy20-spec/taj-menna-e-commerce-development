@@ -25,6 +25,11 @@ function decodeVapidPublicKey(key: string) {
   return Uint8Array.from(decoded, character => character.charCodeAt(0))
 }
 
+function encodeApplicationServerKey(key: ArrayBuffer | null) {
+  if (!key) return ''
+  return btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+
 function relativeTime(value: string) {
   const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000)
   const absolute = Math.abs(seconds)
@@ -119,9 +124,12 @@ export function AdminNotificationCenter() {
       try {
         const registration = await navigator.serviceWorker.register('/sw.js')
         const subscription = await registration.pushManager.getSubscription()
+        const subscriptionIsCurrent = Boolean(subscription)
+          && encodeApplicationServerKey(subscription?.options.applicationServerKey ?? null)
+            === encodeApplicationServerKey(decodeVapidPublicKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY.trim()).buffer)
         if (!cancelled) {
-          devicePushIsActive.current = Boolean(subscription)
-          setDevicePushState(subscription ? 'active' : 'inactive')
+          devicePushIsActive.current = subscriptionIsCurrent
+          setDevicePushState(subscriptionIsCurrent ? 'active' : 'inactive')
         }
       } catch (error) {
         console.error('[Taj Menna] Service worker initialization failed:', error)
@@ -174,7 +182,7 @@ export function AdminNotificationCenter() {
       const registration = await navigator.serviceWorker.register('/sw.js')
       const current = await registration.pushManager.getSubscription()
 
-      if (current) {
+      if (devicePushState === 'active' && current) {
         const response = await fetch('/api/admin/push/unsubscribe', { method: 'POST', headers, body: JSON.stringify({ endpoint: current.endpoint }) })
         if (!response.ok) throw new Error('Could not remove this device subscription.')
         await current.unsubscribe()
@@ -189,6 +197,13 @@ export function AdminNotificationCenter() {
         if (nextPermission !== 'granted') throw new Error('Allow notifications in your browser settings to enable device alerts.')
         const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
         if (!publicKey) throw new Error('Device push notifications are not configured yet.')
+        // Browser subscriptions can survive server VAPID key rotation. Replace any
+        // existing subscription before registering with the currently deployed key.
+        if (current) {
+          const removeResponse = await fetch('/api/admin/push/unsubscribe', { method: 'POST', headers, body: JSON.stringify({ endpoint: current.endpoint }) })
+          if (!removeResponse.ok) throw new Error('Could not remove the previous device subscription.')
+          await current.unsubscribe()
+        }
         const subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: decodeVapidPublicKey(publicKey) as BufferSource,
@@ -221,11 +236,18 @@ export function AdminNotificationCenter() {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
-      const result = await response.json().catch(() => null) as { error?: string; delivery?: { sent?: number; failed?: number; expiredRemoved?: number } } | null
-      if (!response.ok) throw new Error(result?.error || 'The test push could not be sent.')
+      const result = await response.json().catch(() => null) as { error?: string; delivery?: { sent?: number; failed?: number; expiredRemoved?: number; failures?: Array<{ endpointOrigin: string; statusCode: number | null; message: string; responseBody?: string }> } } | null
+      const failures = result?.delivery?.failures ?? []
+      const firstFailure = failures[0]
+      const failureDetail = firstFailure
+        ? `${firstFailure.endpointOrigin}: ${firstFailure.statusCode ? `HTTP ${firstFailure.statusCode}: ` : ''}${firstFailure.message}${firstFailure.responseBody ? ` — ${firstFailure.responseBody}` : ''}`
+        : undefined
+      if (!response.ok) {
+        throw new Error(`${result?.error || 'The test push could not be sent.'}${failureDetail ? ` (${failureDetail})` : ''}`)
+      }
       const sent = result?.delivery?.sent ?? 0
       const failed = result?.delivery?.failed ?? 0
-      toast.success(`Test push sent to ${sent} device${sent === 1 ? '' : 's'}${failed ? `; ${failed} failed` : ''}.`)
+      toast.success(`Test push sent to ${sent} device${sent === 1 ? '' : 's'}${failed ? `; ${failed} failed` : ''}.`, failureDetail ? { description: failureDetail } : undefined)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The test push could not be sent.')
     } finally {

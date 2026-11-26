@@ -1029,7 +1029,20 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
         flash(`We could not save your order: ${errorMessage}`, 'error')
         return
       }
-      await fetch('/api/notifications/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'new_order', order_number: orderNumber }) }).catch(error => console.error('[Taj Menna] Order notification request failed:', error))
+      try {
+        const notificationResponse = await fetch('/api/notifications/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'new_order', order_number: orderNumber }) })
+        const notificationResult = await notificationResponse.json().catch(() => null) as { error?: string; notification?: { delivery?: { attempted: number; sent: number; failed: number; expiredRemoved: number; reason?: string; failures?: Array<{ statusCode: number | null; message: string; responseBody?: string }> } } } | null
+        const delivery = notificationResult?.notification?.delivery
+        if (!notificationResponse.ok) {
+          console.error('[Taj Menna] Order notification request failed:', { status: notificationResponse.status, error: notificationResult?.error ?? 'Notification endpoint returned an error.' })
+        } else if (delivery && (delivery.failed > 0 || delivery.sent < delivery.attempted)) {
+          console.error('[Taj Menna] New-order push delivery had failures:', { attempted: delivery.attempted, sent: delivery.sent, failed: delivery.failed, expiredRemoved: delivery.expiredRemoved, reason: delivery.reason, failures: delivery.failures })
+        } else if (delivery) {
+          console.info('[Taj Menna] New-order push dispatch complete:', { attempted: delivery.attempted, sent: delivery.sent, failed: delivery.failed, expiredRemoved: delivery.expiredRemoved, reason: delivery.reason })
+        }
+      } catch (notificationError) {
+        console.error('[Taj Menna] Order notification request failed; order remains saved:', notificationError)
+      }
       const itemPayload = cart.map((item) => ({ order_id: orderId, product_id: item.id, quantity: item.quantity, unit_price: Number(item.price), color: item.selected_color || item.selectedColor || '', image_url: item.image.trim() }))
       let { error: itemsError } = await supabase.from('order_items').insert(itemPayload)
       // Older deployed schemas may not have the optional color column yet. Retry the

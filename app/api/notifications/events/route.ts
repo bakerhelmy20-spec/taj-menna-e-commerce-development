@@ -27,6 +27,7 @@ async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: Not
   }).select('id').single()
   if (insertError) throw insertError
   const delivery = await sendAdminPushNotifications(admin, { title, body: message, url: link, tag: `taj-menna-${inserted.id}` })
+  console.info('[Taj Menna] Admin notification push dispatch complete:', { type, notificationId: inserted.id, ...delivery })
   return { inserted: true, delivery }
 }
 

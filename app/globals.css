@@ -901,3 +901,28 @@ footer .brand-logo {
 @media(max-width:760px){.admin-head-actions .date-range-menu{min-width:0;max-width:calc(100vw - 2rem)}.admin-head-actions .date-range-menu-list{box-sizing:border-box;left:auto!important;right:0!important;width:min(14rem,calc(100vw - 2rem));min-width:min(156px,calc(100vw - 2rem))!important;max-width:calc(100vw - 2rem)}.admin-head-actions .date-range-menu-label{max-width:100%;overflow-wrap:anywhere}.admin-head-actions .date-range-menu-list button{min-height:40px!important;padding:10px 12px!important;white-space:normal;overflow-wrap:anywhere;text-align:start}}
 
 @media(max-width:760px){header.site-header > .logo > .brand-name{font-size:14px}}@media(max-width:390px){header.site-header > .logo > .brand-name{font-size:13px}}
+
+/* Quick view details editorial rhythm */
+.quick-modal .quick-product-details{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.quick-product-details .quick-product-heading{display:grid;gap:8px;min-width:0;width:100%}
+.quick-product-details .quick-product-heading .eyebrow{margin:0}
+.quick-product-details .quick-product-heading h2{margin:0;max-width:100%;font-size:clamp(28px,3vw,42px);line-height:1.12;overflow-wrap:anywhere}
+.quick-product-rating-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;width:100%}
+.quick-product-rating-row .rating-summary{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.quick-product-rating-row .rating-summary .rating{white-space:normal}
+.quick-new-badge{display:inline-flex;flex:0 0 auto;align-items:center;border-radius:2px;background:#3B2820;padding:3px 8px;color:#fff;font-size:9px;letter-spacing:.12em}
+.quick-product-details .modal-price{margin:0;align-items:baseline;gap:8px}
+.quick-product-details .modal-price .text-xl{font-size:clamp(21px,2vw,26px);font-weight:600;letter-spacing:-.02em}
+.quick-product-details .quick-product-description{max-width:52ch;margin:0;color:var(--muted);font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+.quick-product-details .quick-wishlist-button{margin:0;min-height:38px;padding:7px 12px}
+.quick-modal .quick-product-details .dark-button{margin:0 0 calc(16px + env(safe-area-inset-bottom));}
+.quick-modal .reviews-section{padding-top:24px}
+@media(max-width:760px){
+  .quick-modal .quick-product-details{gap:12px;padding:4px 4px 10px}
+  .quick-product-details .quick-product-heading{gap:7px}
+  .quick-product-details .quick-product-heading h2{margin:0;font-size:clamp(25px,8vw,34px);line-height:1.12}
+  .quick-product-rating-row{gap:10px}
+  .quick-product-details .quick-product-description{font-size:14px;line-height:1.75}
+  .quick-modal .quick-product-details .dark-button{min-height:50px;margin:0 0 calc(16px + env(safe-area-inset-bottom))}
+  .quick-modal>.reviews-section{padding:22px 4px 28px}
+}

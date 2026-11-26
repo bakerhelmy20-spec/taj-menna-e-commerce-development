@@ -954,3 +954,7 @@ footer .brand-logo {
 @media(max-width:760px){.admin-notification-popover{position:fixed;top:82px;right:12px;max-height:calc(100dvh - 100px)}.admin-notification-list{max-height:calc(100dvh - 220px)}}
 
 @media(max-width:800px){.admin-layout .admin-header .admin-head-actions{display:flex;align-items:center;gap:8px}.admin-layout .admin-header .admin-notification-center{display:flex}}
+.admin-notification-device-push{display:flex;align-items:center;justify-content:center;width:calc(100% - 28px);min-height:40px;margin:10px 14px 2px;padding:9px 12px;border:1px solid #d5c2b0;border-radius:6px;background:#f4ece3;color:#3B2820;text-align:center;font:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:background .18s ease,border-color .18s ease}
+.admin-notification-device-push:hover:not(:disabled){background:#ecdfd2;border-color:#b99f88}
+.admin-notification-device-push.active{border-color:#bca48d;background:#ede6dc;color:#514235}
+.admin-notification-device-push:disabled{opacity:.65;cursor:wait}

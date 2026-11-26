@@ -1,4 +1,5 @@
 import { createAdminClient, errorResponse, requireAdmin } from '@/lib/supabase/admin'
+import { sendAdminPushNotifications } from '@/lib/supabase/push-delivery'
 
 export const runtime = 'nodejs'
 
@@ -14,15 +15,16 @@ async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: Not
   const { data, error } = await query
   if (error) throw error
   if (data?.length) return
-  const { error: insertError } = await admin.from('notifications').insert({
+  const { data: inserted, error: insertError } = await admin.from('notifications').insert({
     type,
     title,
     message,
     link,
     metadata: { entity_key: entityKey },
     is_read: false,
-  })
+  }).select('id').single()
   if (insertError) throw insertError
+  await sendAdminPushNotifications(admin, { title, body: message, url: link, tag: `taj-menna-${inserted.id}` })
 }
 
 export async function POST(request: Request) {

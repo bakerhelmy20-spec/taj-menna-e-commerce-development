@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type AnalyticsOrder = { orderNumber: string; total: number; status: string; city?: string | null; governorate?: string | null }
+type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string; city?: string | null; governorate?: string | null }
 type AnalyticsItem = { product: string; category: string; color?: string; quantity: number; revenue: number }
 export type AnalyticsData = { orders: AnalyticsOrder[]; items: AnalyticsItem[] }
 type Trend = 'daily' | 'weekly' | 'monthly'

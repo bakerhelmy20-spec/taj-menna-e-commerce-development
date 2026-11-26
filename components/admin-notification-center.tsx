@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, Check, CheckCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -17,6 +17,14 @@ type AdminNotification = {
   created_at: string
 }
 
+type DevicePushState = 'checking' | 'active' | 'inactive' | 'unsupported' | 'unconfigured'
+
+function decodeVapidPublicKey(key: string) {
+  const padded = key + '='.repeat((4 - key.length % 4) % 4)
+  const decoded = window.atob(padded.replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(decoded, character => character.charCodeAt(0))
+}
+
 function relativeTime(value: string) {
   const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000)
   const absolute = Math.abs(seconds)
@@ -31,6 +39,10 @@ export function AdminNotificationCenter() {
   const [unreadCount, setUnreadCount] = useState(0)
   const [open, setOpen] = useState(false)
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
+  const [devicePushState, setDevicePushState] = useState<DevicePushState>('checking')
+  const [devicePushBusy, setDevicePushBusy] = useState(false)
+  const [iosInstallRequired, setIosInstallRequired] = useState(false)
+  const devicePushIsActive = useRef(false)
 
   const refresh = useCallback(async () => {
     const { data, error } = await client.from('notifications').select('id,type,title,message,link,metadata,is_read,created_at').order('created_at', { ascending: false }).limit(20)
@@ -56,22 +68,22 @@ export function AdminNotificationCenter() {
     void refreshUnreadCount()
 
     const channel = client.channel('admin-notifications')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload: { new: AdminNotification }) => {
         const incoming = payload.new as AdminNotification
         if (!incoming?.id) return
         setItems(current => current.some(item => item.id === incoming.id) ? current : [incoming, ...current].slice(0, 20))
         void refreshUnreadCount()
         toast(incoming.title, { description: incoming.message, duration: 6000 })
-        if ('Notification' in window && window.Notification.permission === 'granted') {
+        if (!devicePushIsActive.current && 'Notification' in window && window.Notification.permission === 'granted') {
           new window.Notification(incoming.title, { body: incoming.message, icon: '/icon.png' })
         }
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, (payload) => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, (payload: { new: AdminNotification }) => {
         const updated = payload.new as AdminNotification
         setItems(current => current.map(item => item.id === updated.id ? updated : item))
         void refreshUnreadCount()
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
           void refresh()
           void refreshUnreadCount()
@@ -80,6 +92,44 @@ export function AdminNotificationCenter() {
 
     return () => { void client.removeChannel(channel) }
   }, [client, refresh, refreshUnreadCount])
+
+  useEffect(() => {
+    let cancelled = false
+    const checkDevicePush = async () => {
+      const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      const isInstalled = window.matchMedia('(display-mode: standalone)').matches
+        || (navigator as Navigator & { standalone?: boolean }).standalone === true
+      if (isAppleMobile && !isInstalled) {
+        if (!cancelled) {
+          setIosInstallRequired(true)
+          setDevicePushState('unsupported')
+        }
+        return
+      }
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        if (!cancelled) setDevicePushState('unsupported')
+        return
+      }
+      if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()) {
+        if (!cancelled) setDevicePushState('unconfigured')
+        return
+      }
+      try {
+        const registration = await navigator.serviceWorker.register('/sw.js')
+        const subscription = await registration.pushManager.getSubscription()
+        if (!cancelled) {
+          devicePushIsActive.current = Boolean(subscription)
+          setDevicePushState(subscription ? 'active' : 'inactive')
+        }
+      } catch (error) {
+        console.error('[Taj Menna] Service worker initialization failed:', error)
+        if (!cancelled) setDevicePushState('unsupported')
+      }
+    }
+    void checkDevicePush()
+    return () => { cancelled = true }
+  }, [])
 
   const markReadAndNavigate = async (item: AdminNotification) => {
     if (!item.is_read) {
@@ -113,6 +163,53 @@ export function AdminNotificationCenter() {
     setPermission(await window.Notification.requestPermission())
   }
 
+  const toggleDevicePush = async () => {
+    if (devicePushBusy) return
+    setDevicePushBusy(true)
+    try {
+      const { data: { session } } = await client.auth.getSession()
+      if (!session?.access_token) throw new Error('Your admin session has expired. Sign in again to enable device alerts.')
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }
+      const registration = await navigator.serviceWorker.register('/sw.js')
+      const current = await registration.pushManager.getSubscription()
+
+      if (current) {
+        const response = await fetch('/api/admin/push/unsubscribe', { method: 'POST', headers, body: JSON.stringify({ endpoint: current.endpoint }) })
+        if (!response.ok) throw new Error('Could not remove this device subscription.')
+        await current.unsubscribe()
+        devicePushIsActive.current = false
+        setDevicePushState('inactive')
+        toast.success('Device alerts turned off for this browser.')
+      } else {
+        if (!('Notification' in window)) throw new Error('This browser does not support notifications.')
+        let nextPermission = window.Notification.permission
+        if (nextPermission !== 'granted') nextPermission = await window.Notification.requestPermission()
+        setPermission(nextPermission)
+        if (nextPermission !== 'granted') throw new Error('Allow notifications in your browser settings to enable device alerts.')
+        const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
+        if (!publicKey) throw new Error('Device push notifications are not configured yet.')
+        const subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeVapidPublicKey(publicKey) as BufferSource,
+        })
+        const response = await fetch('/api/admin/push/subscribe', { method: 'POST', headers, body: JSON.stringify(subscription.toJSON()) })
+        if (!response.ok) {
+          await subscription.unsubscribe()
+          const result = await response.json().catch(() => null) as { error?: string } | null
+          throw new Error(result?.error || 'Could not save this device subscription.')
+        }
+        devicePushIsActive.current = true
+        setDevicePushState('active')
+        toast.success('Device alerts are active for this browser.')
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not update device alert settings.'
+      toast.error(message)
+    } finally {
+      setDevicePushBusy(false)
+    }
+  }
+
   return (
     <div className="admin-notification-center">
       <button type="button" className="admin-notification-trigger" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(value => !value)}>
@@ -127,6 +224,12 @@ export function AdminNotificationCenter() {
         {permission === 'default' && <button type="button" className="admin-notification-permission" onClick={() => void enableBrowserNotifications()}>Enable browser notifications</button>}
         {permission === 'denied' && <p className="admin-notification-permission-note">Browser notifications are blocked. Allow them in your browser’s site settings.</p>}
         {permission === 'unsupported' && <p className="admin-notification-permission-note">Browser notifications aren’t supported here.</p>}
+        {devicePushState === 'active' && <button type="button" className="admin-notification-device-push active" aria-label="Turn off device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Updating device alerts…' : 'Device alerts active'}</button>}
+        {devicePushState === 'inactive' && <button type="button" className="admin-notification-device-push" aria-label="Enable device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Enabling device alerts…' : 'Enable device push notifications'}</button>}
+        {devicePushState === 'checking' && <p className="admin-notification-permission-note">Checking device push support…</p>}
+        {devicePushState === 'unconfigured' && <p className="admin-notification-permission-note">Device push notifications are not configured yet.</p>}
+        {devicePushState === 'unsupported' && iosInstallRequired && <p className="admin-notification-permission-note">On iPhone, tap Share → Add to Home Screen first to enable lock-screen alerts.</p>}
+        {devicePushState === 'unsupported' && !iosInstallRequired && <p className="admin-notification-permission-note">This browser does not support device push notifications.</p>}
         <div className="admin-notification-list">
           {items.length === 0 ? <p className="admin-notification-empty">You’re all caught up.</p> : items.map(item => <button type="button" className={`admin-notification-item${item.is_read ? '' : ' unread'}`} key={item.id} onClick={() => void markReadAndNavigate(item)}>
             <span className="admin-notification-indicator" aria-hidden="true">{item.is_read ? <Check size={13}/> : <i/>}</span>

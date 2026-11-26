@@ -64,6 +64,9 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
           setError(signUpError.code === 'weak_password' ? 'Choose a stronger password and try again.' : 'We could not create your account. Check your details and try again.')
           return
         }
+        if (data.user) {
+          await fetch('/api/notifications/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'new_customer', id: data.user.id }) }).catch(notificationError => console.error('[Taj Menna] Customer notification request failed:', notificationError))
+        }
         if (data.session && data.user) {
           const { error: profileError } = await supabase.from('profiles').upsert({
             id: data.user.id,

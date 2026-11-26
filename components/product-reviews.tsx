@@ -131,13 +131,15 @@ export function ProductReviews({ productId }: { productId: number }) {
     if (!customerName) { toast.warning(isArabic ? 'برجاء إدخال الاسم' : 'Please enter your name'); return }
     if (rating < 1 || rating > 5) { toast.warning(isArabic ? 'برجاء اختيار التقييم بالنجوم' : 'Please choose a star rating'); return }
     setSubmitting(true)
-    const { error: insertError } = await supabase.from('reviews').insert({ product_id: productId, customer_name: customerName, rating, comment: comment.trim() })
+    const reviewId = crypto.randomUUID()
+    const { error: insertError } = await supabase.from('reviews').insert({ id: reviewId, product_id: productId, customer_name: customerName, rating, comment: comment.trim() })
     setSubmitting(false)
     if (insertError) {
       console.error('[v0] Review submit failed:', insertError.message)
       toast.error(isArabic ? 'تعذر إرسال التقييم، حاولي مرة أخرى' : 'Could not submit your review. Please try again.')
       return
     }
+    await fetch('/api/notifications/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'new_review', id: reviewId }) }).catch(error => console.error('[Taj Menna] Review notification request failed:', error))
     toast.success(isArabic ? 'شكراً لتقييمك! سيتم عرضه بعد مراجعة الإدارة' : REVIEW_SUBMITTED_MESSAGE, { duration: 5000 })
     setName(''); setRating(0); setComment(''); setShowForm(false); setSubmitted(true)
   }

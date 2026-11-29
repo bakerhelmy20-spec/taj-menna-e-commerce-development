@@ -79,6 +79,8 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
   const [snapshot, setSnapshot] = useState<AdvisorSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [adviceBusy, setAdviceBusy] = useState(false)
   const [title, setTitle] = useState('')
   const [goal, setGoal] = useState('')
@@ -114,6 +116,13 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
       setPeriod(row.period_type)
       setCustomStart(dateInput(new Date(row.start_date)))
       setCustomEnd(dateInput(new Date(row.end_date)))
+    } else {
+      setTitle('')
+      setGoal('')
+      setGoalOrders('')
+      setPeriod('monthly')
+      setCustomStart(dateInput(new Date()))
+      setCustomEnd(dateInput(new Date(Date.now() + 30 * dayMs)))
     }
     const selectedBounds = row
       ? { start: new Date(row.start_date), end: new Date(row.end_date) }
@@ -196,15 +205,38 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
     const selectedBounds = period === 'custom' ? { start: new Date(`${customStart}T00:00:00`), end: new Date(`${customEnd}T23:59:59.999`) } : periodBounds(period)
     if (!Number.isFinite(selectedBounds.start.getTime()) || !Number.isFinite(selectedBounds.end.getTime()) || selectedBounds.end < selectedBounds.start) { toast.error('Choose a valid target date range.'); return }
     setSaving(true)
-    const payload = { title: title.trim(), target_revenue: revenue, target_orders: goalOrders.trim() ? Math.max(1, Math.floor(Number(goalOrders))) : null, period_type: period, start_date: selectedBounds.start.toISOString(), end_date: selectedBounds.end.toISOString(), status: 'active' as const, action_steps: target?.action_steps ?? [] }
+    const fields = { title: title.trim(), target_revenue: revenue, target_orders: goalOrders.trim() ? Math.max(1, Math.floor(Number(goalOrders))) : null, period_type: period, start_date: selectedBounds.start.toISOString(), end_date: selectedBounds.end.toISOString() }
     const result = target
-      ? await supabase.from('admin_targets').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', target.id).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
-      : await supabase.from('admin_targets').insert(payload).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
+      ? await supabase.from('admin_targets').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', target.id).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
+      : await supabase.from('admin_targets').insert({ ...fields, status: 'active', action_steps: [] }).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
     setSaving(false)
     if (result.error) { console.error('[admin-targets] Target save failed:', result.error.message); toast.error('Could not save the target. Check admin table access.'); return }
     setTarget(result.data as TargetRow)
     toast.success(target ? 'Target updated.' : 'Target created.')
     await load()
+  }
+
+  const deleteTarget = async () => {
+    if (!supabase || !target || deleting) return
+    setDeleting(true)
+    try {
+      const { error } = await supabase.from('admin_targets').delete().eq('id', target.id)
+      if (error) throw error
+      setTarget(null)
+      setTitle('')
+      setGoal('')
+      setGoalOrders('')
+      setPeriod('monthly')
+      setCustomStart(dateInput(new Date()))
+      setCustomEnd(dateInput(new Date(Date.now() + 30 * dayMs)))
+      setConfirmDelete(false)
+      toast.success('Target deleted.')
+    } catch (error) {
+      console.error('[admin-targets] Active target delete failed:', error)
+      toast.error('Could not delete the active target. Check admin_targets access.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const makeRecommendations = (source: AdvisorSnapshot): Step[] => {
@@ -307,7 +339,8 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
 
       {target && <>
         <section className="target-progress-card" aria-labelledby="target-progress-title">
-          <div className="growth-heading"><div><span className="eyebrow">LIVE PROGRESS</span><h2 id="target-progress-title">{target.title}</h2><p>{new Date(target.start_date).toLocaleDateString()} – {new Date(target.end_date).toLocaleDateString()}</p></div><span className={`pace-pill ${onTrack ? 'on-track' : 'needs-push'}`}>{onTrack ? 'On Track' : 'Needs Push'}</span></div>
+          <div className="growth-heading"><div><span className="eyebrow">LIVE PROGRESS</span><h2 id="target-progress-title">{target.title}</h2><p>{new Date(target.start_date).toLocaleDateString()} – {new Date(target.end_date).toLocaleDateString()}</p></div><div className="target-header-controls"><span className={`pace-pill ${onTrack ? 'on-track' : 'needs-push'}`}>{onTrack ? 'On Track' : 'Needs Push'}</span><button type="button" className="delete-target-button" onClick={() => setConfirmDelete(true)} disabled={deleting || saving}>Delete Target</button></div></div>
+          {confirmDelete && <div className="target-delete-confirm" role="alertdialog" aria-label="Confirm target deletion"><p>Delete this active target and its saved steps permanently?</p><div><button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button><button type="button" className="confirm-delete-target" onClick={() => void deleteTarget()} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete permanently'}</button></div></div>}
           <div className="target-revenue-row"><strong>{money(achieved)}</strong><span>of {money(targetRevenue)}</span><b>{Math.round(completion)}%</b></div>
           <div className="target-progress-track" role="progressbar" aria-label="Revenue target progress" aria-valuenow={Math.round(completion)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${completion}%` }}/></div>
           <div className="target-milestones" aria-label="Revenue milestones">{[25, 50, 75, 100].map(value => <div key={value} className={milestone(value) ? 'reached' : ''}><i>{milestone(value) ? <Check size={12}/> : null}</i><span>{value}%</span></div>)}</div>

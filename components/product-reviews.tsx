@@ -283,14 +283,18 @@ export function AdminReviews({ isArabic }: { isArabic: boolean }) {
           {visible.map((review) => (
             <li key={review.id} className="admin-review-item">
               <div className="admin-review-body">
-                <div className="admin-review-meta">
-                  <strong>{review.customer_name}</strong>
-                  <StarRow value={review.rating} size={13} />
-                  <span className="rating">{review.rating}/5</span>
-                </div>
-                <div className="admin-review-product">
-                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" loading="lazy" decoding="async" /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
-                  <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
+                <div className="admin-review-heading">
+                  {productImage(review) ? <img src={productImage(review)} alt={productTitle(review)} className="admin-review-product-image" loading="lazy" decoding="async" width={56} height={56} /> : <span className="admin-review-product-image missing-product-image" role="img" aria-label={`${productTitle(review)} unavailable`} />}
+                  <div className="admin-review-heading-content">
+                    <div className="admin-review-meta">
+                      <strong>{review.customer_name}</strong>
+                      <StarRow value={review.rating} size={13} />
+                      <span className="rating">{review.rating}/5</span>
+                    </div>
+                    <div className="admin-review-product">
+                      <span className="product-category">{productTitle(review)} · {new Date(review.created_at).toLocaleString()}</span>
+                    </div>
+                  </div>
                 </div>
                 <p>{review.comment || <em>No comment</em>}</p>
               </div>

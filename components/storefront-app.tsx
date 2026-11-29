@@ -22,6 +22,7 @@ import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft,
 import { toast } from 'sonner'
 import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
 import { resolveImageUrl } from '@/lib/image-url'
+import { buyerIdentifier, isValidBuyerOrderStatus } from '@/lib/customer-identity'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 import { CUSTOMER_WISHLIST_STORAGE_KEY, loadCustomerWishlistIds, readGuestWishlistIds } from '@/lib/customer-wishlist'
 import {
@@ -152,8 +153,10 @@ function mapStorefrontProductRow(product: ProductRow, rating = 0): Product {
   }
 }
 
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id'
-const ADMIN_ORDER_COLUMNS_LEGACY = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,user_id'
+const ADMIN_ORDER_COLUMNS_LEGACY = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id,user_id'
+const ADMIN_ORDER_COLUMNS_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id'
+const ADMIN_ORDER_COLUMNS_LEGACY_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id'
 const PAYMENT_RECEIPT_MAX_BYTES = 4 * 1024 * 1024
 const PAYMENT_RECEIPT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
@@ -193,7 +196,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 }
 
 type CartItem = Product & { originalPrice: number; quantity: number; selectedColor: string; selected_color: string }
-type Order = { id: string; customer: string; email?: string; phone: string; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
+type Order = { id: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
 type OrderItemProduct = { title?: string; category?: string }
 type OrderItemRow = { product_id?: number | string | null; quantity: number; unit_price: number; color?: string | null; image_url?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
@@ -647,16 +650,32 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       window.clearTimeout(adminRefreshTimer.current)
       adminRefreshTimer.current = null
     }
+    const loadAllOrders = async (columns: string) => {
+      const rows: any[] = []
+      for (let from = 0; ; from += 1000) {
+        const result = await supabase.from('orders').select(columns).order('created_at', { ascending: false }).range(from, from + 999)
+        if (result.error) return { data: null, error: result.error }
+        rows.push(...(result.data ?? []))
+        if ((result.data ?? []).length < 1000) break
+      }
+      return { data: rows, error: null }
+    }
     const [productResult, initialOrderResult, orderItemsResult, publishedCount, couriersResult] = await Promise.all([
       loadAdminProductRows(),
-      supabase.from('orders').select(ADMIN_ORDER_COLUMNS).order('created_at', { ascending: false }),
+      loadAllOrders(ADMIN_ORDER_COLUMNS),
       supabase.from('order_items').select(ADMIN_ORDER_ITEMS_COLUMNS),
       supabase.from('products').select('id', { count: 'exact', head: true }),
       supabase.from('profiles').select('id, full_name, email, is_active').eq('role', 'courier').eq('is_active', true).order('full_name'),
     ])
     let orderResult = initialOrderResult
     if (orderResult.error && /payment_receipt_url/i.test(orderResult.error.message)) {
-      orderResult = await supabase.from('orders').select(ADMIN_ORDER_COLUMNS_LEGACY).order('created_at', { ascending: false })
+      orderResult = await loadAllOrders(ADMIN_ORDER_COLUMNS_LEGACY)
+    }
+    if (orderResult.error && /user_id/i.test(orderResult.error.message)) {
+      orderResult = await loadAllOrders(ADMIN_ORDER_COLUMNS_NO_USER)
+      if (orderResult.error && /payment_receipt_url/i.test(orderResult.error.message)) {
+        orderResult = await loadAllOrders(ADMIN_ORDER_COLUMNS_LEGACY_NO_USER)
+      }
     }
     const productRows = productResult.data ?? []
     const availableCouriers: Array<{ id: string; name: string; email?: string; is_active: boolean }> = (couriersResult.data ?? []).filter((courier: { is_active?: boolean }) => courier.is_active === true).map((courier: { id: string | number; full_name?: string | null; email?: string | null; is_active: boolean }) => ({ id: String(courier.id), name: courier.full_name || courier.email || String(courier.id), email: courier.email ?? undefined, is_active: courier.is_active }))
@@ -667,7 +686,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       ...order,
       order_items: orderItems.filter((item: any) => item.order_id === order.id),
     }))
-    const uniqueCustomers = new Set(orderRows.map((row: any) => `${row.customer_email ?? ''}|${row.customer_phone ?? ''}`).filter((key: string) => key !== '|')).size
+    const uniqueCustomers = new Set(orderRows.filter((row: any) => isValidBuyerOrderStatus(row.status)).map((row: any) => buyerIdentifier({ phone: row.customer_phone, userId: row.user_id, email: row.customer_email })).filter(Boolean)).size
 
     setMetrics({
       revenue: orderResult.error ? 0 : orderRows.reduce((sum: number, row: any) => sum + Number(row.total_amount ?? 0), 0),
@@ -680,7 +699,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     }
 
     if (!orderResult.error && orderResult.data) {
-      setOrders(orderRows.map((o: any) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), discountAmount: Number(o.discount_amount ?? 0), couponCode: o.coupon_code ?? null, total: Number(o.final_total ?? o.total_amount ?? 0), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, locationUrl: o.location_url ?? null, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, paymentReceiptUrl: o.payment_receipt_url ?? null, courierId: o.courier_id ?? null, courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`), itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''), itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null) })))
+      setOrders(orderRows.map((o: any) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, userId: o.user_id ?? null, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), discountAmount: Number(o.discount_amount ?? 0), couponCode: o.coupon_code ?? null, total: Number(o.final_total ?? o.total_amount ?? 0), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, locationUrl: o.location_url ?? null, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, paymentReceiptUrl: o.payment_receipt_url ?? null, courierId: o.courier_id ?? null, courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`), itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''), itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null) })))
       setAnalyticsData({ orders: orderRows.map((o: any) => ({ orderNumber: o.order_number, total: Number(o.total_amount ?? 0), status: o.status ?? 'Pending', createdAt: o.created_at, city: o.city ?? null, governorate: o.governorate ?? null })), items: orderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({ product: getOrderItemProduct(item.products)?.title ?? 'Product', category: getOrderItemProduct(item.products)?.category ?? 'Other', color: item.color ?? undefined, quantity: Number(item.quantity), revenue: Number(item.unit_price) * Number(item.quantity) }))) })
     }
   }
@@ -1690,9 +1709,9 @@ type CustomerSummary = { key: string; name: string; phone: string; address: stri
 function CustomerTable({ orders }: { orders: Order[] }) {
   const customers = useMemo(() => {
     const grouped = new Map<string, CustomerSummary>()
-    orders.forEach((order) => {
-      const key = `${order.phone.trim()}|${(order.email ?? '').trim().toLowerCase()}`
-      if (key === '|') return
+    orders.filter(order => isValidBuyerOrderStatus(order.status)).forEach((order) => {
+      const key = buyerIdentifier({ phone: order.phone, userId: order.userId, email: order.email })
+      if (!key) return
       const existing = grouped.get(key)
       const governorate = order.city?.split(',').slice(-1)[0]?.trim() ?? ''
       grouped.set(key, {

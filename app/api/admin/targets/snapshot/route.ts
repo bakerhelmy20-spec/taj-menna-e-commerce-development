@@ -1,4 +1,5 @@
 import { AdminApiError, errorResponse, requireAdmin } from '@/lib/supabase/admin'
+import { buyerIdentifier, isValidBuyerOrderStatus, normalizeBuyerPhone } from '@/lib/customer-identity'
 
 type Row = Record<string, unknown>
 
@@ -24,7 +25,6 @@ const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const key = (value: unknown) => text(value).toLowerCase()
 const isCancelled = (status: string) => ['cancelled', 'canceled'].includes(status)
-const isInvalid = (status: string) => isCancelled(status) || ['refunded', 'failed', 'void'].includes(status)
 const productRevenue = (order: Row) => {
   const subtotal = Number(order.subtotal_amount)
   const gross = order.subtotal_amount != null && Number.isFinite(subtotal) ? subtotal : number(order.total_amount) - number(order.shipping_fee)
@@ -54,8 +54,7 @@ export async function GET(request: Request) {
 
     const orderState = new Map(orders.map(order => [String(order.id), key(order.status)]))
     const cancelled = orders.filter(order => isCancelled(key(order.status))).length
-    const nonCancelledOrders = orders.filter(order => !isCancelled(key(order.status)))
-    const validOrders = orders.filter(order => !isInvalid(key(order.status)))
+    const validOrders = orders.filter(order => isValidBuyerOrderStatus(order.status))
     const validOrderIds = new Set(validOrders.map(order => String(order.id)))
     const periodOrders = validOrders.filter(order => {
       const created = new Date(String(order.created_at ?? '')).getTime()
@@ -70,23 +69,37 @@ export async function GET(request: Request) {
     const periodAov = periodOrders.length ? periodNetRevenue / periodOrders.length : 0
     const cancellationRate = orders.length ? cancelled / orders.length : 0
 
-    const customers = profiles.filter(profile => !['admin', 'staff', 'courier'].includes(key(profile.role)))
-    const orderCounts = new Map<string, number>()
-    const customerIds = new Map<string, string>()
+    const customers = profiles.filter(profile => key(profile.role) === 'customer')
+    const customerById = new Map<string, Row>()
+    const customerByPhone = new Map<string, Row>()
+    const customerByEmail = new Map<string, Row>()
     for (const customer of customers) {
       const id = text(customer.id)
-      if (id) {
-        if (text(customer.email)) customerIds.set(`email:${key(customer.email)}`, id)
-        if (text(customer.phone)) customerIds.set(`phone:${key(customer.phone).replace(/\D/g, '')}`, id)
+      const phone = normalizeBuyerPhone(customer.phone)
+      const email = key(customer.email)
+      if (id) customerById.set(id, customer)
+      if (phone && !customerByPhone.has(phone)) customerByPhone.set(phone, customer)
+      if (email && !customerByEmail.has(email)) customerByEmail.set(email, customer)
+    }
+    const profileOrderCounts = new Map<string, number>()
+    const buyerGroups = new Map<string, { orders: number; registered: boolean }>()
+    for (const order of validOrders) {
+      const phone = normalizeBuyerPhone(order.customer_phone)
+      const email = key(order.customer_email)
+      const profile = customerById.get(text(order.user_id)) ?? (phone ? customerByPhone.get(phone) : undefined) ?? (email ? customerByEmail.get(email) : undefined)
+      if (profile) {
+        const profileId = text(profile.id)
+        if (profileId) profileOrderCounts.set(profileId, (profileOrderCounts.get(profileId) ?? 0) + 1)
       }
+      const identifier = buyerIdentifier({ phone: order.customer_phone, userId: order.user_id, email: order.customer_email })
+      if (!identifier) continue
+      const current = buyerGroups.get(identifier) ?? { orders: 0, registered: false }
+      current.orders += 1
+      current.registered ||= Boolean(profile)
+      buyerGroups.set(identifier, current)
     }
-    for (const order of nonCancelledOrders) {
-      let id = text(order.user_id)
-      if (!id) id = customerIds.get(`email:${key(order.customer_email)}`) || customerIds.get(`phone:${key(order.customer_phone).replace(/\D/g, '')}`) || ''
-      if (id) orderCounts.set(id, (orderCounts.get(id) ?? 0) + 1)
-    }
-    const registeredNonBuyers = customers.filter(customer => !(orderCounts.get(text(customer.id)) ?? 0)).length
-    const activeBuyerCounts = customers.map(customer => orderCounts.get(text(customer.id)) ?? 0).filter(count => count > 0)
+    const buyers = [...buyerGroups.values()]
+    const registeredNonBuyers = customers.filter(customer => !(profileOrderCounts.get(text(customer.id)) ?? 0)).length
 
     const now = Date.now()
     const couponRows = coupons.map(coupon => {
@@ -128,7 +141,7 @@ export async function GET(request: Request) {
     const storeSettings = settings[0] ?? {}
 
     return Response.json({
-      customers: { registered: customers.length, activeBuyers: activeBuyerCounts.length, nonBuyers: registeredNonBuyers, oneTimeBuyers: activeBuyerCounts.filter(count => count === 1).length, repeatBuyers: activeBuyerCounts.filter(count => count >= 2).length },
+      customers: { registered: customers.length, totalBuyers: buyers.length, registeredBuyers: buyers.filter(buyer => buyer.registered).length, guestBuyers: buyers.filter(buyer => !buyer.registered).length, nonBuyers: registeredNonBuyers, oneTimeBuyers: buyers.filter(buyer => buyer.orders === 1).length, repeatBuyers: buyers.filter(buyer => buyer.orders >= 2).length },
       promotions: { activeCount: couponRows.filter(coupon => coupon.usable).length, expiredExhaustedCount: couponRows.filter(coupon => coupon.expired || coupon.exhausted).length, redemptions: couponRows.reduce((sum, coupon) => sum + coupon.uses, 0), topCoupon, underperformingCoupon, coupons: couponRows },
       catalog: { activeProducts: catalogProducts.filter(product => product.published).length, outOfStock: catalogProducts.filter(product => product.stock <= 0).length, lowStock: catalogProducts.filter(product => product.stock > 0 && product.stock <= 3).length, inventoryValue, interestProducts, products: catalogProducts },
       reviews: { approved: approvedReviews, pending: pendingReviews },

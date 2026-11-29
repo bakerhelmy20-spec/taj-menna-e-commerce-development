@@ -151,8 +151,8 @@ export async function GET(request: Request) {
       const demand = demandFor(String(item.product_id))
       demand.purchasedUnits += quantity
       const orderTime = new Date(String(ordersById.get(String(item.order_id))?.created_at ?? '')).getTime()
-      if (orderTime >= sevenDaysAgo) demand.purchasedUnits7d += quantity
-      if (orderTime >= thirtyDaysAgo) demand.purchasedUnits30d += quantity
+      if (orderTime >= sevenDaysAgo && orderTime <= now) demand.purchasedUnits7d += quantity
+      if (orderTime >= thirtyDaysAgo && orderTime <= now) demand.purchasedUnits30d += quantity
     }
     for (const item of wishlist) if (item.product_id != null) {
       const demand = demandFor(String(item.product_id))
@@ -202,7 +202,7 @@ export async function GET(request: Request) {
     const boughtTogether = [...pairCounts.entries()].map(([pair, orderCount]) => {
       const [first, second] = pair.split('|')
       return { first: { id: first, name: productName(productsById.get(first) ?? {}) }, second: { id: second, name: productName(productsById.get(second) ?? {}) }, orderCount }
-    }).sort((a, b) => b.orderCount - a.orderCount).slice(0, 5)
+    }).filter(pair => pair.orderCount >= 2).sort((a, b) => b.orderCount - a.orderCount).slice(0, 5)
     const approvedReviews = reviews.filter(review => review.is_approved === true).length
     const pendingReviews = reviews.length - approvedReviews
     const topCoupon = [...couponRows].sort((a, b) => b.uses - a.uses)[0] ?? null

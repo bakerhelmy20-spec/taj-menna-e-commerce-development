@@ -68,6 +68,28 @@ export async function GET(request: Request) {
     const periodNetRevenue = periodOrders.reduce((sum, order) => sum + productRevenue(order), 0)
     const periodAov = periodOrders.length ? periodNetRevenue / periodOrders.length : 0
     const cancellationRate = orders.length ? cancelled / orders.length : 0
+    const now = Date.now()
+    const ordersById = new Map(orders.map(order => [String(order.id), order]))
+    const geoMap = new Map<string, { city: string; governorate: string; validOrders: number; cancelledOrders: number; netRevenue: number }>()
+    for (const order of orders) {
+      const status = key(order.status)
+      if (!isValidBuyerOrderStatus(status) && !isCancelled(status)) continue
+      const city = text(order.shipping_city) || text(order.city) || 'Unspecified'
+      const governorate = text(order.governorate)
+      const id = `${city.toLowerCase()}|${governorate.toLowerCase()}`
+      const row = geoMap.get(id) ?? { city, governorate, validOrders: 0, cancelledOrders: 0, netRevenue: 0 }
+      if (isCancelled(status)) row.cancelledOrders += 1
+      else { row.validOrders += 1; row.netRevenue += productRevenue(order) }
+      geoMap.set(id, row)
+    }
+    const geoOrders = [...geoMap.values()].reduce((sum, row) => sum + row.validOrders + row.cancelledOrders, 0)
+    const geographic = [...geoMap.values()].map(row => {
+      const total = row.validOrders + row.cancelledOrders
+      const rate = total ? row.cancelledOrders / total : 0
+      const share = validOrders.length ? row.validOrders / validOrders.length : 0
+      const unusualCancellation = total >= 3 && rate >= 0.3 && (rate >= cancellationRate + 0.15 || rate >= 0.5)
+      return { ...row, cancellationRate: rate, orderShare: share, unusualCancellation }
+    }).sort((a, b) => b.netRevenue - a.netRevenue || b.validOrders - a.validOrders).slice(0, 8)
 
     const customers = profiles.filter(profile => key(profile.role) === 'customer')
     const customerById = new Map<string, Row>()
@@ -82,7 +104,7 @@ export async function GET(request: Request) {
       if (email && !customerByEmail.has(email)) customerByEmail.set(email, customer)
     }
     const profileOrderCounts = new Map<string, number>()
-    const buyerGroups = new Map<string, { orders: number; registered: boolean }>()
+    const buyerGroups = new Map<string, { orders: number; registered: boolean; dates: number[] }>()
     for (const order of validOrders) {
       const phone = normalizeBuyerPhone(order.customer_phone)
       const email = key(order.customer_email)
@@ -93,15 +115,19 @@ export async function GET(request: Request) {
       }
       const identifier = buyerIdentifier({ phone: order.customer_phone, userId: order.user_id, email: order.customer_email })
       if (!identifier) continue
-      const current = buyerGroups.get(identifier) ?? { orders: 0, registered: false }
+      const current = buyerGroups.get(identifier) ?? { orders: 0, registered: false, dates: [] }
       current.orders += 1
       current.registered ||= Boolean(profile)
+      const createdAt = new Date(String(order.created_at ?? '')).getTime()
+      if (Number.isFinite(createdAt)) current.dates.push(createdAt)
       buyerGroups.set(identifier, current)
     }
     const buyers = [...buyerGroups.values()]
     const registeredNonBuyers = customers.filter(customer => !(profileOrderCounts.get(text(customer.id)) ?? 0)).length
+    const repeatIntervals = buyers.filter(buyer => buyer.orders >= 2).map(buyer => buyer.dates.sort((a, b) => a - b)[1] - buyer.dates[0]).filter(interval => interval >= 0)
+    const averageRepeatWindowDays = repeatIntervals.length ? repeatIntervals.reduce((sum, interval) => sum + interval / 86_400_000, 0) / repeatIntervals.length : null
+    const oneTimePastReorderWindow = averageRepeatWindowDays == null || averageRepeatWindowDays <= 0 ? 0 : buyers.filter(buyer => buyer.orders === 1 && buyer.dates[0] != null && (now - buyer.dates[0]) / 86_400_000 >= averageRepeatWindowDays).length
 
-    const now = Date.now()
     const couponRows = coupons.map(coupon => {
       const uses = number(coupon.uses_count)
       const maximum = coupon.max_uses == null ? null : number(coupon.max_uses)
@@ -111,15 +137,34 @@ export async function GET(request: Request) {
       const active = coupon.is_active === true && !exhausted && !expired
       return { code: text(coupon.code) || 'Unnamed coupon', uses, maximum, expiresAt: coupon.expires_at ?? null, isActive: coupon.is_active === true, usable: active, exhausted, expired, minimumOrder: number(coupon.min_order_amount) }
     })
-    const productDemand = new Map<string, { purchasedUnits: number; wishlists: number; cartQuantity: number; approvedReviews: number; pendingReviews: number }>()
+    const productsById = new Map(products.map(product => [String(product.id), product]))
+    const productDemand = new Map<string, { purchasedUnits: number; purchasedUnits7d: number; purchasedUnits30d: number; wishlists: number; cartQuantity: number; cartValue: number; wishlistValue: number; approvedReviews: number; pendingReviews: number }>()
     const demandFor = (id: string) => {
-      const found = productDemand.get(id) ?? { purchasedUnits: 0, wishlists: 0, cartQuantity: 0, approvedReviews: 0, pendingReviews: 0 }
+      const found = productDemand.get(id) ?? { purchasedUnits: 0, purchasedUnits7d: 0, purchasedUnits30d: 0, wishlists: 0, cartQuantity: 0, cartValue: 0, wishlistValue: 0, approvedReviews: 0, pendingReviews: 0 }
       productDemand.set(id, found)
       return found
     }
-    for (const item of items) if (validOrderIds.has(String(item.order_id)) && item.product_id != null) demandFor(String(item.product_id)).purchasedUnits += Math.max(0, number(item.quantity))
-    for (const item of wishlist) if (item.product_id != null) demandFor(String(item.product_id)).wishlists += 1
-    for (const item of cart) if (item.product_id != null) demandFor(String(item.product_id)).cartQuantity += Math.max(0, number(item.quantity))
+    const sevenDaysAgo = now - 7 * 86_400_000
+    const thirtyDaysAgo = now - 30 * 86_400_000
+    for (const item of items) if (validOrderIds.has(String(item.order_id)) && item.product_id != null) {
+      const quantity = Math.max(0, number(item.quantity))
+      const demand = demandFor(String(item.product_id))
+      demand.purchasedUnits += quantity
+      const orderTime = new Date(String(ordersById.get(String(item.order_id))?.created_at ?? '')).getTime()
+      if (orderTime >= sevenDaysAgo) demand.purchasedUnits7d += quantity
+      if (orderTime >= thirtyDaysAgo) demand.purchasedUnits30d += quantity
+    }
+    for (const item of wishlist) if (item.product_id != null) {
+      const demand = demandFor(String(item.product_id))
+      demand.wishlists += 1
+      demand.wishlistValue += number(productsById.get(String(item.product_id))?.price)
+    }
+    for (const item of cart) if (item.product_id != null) {
+      const demand = demandFor(String(item.product_id))
+      const quantity = Math.max(0, number(item.quantity))
+      demand.cartQuantity += quantity
+      demand.cartValue += number(productsById.get(String(item.product_id))?.price) * quantity
+    }
     for (const review of reviews) if (review.product_id != null) {
       const demand = demandFor(String(review.product_id))
       if (review.is_approved === true) demand.approvedReviews += 1
@@ -130,10 +175,34 @@ export async function GET(request: Request) {
       const demand = demandFor(id)
       return { id, name: productName(product), price: number(product.price), stock: number(product.stock), published: product.is_published !== false, ...demand }
     })
-    const interestProducts = catalogProducts.filter(product => product.purchasedUnits === 0 && (product.wishlists > 0 || product.cartQuantity > 0))
-      .sort((a, b) => (b.wishlists + b.cartQuantity) - (a.wishlists + a.cartQuantity) || a.name.localeCompare(b.name))
+    const interestProducts = catalogProducts.filter(product => product.wishlists > 0 || product.cartQuantity > 0)
+      .sort((a, b) => (b.wishlistValue + b.cartValue) - (a.wishlistValue + a.cartValue) || (b.wishlists + b.cartQuantity) - (a.wishlists + a.cartQuantity) || a.name.localeCompare(b.name))
       .slice(0, 5)
     const inventoryValue = catalogProducts.reduce((sum, product) => sum + product.price * Math.max(0, product.stock), 0)
+    const cartValue = catalogProducts.reduce((sum, product) => sum + product.cartValue, 0)
+    const wishlistValue = catalogProducts.reduce((sum, product) => sum + product.wishlistValue, 0)
+    const slowStock = catalogProducts.filter(product => product.stock > 0 && product.purchasedUnits30d === 0).map(product => ({ id: product.id, name: product.name, stock: product.stock, price: product.price, capital: product.stock * product.price })).sort((a, b) => b.capital - a.capital)
+    const slowStockValue = slowStock.reduce((sum, product) => sum + product.capital, 0)
+    const stockoutRunway = catalogProducts.filter(product => product.stock > 0 && product.purchasedUnits7d > 0).map(product => ({ id: product.id, name: product.name, stock: product.stock, unitsSold7d: product.purchasedUnits7d, daysToStockout: product.stock / (product.purchasedUnits7d / 7), runsOutBeforeTarget: product.stock / (product.purchasedUnits7d / 7) < Math.max(0, (endTime - now) / 86_400_000) })).sort((a, b) => a.daysToStockout - b.daysToStockout).slice(0, 8)
+    const orderItemsByOrder = new Map<string, string[]>()
+    for (const item of items) if (validOrderIds.has(String(item.order_id)) && item.product_id != null) {
+      const list = orderItemsByOrder.get(String(item.order_id)) ?? []
+      const productId = String(item.product_id)
+      if (!list.includes(productId)) list.push(productId)
+      orderItemsByOrder.set(String(item.order_id), list)
+    }
+    const pairCounts = new Map<string, number>()
+    for (const productIds of orderItemsByOrder.values()) {
+      const sortedIds = [...productIds].sort()
+      for (let first = 0; first < sortedIds.length; first += 1) for (let second = first + 1; second < sortedIds.length; second += 1) {
+        const pairKey = `${sortedIds[first]}|${sortedIds[second]}`
+        pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1)
+      }
+    }
+    const boughtTogether = [...pairCounts.entries()].map(([pair, orderCount]) => {
+      const [first, second] = pair.split('|')
+      return { first: { id: first, name: productName(productsById.get(first) ?? {}) }, second: { id: second, name: productName(productsById.get(second) ?? {}) }, orderCount }
+    }).sort((a, b) => b.orderCount - a.orderCount).slice(0, 5)
     const approvedReviews = reviews.filter(review => review.is_approved === true).length
     const pendingReviews = reviews.length - approvedReviews
     const topCoupon = [...couponRows].sort((a, b) => b.uses - a.uses)[0] ?? null
@@ -141,9 +210,10 @@ export async function GET(request: Request) {
     const storeSettings = settings[0] ?? {}
 
     return Response.json({
-      customers: { registered: customers.length, totalBuyers: buyers.length, registeredBuyers: buyers.filter(buyer => buyer.registered).length, guestBuyers: buyers.filter(buyer => !buyer.registered).length, nonBuyers: registeredNonBuyers, oneTimeBuyers: buyers.filter(buyer => buyer.orders === 1).length, repeatBuyers: buyers.filter(buyer => buyer.orders >= 2).length },
+      customers: { registered: customers.length, totalBuyers: buyers.length, registeredBuyers: buyers.filter(buyer => buyer.registered).length, guestBuyers: buyers.filter(buyer => !buyer.registered).length, nonBuyers: registeredNonBuyers, oneTimeBuyers: buyers.filter(buyer => buyer.orders === 1).length, repeatBuyers: buyers.filter(buyer => buyer.orders >= 2).length, averageRepeatWindowDays, oneTimePastReorderWindow },
       promotions: { activeCount: couponRows.filter(coupon => coupon.usable).length, expiredExhaustedCount: couponRows.filter(coupon => coupon.expired || coupon.exhausted).length, redemptions: couponRows.reduce((sum, coupon) => sum + coupon.uses, 0), topCoupon, underperformingCoupon, coupons: couponRows },
-      catalog: { activeProducts: catalogProducts.filter(product => product.published).length, outOfStock: catalogProducts.filter(product => product.stock <= 0).length, lowStock: catalogProducts.filter(product => product.stock > 0 && product.stock <= 3).length, inventoryValue, interestProducts, products: catalogProducts },
+      catalog: { activeProducts: catalogProducts.filter(product => product.published).length, outOfStock: catalogProducts.filter(product => product.stock <= 0).length, lowStock: catalogProducts.filter(product => product.stock > 0 && product.stock <= 3).length, inventoryValue, cartValue, wishlistValue, interestProducts, slowStock, slowStockValue, stockoutRunway, boughtTogether, products: catalogProducts },
+      geography: { orderCount: geoOrders, cities: geographic },
       reviews: { approved: approvedReviews, pending: pendingReviews },
       revenue: { validOrders: validOrders.length, cancelledOrders: cancelled, cancellationRate, netProductRevenue, confirmedDeliveredRevenue, inTransitPendingRevenue, otherRevenue: Math.max(0, netProductRevenue - confirmedDeliveredRevenue - inTransitPendingRevenue), period: { orders: periodOrders.length, netRevenue: periodNetRevenue, aov: periodAov }, shippingCost: number(storeSettings.shipping_cost) },
       orders: { total: orders.length, statusCounts: [...orderState.values()].reduce<Record<string, number>>((counts, status) => { counts[status || 'unknown'] = (counts[status || 'unknown'] ?? 0) + 1; return counts }, {}) },

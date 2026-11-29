@@ -10,20 +10,33 @@ type PeriodType = 'weekly' | 'monthly' | 'custom'
 type Step = { id: string; title: string; detail: string; reason: string; href: string; completed: boolean; source: 'advisor' | 'manual' }
 type TargetRow = { id: string; title: string; target_revenue: number; target_orders: number | null; period_type: PeriodType; start_date: string; end_date: string; status: 'active' | 'completed' | 'archived'; action_steps: unknown }
 type CouponInsight = { code: string; uses: number; maximum: number | null; expiresAt: string | null; isActive: boolean; usable: boolean; exhausted: boolean; expired: boolean; minimumOrder: number }
-type ProductInsight = { id: string; name: string; price: number; stock: number; published: boolean; purchasedUnits: number; wishlists: number; cartQuantity: number; approvedReviews: number; pendingReviews: number }
+type ProductInsight = { id: string; name: string; price: number; stock: number; published: boolean; purchasedUnits: number; purchasedUnits7d: number; purchasedUnits30d: number; wishlists: number; cartQuantity: number; cartValue: number; wishlistValue: number; approvedReviews: number; pendingReviews: number }
+type PlanningSettings = { costMode: 'percent' | 'per_order'; cogsPercent: number | null; averageOrderCost: number | null; desiredProfit: number | null; minimumMargin: number | null }
+type GeographicInsight = { city: string; governorate: string; validOrders: number; cancelledOrders: number; netRevenue: number; cancellationRate: number; orderShare: number; unusualCancellation: boolean }
+type BundleInsight = { first: { id: string; name: string }; second: { id: string; name: string }; orderCount: number }
+type SlowStockInsight = { id: string; name: string; stock: number; price: number; capital: number }
+type StockoutInsight = { id: string; name: string; stock: number; unitsSold7d: number; daysToStockout: number; runsOutBeforeTarget: boolean }
 type AdvisorSnapshot = {
-  customers: { registered: number; totalBuyers: number; registeredBuyers: number; guestBuyers: number; nonBuyers: number; oneTimeBuyers: number; repeatBuyers: number }
+  customers: { registered: number; totalBuyers: number; registeredBuyers: number; guestBuyers: number; nonBuyers: number; oneTimeBuyers: number; repeatBuyers: number; averageRepeatWindowDays: number | null; oneTimePastReorderWindow: number }
   promotions: { activeCount: number; expiredExhaustedCount: number; redemptions: number; topCoupon: CouponInsight | null; underperformingCoupon: CouponInsight | null; coupons: CouponInsight[] }
-  catalog: { activeProducts: number; outOfStock: number; lowStock: number; inventoryValue: number; interestProducts: ProductInsight[]; products: ProductInsight[] }
+  catalog: { activeProducts: number; outOfStock: number; lowStock: number; inventoryValue: number; cartValue: number; wishlistValue: number; interestProducts: ProductInsight[]; slowStock: SlowStockInsight[]; slowStockValue: number; stockoutRunway: StockoutInsight[]; boughtTogether: BundleInsight[]; products: ProductInsight[] }
   reviews: { approved: number; pending: number }
   revenue: { validOrders: number; cancelledOrders: number; cancellationRate: number; netProductRevenue: number; confirmedDeliveredRevenue: number; inTransitPendingRevenue: number; otherRevenue: number; period: { orders: number; netRevenue: number; aov: number }; shippingCost: number }
   orders: { total: number; statusCounts: Record<string, number> }
+  geography: { orderCount: number; cities: GeographicInsight[] }
 }
 
 const dateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0
 const dayMs = 86_400_000
 const asSteps = (value: unknown): Step[] => Array.isArray(value) ? value.filter((step): step is Step => Boolean(step && typeof step === 'object' && typeof (step as Step).id === 'string' && typeof (step as Step).title === 'string')).map(step => ({ ...step, completed: step.completed === true })) : []
+const defaultPlanning = (): PlanningSettings => ({ costMode: 'percent', cogsPercent: null, averageOrderCost: null, desiredProfit: null, minimumMargin: null })
+const planningFrom = (value: unknown): PlanningSettings => {
+  const config = Array.isArray(value) ? value.find(step => step && typeof step === 'object' && (step as { kind?: unknown }).kind === 'planning_settings') as Partial<PlanningSettings> | undefined : undefined
+  if (!config) return defaultPlanning()
+  const cleanNumber = (input: unknown, min: number, max = Number.POSITIVE_INFINITY) => typeof input === 'number' && Number.isFinite(input) && input >= min && input <= max ? input : null
+  return { costMode: config.costMode === 'per_order' ? 'per_order' : 'percent', cogsPercent: cleanNumber(config.cogsPercent, 0, 100), averageOrderCost: cleanNumber(config.averageOrderCost, 0), desiredProfit: cleanNumber(config.desiredProfit, 0), minimumMargin: cleanNumber(config.minimumMargin, 0, 100) }
+}
 const stepTabs = ['Products', 'Orders', 'Customers', 'Coupons', 'Reviews', 'Analytics', 'Settings']
 
 function stepDestination(step: Pick<Step, 'href' | 'title' | 'detail'>) {
@@ -57,6 +70,10 @@ function normalizeSteps(value: unknown) {
   })
 }
 
+function packActionSteps(steps: unknown, planning: PlanningSettings) {
+  return [...normalizeSteps(steps), { kind: 'planning_settings', ...planning }]
+}
+
 function periodBounds(type: PeriodType) {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -88,6 +105,9 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
   const [period, setPeriod] = useState<PeriodType>('monthly')
   const [customStart, setCustomStart] = useState(dateInput(new Date()))
   const [customEnd, setCustomEnd] = useState(dateInput(new Date(Date.now() + 30 * dayMs)))
+  const [planning, setPlanning] = useState<PlanningSettings>(defaultPlanning)
+  const [aovLiftPercent, setAovLiftPercent] = useState(15)
+  const [simulatedCancellationPercent, setSimulatedCancellationPercent] = useState<number | null>(null)
   const [manualStep, setManualStep] = useState('')
   const [loadError, setLoadError] = useState('')
 
@@ -103,9 +123,11 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
       return null
     }
     const row = targetResult.data as TargetRow | null
-    const loadedSteps = row ? normalizeSteps(row.action_steps) : []
+    const loadedPlanning = row ? planningFrom(row.action_steps) : defaultPlanning()
+    const loadedSteps = row ? packActionSteps(row.action_steps, loadedPlanning) : []
+    setPlanning(loadedPlanning)
     setTarget(row ? { ...row, action_steps: loadedSteps } : null)
-    if (row && JSON.stringify(asSteps(row.action_steps)) !== JSON.stringify(loadedSteps)) {
+    if (row && JSON.stringify(row.action_steps ?? []) !== JSON.stringify(loadedSteps)) {
       const { error } = await supabase.from('admin_targets').update({ action_steps: loadedSteps, updated_at: new Date().toISOString() }).eq('id', row.id)
       if (error) console.warn('[admin-targets] Legacy advisor destinations could not be normalized:', error.message)
     }
@@ -123,6 +145,7 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
       setPeriod('monthly')
       setCustomStart(dateInput(new Date()))
       setCustomEnd(dateInput(new Date(Date.now() + 30 * dayMs)))
+      setPlanning(defaultPlanning())
     }
     const selectedBounds = row
       ? { start: new Date(row.start_date), end: new Date(row.end_date) }
@@ -188,10 +211,36 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
   const currentDaily = achieved / elapsedDays
   const onTrack = remaining === 0 || currentDaily >= requiredDaily
   const steps = asSteps(target?.action_steps)
+  const hasCostEstimate = planning.costMode === 'percent' ? planning.cogsPercent != null : planning.averageOrderCost != null
+  const estimatedCost = snapshot && hasCostEstimate
+    ? planning.costMode === 'percent' ? achieved * (planning.cogsPercent ?? 0) / 100 : snapshot.revenue.period.orders * (planning.averageOrderCost ?? 0)
+    : null
+  const estimatedProfit = estimatedCost == null ? null : achieved - estimatedCost
+  const actualProfitMargin = achieved > 0 && estimatedProfit != null ? estimatedProfit / achieved * 100 : null
+  const projectedAcceptedOrders = aov > 0 ? Math.max(Math.ceil(targetRevenue / aov), target?.target_orders ?? 0) : target?.target_orders ?? null
+  const projectedCost = hasCostEstimate && projectedAcceptedOrders != null
+    ? planning.costMode === 'percent' ? targetRevenue * (planning.cogsPercent ?? 0) / 100 : projectedAcceptedOrders * (planning.averageOrderCost ?? 0)
+    : null
+  const projectedProfit = projectedCost == null ? null : targetRevenue - projectedCost
+  const projectedProfitMargin = targetRevenue > 0 && projectedProfit != null ? projectedProfit / targetRevenue * 100 : null
+  const profitTargetMiss = projectedProfit != null && planning.desiredProfit != null && projectedProfit < planning.desiredProfit
+  const marginTargetMiss = projectedProfitMargin != null && planning.minimumMargin != null && projectedProfitMargin < planning.minimumMargin
+  const profitVerdict = projectedProfit == null ? 'inputs' : projectedProfit < 0 || (planning.minimumMargin != null && projectedProfitMargin != null && projectedProfitMargin < planning.minimumMargin - 5) || (planning.desiredProfit != null && projectedProfit < planning.desiredProfit * 0.7) ? 'low' : profitTargetMiss || marginTargetMiss ? 'tight' : 'healthy'
+  const simulatorCancellationRate = (simulatedCancellationPercent ?? cancellationRate * 100) / 100
+  const simulatedAov = aov * (1 + aovLiftPercent / 100)
+  const simulatedRevenueAcceptedOrders = simulatedAov > 0 ? Math.ceil(remaining / simulatedAov) : null
+  const simulatorProfitGap = Math.max(0, (planning.desiredProfit ?? 0) - (estimatedProfit ?? 0), targetRevenue * (planning.minimumMargin ?? 0) / 100 - (estimatedProfit ?? 0))
+  const simulatedProfitPerOrder = planning.costMode === 'percent' && planning.cogsPercent != null
+    ? simulatedAov * (1 - planning.cogsPercent / 100)
+    : planning.costMode === 'per_order' && planning.averageOrderCost != null ? simulatedAov - planning.averageOrderCost : null
+  const simulatedProfitOrders = simulatedProfitPerOrder != null && simulatedProfitPerOrder > 0 ? Math.ceil(simulatorProfitGap / simulatedProfitPerOrder) : null
+  const simulatedAcceptedOrders = simulatedRevenueAcceptedOrders == null ? null : Math.max(simulatedRevenueAcceptedOrders, simulatedProfitOrders ?? 0)
+  const simulatedAttemptOrders = simulatedAcceptedOrders == null ? null : Math.ceil(simulatedAcceptedOrders / Math.max(0.01, 1 - simulatorCancellationRate))
+  const baselineAttemptOrders = simulatedRevenueAcceptedOrders == null ? ordersNeeded : Math.ceil(Math.max(simulatedRevenueAcceptedOrders, simulatedProfitOrders ?? 0) / Math.max(0.01, 1 - cancellationRate))
 
   const updateSteps = async (nextSteps: Step[]) => {
     if (!target || !supabase) return
-    const normalized = normalizeSteps(nextSteps)
+    const normalized = packActionSteps(nextSteps, planning)
     const { error } = await supabase.from('admin_targets').update({ action_steps: normalized, updated_at: new Date().toISOString() }).eq('id', target.id)
     if (error) { toast.error('Could not save advisor steps.'); return }
     setTarget({ ...target, action_steps: normalized })
@@ -202,13 +251,27 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
     if (!supabase) return
     const revenue = Number(goal)
     if (!title.trim() || !Number.isFinite(revenue) || revenue <= 0) { toast.error('Enter a title and a revenue target above zero.'); return }
+    if (planning.costMode === 'percent' && planning.cogsPercent != null && (planning.cogsPercent < 0 || planning.cogsPercent > 100)) { toast.error('Estimated product cost percentage must be between 0 and 100.'); return }
+    if (planning.costMode === 'per_order' && planning.averageOrderCost != null && planning.averageOrderCost < 0) { toast.error('Average product cost per order must be zero or more.'); return }
+    if (planning.minimumMargin != null && (planning.minimumMargin < 0 || planning.minimumMargin > 100)) { toast.error('Minimum profit margin must be between 0 and 100.'); return }
+    if (planning.desiredProfit != null && planning.desiredProfit < 0) { toast.error('Desired profit target must be zero or more.'); return }
     const selectedBounds = period === 'custom' ? { start: new Date(`${customStart}T00:00:00`), end: new Date(`${customEnd}T23:59:59.999`) } : periodBounds(period)
     if (!Number.isFinite(selectedBounds.start.getTime()) || !Number.isFinite(selectedBounds.end.getTime()) || selectedBounds.end < selectedBounds.start) { toast.error('Choose a valid target date range.'); return }
     setSaving(true)
     const fields = { title: title.trim(), target_revenue: revenue, target_orders: goalOrders.trim() ? Math.max(1, Math.floor(Number(goalOrders))) : null, period_type: period, start_date: selectedBounds.start.toISOString(), end_date: selectedBounds.end.toISOString() }
-    const result = target
-      ? await supabase.from('admin_targets').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', target.id).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
-      : await supabase.from('admin_targets').insert({ ...fields, status: 'active', action_steps: [] }).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
+    let result
+    if (target) {
+      const latestSteps = await supabase.from('admin_targets').select('action_steps').eq('id', target.id).single()
+      if (latestSteps.error) {
+        setSaving(false)
+        toast.error('Could not verify the saved advisor steps. The target was not changed.')
+        return
+      }
+      const actionSteps = packActionSteps(latestSteps.data.action_steps, planning)
+      result = await supabase.from('admin_targets').update({ ...fields, action_steps: actionSteps, updated_at: new Date().toISOString() }).eq('id', target.id).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
+    } else {
+      result = await supabase.from('admin_targets').insert({ ...fields, status: 'active', action_steps: packActionSteps([], planning) }).select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').single()
+    }
     setSaving(false)
     if (result.error) { console.error('[admin-targets] Target save failed:', result.error.message); toast.error('Could not save the target. Check admin table access.'); return }
     setTarget(result.data as TargetRow)
@@ -229,6 +292,7 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
       setPeriod('monthly')
       setCustomStart(dateInput(new Date()))
       setCustomEnd(dateInput(new Date(Date.now() + 30 * dayMs)))
+      setPlanning(defaultPlanning())
       setConfirmDelete(false)
       toast.success('Target deleted.')
     } catch (error) {
@@ -245,6 +309,9 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
     const baseNeeded = sourceAov > 0 ? Math.ceil(sourceRemaining / sourceAov) : 0
     const sourceOrdersNeeded = Math.ceil(baseNeeded / Math.max(0.01, 1 - source.revenue.cancellationRate))
     const sourceAdjustedNeeded = sourceAov > 0 ? sourceOrdersNeeded : null
+    const sourceHasCost = planning.costMode === 'percent' ? planning.cogsPercent != null : planning.averageOrderCost != null
+    const sourceCost = planning.costMode === 'percent' ? targetRevenue * (planning.cogsPercent ?? 0) / 100 : Math.max(1, Math.ceil(targetRevenue / Math.max(1, sourceAov))) * (planning.averageOrderCost ?? 0)
+    const sourceMargin = targetRevenue > 0 && sourceHasCost ? (targetRevenue - sourceCost) / targetRevenue * 100 : null
     const products = source.catalog.products
     const recentOrderCount = source.revenue.validOrders
     const basis = `Based on ${source.revenue.validOrders} valid store orders`
@@ -284,6 +351,15 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
     if (source.catalog.inventoryValue < sourceRemaining) generated.push({ id: 'inventory-capacity', title: 'Protect target capacity by replenishing inventory', detail: `In-stock retail value is ${money(source.catalog.inventoryValue)}, ${money(inventoryGap)} below the remaining target gap of ${money(sourceRemaining)}. Prioritize replenishment before increasing promotion.`, reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at 1–3 units`, href: '/admin/products', completed: false, source: 'advisor' })
     if (source.revenue.cancellationRate > 0) generated.push({ id: 'cancellation-adjusted-orders', title: 'Plan for cancellations in the remaining order goal', detail: `${(source.revenue.cancellationRate * 100).toFixed(1)}% of ${source.orders.total} orders were cancelled. Net product revenue is ${money(source.revenue.netProductRevenue)}; confirmed/delivered is ${money(source.revenue.confirmedDeliveredRevenue)} and pending/in-transit is ${money(source.revenue.inTransitPendingRevenue)}. Plan for ${sourceAdjustedNeeded ?? 'an order goal once period AOV is available'} after cancellation adjustment.`, reason: `${source.revenue.cancelledOrders} cancelled orders`, href: '/admin/orders', completed: false, source: 'advisor' })
     if (generated.length === 0) generated.push({ id: 'review-orders', title: 'Review recent orders and choose one product to feature', detail: `There are ${recentOrderCount} valid orders and not enough product activity to identify a clear bestseller yet. Review order detail and keep campaign spend focused.`, reason: basis, href: '/admin/orders', completed: false, source: 'advisor' })
+    const bundle = source.catalog.boughtTogether[0]
+    if (bundle) generated.push({ id: `bundle-${bundle.first.id}-${bundle.second.id}`, title: `Test a ${bundle.first.name} + ${bundle.second.name} bundle`, detail: `These products appeared together in ${bundle.orderCount} valid orders. Create a paired offer and track basket value.`, reason: `${bundle.orderCount} multi-item orders`, href: '/admin/coupons', completed: false, source: 'advisor' })
+    if (source.catalog.slowStock.length) generated.push({ id: 'slow-stock-capital', title: `Release ${money(source.catalog.slowStockValue)} tied in slow stock`, detail: `${source.catalog.slowStock.slice(0, 3).map(product => `${product.name} (${product.stock} units)`).join(', ')} have stock but no sales in the last 30 days. Feature them in a targeted clearance or bundle.`, reason: `${source.catalog.slowStock.length} products · ${money(source.catalog.slowStockValue)} retail value`, href: '/admin/products', completed: false, source: 'advisor' })
+    const runway = source.catalog.stockoutRunway.find(product => product.runsOutBeforeTarget)
+    if (runway) generated.push({ id: `runway-${runway.id}`, title: `Restock ${runway.name} before the target ends`, detail: `At ${runway.unitsSold7d} units sold in 7 days, ${runway.stock} units cover about ${runway.daysToStockout} days.`, reason: 'Recent weekly sales velocity', href: '/admin/products', completed: false, source: 'advisor' })
+    const weakCity = source.geography.cities.find(city => city.unusualCancellation)
+    if (weakCity) generated.push({ id: `geo-cancel-${weakCity.city}`, title: `Review COD confirmation in ${weakCity.city}`, detail: `${(weakCity.cancellationRate * 100).toFixed(1)}% of ${weakCity.validOrders + weakCity.cancelledOrders} orders were cancelled. Confirm COD orders before dispatch.`, reason: `${weakCity.cancelledOrders} cancelled orders`, href: '/admin/orders', completed: false, source: 'advisor' })
+    if (source.customers.oneTimePastReorderWindow > 0 && source.customers.averageRepeatWindowDays != null) generated.push({ id: 'overdue-repeat-window', title: `Follow up with ${source.customers.oneTimePastReorderWindow} overdue one-time buyers`, detail: `Repeat buyers reorder after an average of ${source.customers.averageRepeatWindowDays} days. Send a relevant WhatsApp reminder or loyalty offer.`, reason: `Average repeat interval: ${source.customers.averageRepeatWindowDays} days`, href: '/admin/customers', completed: false, source: 'advisor' })
+    if (sourceMargin != null && planning.minimumMargin != null && sourceMargin < planning.minimumMargin) generated.push({ id: 'profit-margin-optimization', title: 'Protect the target margin before increasing promotion', detail: `Estimated projected margin is ${sourceMargin.toFixed(1)}%, below your ${planning.minimumMargin}% minimum. Reduce coupon depth, lift AOV with bundles, or review product costs and pricing.`, reason: 'Saved target cost and profit assumptions', href: '/admin/coupons', completed: false, source: 'advisor' })
     return generated
   }
 
@@ -322,6 +398,13 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
           <label>Optional order target<input type="number" min="1" step="1" value={goalOrders} onChange={event => setGoalOrders(event.target.value)} placeholder="Orders" /></label>
           <label>Period<select value={period} onChange={event => setPeriod(event.target.value as PeriodType)}><option value="weekly">This Week</option><option value="monthly">This Month</option><option value="custom">Custom Dates</option></select></label>
           {period === 'custom' && <><label>Start date<input type="date" value={customStart} onChange={event => setCustomStart(event.target.value)} required /></label><label>End date<input type="date" value={customEnd} onChange={event => setCustomEnd(event.target.value)} required /></label></>}
+          <div className="planning-inputs">
+            <label>Product cost model<select value={planning.costMode} onChange={event => setPlanning(current => ({ ...current, costMode: event.target.value as PlanningSettings['costMode'] }))}><option value="percent">COGS as % of net sales</option><option value="per_order">Average product cost per order</option></select></label>
+            {planning.costMode === 'percent' ? <label>Estimated product cost (%)<input type="number" min="0" max="100" step="0.1" value={planning.cogsPercent ?? ''} onChange={event => setPlanning(current => ({ ...current, cogsPercent: event.target.value === '' ? null : Number(event.target.value) }))} placeholder="e.g. 60" /></label> : <label>Average product cost / order (EGP)<input type="number" min="0" step="0.01" value={planning.averageOrderCost ?? ''} onChange={event => setPlanning(current => ({ ...current, averageOrderCost: event.target.value === '' ? null : Number(event.target.value) }))} placeholder="e.g. 450" /></label>}
+            <label>Desired net profit (EGP)<input type="number" min="0" step="0.01" value={planning.desiredProfit ?? ''} onChange={event => setPlanning(current => ({ ...current, desiredProfit: event.target.value === '' ? null : Number(event.target.value) }))} placeholder="Optional target" /></label>
+            <label>Minimum profit margin (%)<input type="number" min="0" max="100" step="0.1" value={planning.minimumMargin ?? ''} onChange={event => setPlanning(current => ({ ...current, minimumMargin: event.target.value === '' ? null : Number(event.target.value) }))} placeholder="e.g. 30" /></label>
+          </div>
+          <p className="planning-save-note">Cost and profit assumptions are saved with this target.</p>
           <button className="dark-button target-save" type="submit" disabled={saving || loading}>{saving ? 'Saving…' : target ? 'Update Active Target' : 'Create Active Target'}</button>
         </form>
         {loadError && <p className="target-error" role="alert">{loadError}</p>}
@@ -335,6 +418,13 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
           <article className="intelligence-panel"><h3>Catalog & Demand</h3><div className="intelligence-stats"><div><span>Active products</span><strong>{snapshot?.catalog.activeProducts ?? '—'}</strong></div><div><span>Out of stock</span><strong>{snapshot?.catalog.outOfStock ?? '—'}</strong></div><div><span>Low stock · 1–3</span><strong>{snapshot?.catalog.lowStock ?? '—'}</strong></div><div><span>Retail inventory value</span><strong>{snapshot ? money(snapshot.catalog.inventoryValue) : '—'}</strong></div></div>{snapshot?.catalog.interestProducts.length ? <p className="intelligence-note">Interest without purchases: {snapshot.catalog.interestProducts.slice(0, 3).map(product => `${product.name} (${product.wishlists} saves / ${product.cartQuantity} cart units)`).join(' · ')}</p> : <p className="intelligence-note">{snapshot ? 'No wishlist or cart interest without purchases' : 'Loading snapshot'}</p>}</article>
           <article className="intelligence-panel"><h3>Reviews & Trust</h3><div className="intelligence-stats"><div><span>Approved reviews</span><strong>{snapshot?.reviews.approved ?? '—'}</strong></div><div><span>Pending moderation</span><strong>{snapshot?.reviews.pending ?? '—'}</strong></div></div><p className="intelligence-note">Net product revenue: {snapshot ? money(snapshot.revenue.netProductRevenue) : '—'} · Cancellation rate: {snapshot ? `${(snapshot.revenue.cancellationRate * 100).toFixed(1)}%` : '—'}</p><p className="intelligence-note">Confirmed / delivered: {snapshot ? money(snapshot.revenue.confirmedDeliveredRevenue) : '—'} · Pending / in transit: {snapshot ? money(snapshot.revenue.inTransitPendingRevenue) : '—'}</p></article>
         </div>
+      </section>
+
+      <section className="decision-intelligence" aria-label="Geographic and demand intelligence">
+        <article className="decision-panel"><span className="eyebrow">DELIVERY INTELLIGENCE</span><h3>City performance</h3>{snapshot?.geography.cities.length ? <div className="decision-list">{snapshot.geography.cities.slice(0, 5).map(city => <div key={`${city.governorate}-${city.city}`}><strong>{city.city}{city.governorate ? `, ${city.governorate}` : ''}</strong><span>{money(city.netRevenue)} · {city.orderShare.toFixed(1)}% share · {city.cancellationRate.toFixed(1)}% cancelled{city.unusualCancellation ? ' · Review COD confirmation' : ''}</span></div>)}</div> : <p className="decision-empty">{snapshot ? 'No city data on orders yet.' : 'Loading city metrics.'}</p>}</article>
+        <article className="decision-panel"><span className="eyebrow">UNCONVERTED DEMAND</span><h3>Cart and wishlist value</h3><div className="demand-total"><div><span>Cart value</span><strong>{snapshot ? money(snapshot.catalog.cartValue) : '—'}</strong></div><div><span>Wishlist value</span><strong>{snapshot ? money(snapshot.catalog.wishlistValue) : '—'}</strong></div></div>{snapshot?.catalog.interestProducts.length ? <div className="decision-list">{snapshot.catalog.interestProducts.slice(0, 3).map(product => <div key={product.id}><strong>{product.name}</strong><span>{money(product.cartValue + product.wishlistValue)} interest value · {product.cartQuantity} cart units · {product.wishlists} saves</span></div>)}</div> : <p className="decision-empty">No recorded cart or wishlist interest.</p>}</article>
+        <article className="decision-panel"><span className="eyebrow">CAPITAL & STOCK</span><h3>Slow stock and runway</h3><p className="decision-summary">{snapshot ? `${money(snapshot.catalog.slowStockValue)} tied in ${snapshot.catalog.slowStock.length} products with no sales in 30 days.` : 'Loading stock metrics.'}</p>{snapshot?.catalog.stockoutRunway.length ? <div className="decision-list">{snapshot.catalog.stockoutRunway.slice(0, 4).map(product => <div key={product.id}><strong>{product.name}</strong><span>{product.stock} units · {product.daysToStockout} days runway{product.runsOutBeforeTarget ? ' · Restock before target ends' : ''}</span></div>)}</div> : <p className="decision-empty">No top sellers have a measurable stockout runway.</p>}</article>
+        <article className="decision-panel"><span className="eyebrow">BASKET OPPORTUNITY</span><h3>Frequently bought together</h3>{snapshot?.catalog.boughtTogether.length ? <div className="decision-list">{snapshot.catalog.boughtTogether.slice(0, 4).map(pair => <div key={`${pair.first.id}-${pair.second.id}`}><strong>{pair.first.name} + {pair.second.name}</strong><span>Ordered together {pair.orderCount} times</span></div>)}</div> : <p className="decision-empty">No repeated product pairs found in valid multi-item orders.</p>}<p className="decision-summary">Average repeat window: {snapshot?.customers.averageRepeatWindowDays == null ? 'Not enough repeat-order data' : `${snapshot.customers.averageRepeatWindowDays} days`} · {snapshot?.customers.oneTimePastReorderWindow ?? 0} one-time buyers are past that window.</p></article>
       </section>
 
       {target && <>
@@ -351,6 +441,12 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
             <div><span>Daily pace</span><strong>{money(requiredDaily)} required / day</strong><small>{money(currentDaily)} current / day · {daysRemaining} days left</small></div>
           </div>
           {target.target_orders != null && <p className="target-order-note">Order target: {snapshot?.revenue.period.orders ?? 0} / {target.target_orders} valid orders</p>}
+          <section className="profitability-panel" aria-label="Profitability estimate">
+            <div className="profitability-heading"><div><span className="eyebrow">COST & PROFIT OUTLOOK</span><h3>Profitability verdict</h3></div><span className={`profit-verdict ${profitVerdict}`}>{profitVerdict === 'healthy' ? 'Suitable · Healthy' : profitVerdict === 'tight' ? 'Tight · Needs Optimization' : profitVerdict === 'low' ? 'Not Suitable · Low Margin / Loss Risk' : 'Add cost assumptions'}</span></div>
+            <p>{profitVerdict === 'inputs' ? 'Enter a product cost estimate above to evaluate the target.' : profitVerdict === 'healthy' ? 'Projected profit meets the saved profit and margin requirements.' : profitVerdict === 'tight' ? 'Projected profitability is close to or below your selected goal. Review offer depth, basket size, and product pricing.' : 'Projected profitability is below the acceptable range. Revisit costs and discounts before scaling this target.'}</p>
+            <div className="profitability-metrics"><div><span>Current estimated cost</span><strong>{estimatedCost == null ? '—' : money(estimatedCost)}</strong></div><div><span>Current estimated net profit</span><strong>{estimatedProfit == null ? '—' : money(estimatedProfit)}</strong></div><div><span>Current margin</span><strong>{actualProfitMargin == null ? '—' : `${actualProfitMargin.toFixed(1)}%`}</strong></div><div><span>Projected net profit</span><strong>{projectedProfit == null ? '—' : money(projectedProfit)}</strong></div><div><span>Projected margin</span><strong>{projectedProfitMargin == null ? '—' : `${projectedProfitMargin.toFixed(1)}%`}</strong></div></div>
+          </section>
+          <section className="target-simulator" aria-label="Target Lever Simulator"><div><span className="eyebrow">SCENARIO MODEL</span><h3>Target Lever Simulator</h3><p>Estimate how basket value and fewer cancellations change the order effort.</p></div><div className="simulator-controls"><label>AOV increase <strong>{aovLiftPercent}%</strong><input aria-label="Average order value increase percentage" type="range" min="0" max="100" step="5" value={aovLiftPercent} onChange={event => setAovLiftPercent(Number(event.target.value))}/></label><label>Scenario cancellation rate <strong>{(simulatedCancellationPercent ?? cancellationRate * 100).toFixed(0)}%</strong><input aria-label="Scenario cancellation rate percentage" type="range" min="0" max="100" step="1" value={simulatedCancellationPercent ?? cancellationRate * 100} onChange={event => setSimulatedCancellationPercent(Number(event.target.value))}/></label></div><div className="simulator-result"><div><span>Current required attempts</span><strong>{ordersNeeded ?? '—'}</strong></div><div><span>Scenario required attempts</span><strong>{simulatedAttemptOrders ?? '—'}</strong></div><div><span>Fewer attempts</span><strong>{ordersNeeded != null && simulatedAttemptOrders != null ? Math.max(0, ordersNeeded - simulatedAttemptOrders) : '—'}</strong></div><p>Assumes {money(aov)} current AOV and {money(simulatedAov)} scenario AOV{simulatedProfitOrders != null ? `; profit requirement considered (${simulatedProfitOrders} accepted orders)` : ''}.</p></div></section>
         </section>
 
         <section className="advisor-card">

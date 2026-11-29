@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { Check, CircleDollarSign, RefreshCw, ShoppingBag, Target, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { adminPathForTab, adminTabFromPath } from '@/lib/staff-roles'
 
 type PeriodType = 'weekly' | 'monthly' | 'custom'
 type Step = { id: string; title: string; detail: string; reason: string; href: string; completed: boolean; source: 'advisor' | 'manual' }
@@ -24,6 +24,38 @@ const dateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth(
 const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0
 const dayMs = 86_400_000
 const asSteps = (value: unknown): Step[] => Array.isArray(value) ? value.filter((step): step is Step => Boolean(step && typeof step === 'object' && typeof (step as Step).id === 'string' && typeof (step as Step).title === 'string')).map(step => ({ ...step, completed: step.completed === true })) : []
+const stepTabs = ['Products', 'Orders', 'Customers', 'Coupons', 'Reviews', 'Analytics', 'Settings']
+
+function stepDestination(step: Pick<Step, 'href' | 'title' | 'detail'>) {
+  const href = typeof step.href === 'string' ? step.href.trim() : ''
+  try {
+    const url = new URL(href, 'https://tajmenna.local')
+    const queryTab = url.searchParams.get('tab') || url.searchParams.get('section')
+    if (queryTab) {
+      const byName = stepTabs.find(tab => tab.toLowerCase() === queryTab.toLowerCase())
+      if (byName) return byName
+      const bySlug = adminTabFromPath(`/admin/${queryTab.toLowerCase()}`)
+      if (stepTabs.includes(bySlug)) return bySlug
+    }
+    const routeTab = adminTabFromPath(url.pathname)
+    if (stepTabs.includes(routeTab)) return routeTab
+  } catch { /* Fall back to the action text for legacy destinations. */ }
+
+  const context = `${step.title} ${step.detail}`.toLowerCase()
+  if (/review|moderation|social proof/.test(context)) return 'Reviews'
+  if (/coupon|discount|promotion|offer|bundle|loyalty/.test(context)) return 'Coupons'
+  if (/customer|buyer|guest|register|account|whatsapp/.test(context)) return 'Customers'
+  if (/order|cancel|cancellation|delivery/.test(context)) return 'Orders'
+  if (/product|stock|inventory|restock|wishlist|cart|catalog/.test(context)) return 'Products'
+  return 'Orders'
+}
+
+function normalizeSteps(value: unknown) {
+  return asSteps(value).map(step => {
+    const href = adminPathForTab(stepDestination(step))
+    return step.href === href ? step : { ...step, href }
+  })
+}
 
 function periodBounds(type: PeriodType) {
   const now = new Date()
@@ -42,7 +74,7 @@ function periodBounds(type: PeriodType) {
   return { start, end }
 }
 
-export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (amount: number) => string }) {
+export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolean; money: (amount: number) => string; onNavigate: (tab: string) => void }) {
   const [target, setTarget] = useState<TargetRow | null>(null)
   const [snapshot, setSnapshot] = useState<AdvisorSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -69,7 +101,12 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
       return null
     }
     const row = targetResult.data as TargetRow | null
-    setTarget(row)
+    const loadedSteps = row ? normalizeSteps(row.action_steps) : []
+    setTarget(row ? { ...row, action_steps: loadedSteps } : null)
+    if (row && JSON.stringify(asSteps(row.action_steps)) !== JSON.stringify(loadedSteps)) {
+      const { error } = await supabase.from('admin_targets').update({ action_steps: loadedSteps, updated_at: new Date().toISOString() }).eq('id', row.id)
+      if (error) console.warn('[admin-targets] Legacy advisor destinations could not be normalized:', error.message)
+    }
     if (row) {
       setTitle(row.title)
       setGoal(String(row.target_revenue))
@@ -145,9 +182,10 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
 
   const updateSteps = async (nextSteps: Step[]) => {
     if (!target || !supabase) return
-    const { error } = await supabase.from('admin_targets').update({ action_steps: nextSteps, updated_at: new Date().toISOString() }).eq('id', target.id)
+    const normalized = normalizeSteps(nextSteps)
+    const { error } = await supabase.from('admin_targets').update({ action_steps: normalized, updated_at: new Date().toISOString() }).eq('id', target.id)
     if (error) { toast.error('Could not save advisor steps.'); return }
-    setTarget({ ...target, action_steps: nextSteps })
+    setTarget({ ...target, action_steps: normalized })
   }
 
   const saveTarget = async (event: React.FormEvent) => {
@@ -223,7 +261,7 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
     const latest = await load()
     if (!latest) { setAdviceBusy(false); toast.error('Could not refresh store data.'); return }
     const generated = makeRecommendations(latest)
-    const existing = asSteps(target.action_steps)
+    const existing = normalizeSteps(target.action_steps)
     const existingById = new Map(existing.map(step => [step.id, step]))
     const merged = [...generated.map(step => ({ ...step, completed: existingById.get(step.id)?.completed ?? false })), ...existing.filter(step => step.source === 'manual' || !generated.some(advice => advice.id === step.id))]
     await updateSteps(merged)
@@ -284,7 +322,7 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
 
         <section className="advisor-card">
           <div className="growth-heading"><div><span className="eyebrow">WHAT TO DO NEXT</span><h2>Sales advisor</h2><p>Actions use current order, product, stock, review, and coupon data.</p></div><button className="outline-action" type="button" onClick={() => void refreshAdvice()} disabled={adviceBusy || loading}><RefreshCw size={14} className={adviceBusy ? 'spin' : ''}/>{adviceBusy ? 'Refreshing…' : 'Refresh Advice from Latest Data'}</button></div>
-          {steps.length === 0 ? <p className="advisor-empty">Refresh advice to build a numbered action plan from the latest store records.</p> : <ol className="advisor-steps">{steps.map((step, index) => <li key={step.id} className={step.completed ? 'completed' : ''}><button type="button" className="step-check" aria-label={`${step.completed ? 'Mark incomplete' : 'Mark complete'}: ${step.title}`} aria-pressed={step.completed} onClick={() => toggleStep(step.id)}>{step.completed && <Check size={15}/>}</button><span className="step-number">{index + 1}</span><div className="step-copy"><h3>{step.title}</h3><p>{step.detail}</p><span className="data-badge">{step.reason}</span></div><Link className="step-link" href={step.href}>Open</Link></li>)}</ol>}
+          {steps.length === 0 ? <p className="advisor-empty">Refresh advice to build a numbered action plan from the latest store records.</p> : <ol className="advisor-steps">{steps.map((step, index) => <li key={step.id} className={step.completed ? 'completed' : ''}><button type="button" className="step-check" aria-label={`${step.completed ? 'Mark incomplete' : 'Mark complete'}: ${step.title}`} aria-pressed={step.completed} onClick={() => toggleStep(step.id)}>{step.completed && <Check size={15}/>}</button><span className="step-number">{index + 1}</span><div className="step-copy"><h3>{step.title}</h3><p>{step.detail}</p><span className="data-badge">{step.reason}</span></div><button type="button" className="step-link" onClick={() => onNavigate(stepDestination(step))}>Open</button></li>)}</ol>}
           <form className="manual-step-form" onSubmit={addManualStep}><label htmlFor="manual-advisor-step">Add a custom step</label><div><input id="manual-advisor-step" value={manualStep} onChange={event => setManualStep(event.target.value)} maxLength={180} placeholder="Write an action for your team"/><button className="dark-button" type="submit" disabled={!manualStep.trim()}>Add step</button></div></form>
         </section>
       </>}

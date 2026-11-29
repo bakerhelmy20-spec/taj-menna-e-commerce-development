@@ -8,7 +8,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/admin/orders', request.url))
   }
 
-  const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|analytics|settings)$/.test(pathname)
+  const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|targets|analytics|settings)$/.test(pathname)
   if (!isAdminSection) return NextResponse.next()
 
   const destination = request.nextUrl.clone()

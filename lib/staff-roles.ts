@@ -18,6 +18,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   customers: 'Customers',
   coupons: 'Coupons',
   reviews: 'Reviews',
+  targets: 'Growth & Sales Advisor',
   analytics: 'Analytics',
   settings: 'Settings',
 }
@@ -82,5 +83,7 @@ export function adminTabFromPath(pathname: string) {
 }
 
 export function adminPathForTab(tab: string) {
-  return tab === 'Overview' ? ADMIN_HOME_PATH : `/admin/${tab.toLowerCase()}`
+  if (tab === 'Overview') return ADMIN_HOME_PATH
+  const slug = Object.entries(ADMIN_SECTION_TABS).find(([, label]) => label === tab)?.[0]
+  return `/admin/${slug ?? tab.toLowerCase()}`
 }

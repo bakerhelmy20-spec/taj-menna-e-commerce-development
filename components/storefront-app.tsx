@@ -880,7 +880,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
 
     const interval = window.setInterval(() => {
       setShowcaseIndex(index => (index + 1) % showcaseProducts.length)
-    }, 5000)
+    }, 3500)
     return () => window.clearInterval(interval)
   }, [showcaseHovered, showcaseInteracting, quickView, showcaseProducts.length])
   useEffect(() => {

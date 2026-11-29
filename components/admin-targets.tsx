@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, CircleDollarSign, RefreshCw, ShoppingBag, Target, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,15 +9,19 @@ import { supabase } from '@/lib/supabase'
 type PeriodType = 'weekly' | 'monthly' | 'custom'
 type Step = { id: string; title: string; detail: string; reason: string; href: string; completed: boolean; source: 'advisor' | 'manual' }
 type TargetRow = { id: string; title: string; target_revenue: number; target_orders: number | null; period_type: PeriodType; start_date: string; end_date: string; status: 'active' | 'completed' | 'archived'; action_steps: unknown }
-type OrderRow = { id: string; total_amount?: number | null; final_total?: number | null; status: string; created_at: string; customer_email?: string | null; customer_phone?: string | null }
-type ProductRow = { id: number | string; title?: string | null; name?: string | null; stock?: number | null; is_published?: boolean | null }
-type ItemRow = { order_id: string; product_id: number | string | null; quantity: number; unit_price: number; products?: { title?: string | null; name?: string | null } | { title?: string | null; name?: string | null }[] | null }
-type ReviewRow = { product_id: number | string; is_approved: boolean }
-type AdvisorData = { orders: OrderRow[]; items: ItemRow[]; products: ProductRow[]; reviews: ReviewRow[]; activeCoupons: number }
+type CouponInsight = { code: string; uses: number; maximum: number | null; expiresAt: string | null; isActive: boolean; usable: boolean; exhausted: boolean; expired: boolean; minimumOrder: number }
+type ProductInsight = { id: string; name: string; price: number; stock: number; published: boolean; purchasedUnits: number; wishlists: number; cartQuantity: number; approvedReviews: number; pendingReviews: number }
+type AdvisorSnapshot = {
+  customers: { registered: number; activeBuyers: number; nonBuyers: number; oneTimeBuyers: number; repeatBuyers: number }
+  promotions: { activeCount: number; expiredExhaustedCount: number; redemptions: number; topCoupon: CouponInsight | null; underperformingCoupon: CouponInsight | null; coupons: CouponInsight[] }
+  catalog: { activeProducts: number; outOfStock: number; lowStock: number; inventoryValue: number; interestProducts: ProductInsight[]; products: ProductInsight[] }
+  reviews: { approved: number; pending: number }
+  revenue: { validOrders: number; cancelledOrders: number; cancellationRate: number; netProductRevenue: number; confirmedDeliveredRevenue: number; inTransitPendingRevenue: number; otherRevenue: number; period: { orders: number; netRevenue: number; aov: number }; shippingCost: number }
+  orders: { total: number; statusCounts: Record<string, number> }
+}
 
-const statusIsValid = (status: string) => !['cancelled', 'canceled', 'refunded', 'failed', 'void'].includes(status.trim().toLowerCase())
-const moneyNumber = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0
 const dateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0
 const dayMs = 86_400_000
 const asSteps = (value: unknown): Step[] => Array.isArray(value) ? value.filter((step): step is Step => Boolean(step && typeof step === 'object' && typeof (step as Step).id === 'string' && typeof (step as Step).title === 'string')).map(step => ({ ...step, completed: step.completed === true })) : []
 
@@ -40,7 +44,7 @@ function periodBounds(type: PeriodType) {
 
 export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (amount: number) => string }) {
   const [target, setTarget] = useState<TargetRow | null>(null)
-  const [data, setData] = useState<AdvisorData>({ orders: [], items: [], products: [], reviews: [], activeCoupons: 0 })
+  const [snapshot, setSnapshot] = useState<AdvisorSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [adviceBusy, setAdviceBusy] = useState(false)
@@ -53,22 +57,16 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
   const [manualStep, setManualStep] = useState('')
   const [loadError, setLoadError] = useState('')
 
-  const load = useCallback(async (): Promise<AdvisorData> => {
-    if (!supabase) { setLoadError('Supabase is not configured.'); setLoading(false); return { orders: [], items: [], products: [], reviews: [], activeCoupons: 0 } }
+  const load = useCallback(async (): Promise<AdvisorSnapshot | null> => {
+    if (!supabase) { setLoadError('Supabase is not configured.'); setLoading(false); return null }
     setLoading(true)
     setLoadError('')
-    const [targetResult, orderResult, itemResult, productResult, reviewResult, couponResult] = await Promise.all([
-      supabase.from('admin_targets').select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.from('orders').select('id,total_amount,status,created_at,customer_email,customer_phone').order('created_at', { ascending: false }),
-      supabase.from('order_items').select('order_id,product_id,quantity,unit_price,products(title)'),
-      supabase.from('products').select('id,title,stock,is_published'),
-      supabase.from('reviews').select('product_id,is_approved').eq('is_approved', true),
-      supabase.from('coupons').select('id').eq('is_active', true),
-    ])
-    const failed = [targetResult, orderResult, itemResult, productResult, reviewResult, couponResult].find(result => result.error)
-    if (failed?.error) {
-      console.warn('[admin-targets] Store data load failed:', failed.error.message)
-      setLoadError('Some store data could not be loaded. Check admin table access and refresh.')
+    const targetResult = await supabase.from('admin_targets').select('id,title,target_revenue,target_orders,period_type,start_date,end_date,status,action_steps').eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (targetResult.error) {
+      console.error('[admin-targets] Active target read failed:', targetResult.error.message)
+      setLoadError('Could not load the active target. Check admin_targets access.')
+      setLoading(false)
+      return null
     }
     const row = targetResult.data as TargetRow | null
     setTarget(row)
@@ -80,30 +78,63 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
       setCustomStart(dateInput(new Date(row.start_date)))
       setCustomEnd(dateInput(new Date(row.end_date)))
     }
-    const latest: AdvisorData = { orders: (orderResult.data ?? []) as OrderRow[], items: (itemResult.data ?? []) as ItemRow[], products: (productResult.data ?? []) as ProductRow[], reviews: (reviewResult.data ?? []) as ReviewRow[], activeCoupons: couponResult.data?.length ?? 0 }
-    setData(latest)
+    const selectedBounds = row
+      ? { start: new Date(row.start_date), end: new Date(row.end_date) }
+      : period === 'custom'
+        ? { start: new Date(`${customStart}T00:00:00`), end: new Date(`${customEnd}T23:59:59.999`) }
+        : periodBounds(period)
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    const token = sessionData.session?.access_token
+    if (sessionError || !token) {
+      setLoadError('Could not verify your admin session. Sign in again and retry.')
+      setLoading(false)
+      return null
+    }
+    const params = new URLSearchParams({ start: selectedBounds.start.toISOString(), end: selectedBounds.end.toISOString() })
+    let response: Response
+    try {
+      response = await fetch(`/api/admin/targets/snapshot?${params}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+    } catch (error) {
+      console.error('[admin-targets] Snapshot request failed:', error)
+      setLoadError('Could not reach the full-store intelligence service. Try again.')
+      setLoading(false)
+      return null
+    }
+    if (!response.ok) {
+      const failure = await response.json().catch(() => ({})) as { error?: string }
+      setLoadError(failure.error || 'Could not load the full-store intelligence snapshot.')
+      setLoading(false)
+      return null
+    }
+    const latest = await response.json() as AdvisorSnapshot
+    setSnapshot(latest)
     setLoading(false)
     return latest
-  }, [])
+  }, [period, customStart, customEnd])
+
+  const loadRef = useRef(load)
+  useEffect(() => { loadRef.current = load }, [load])
 
   useEffect(() => {
     void load()
     if (!supabase) return
-    const channel = supabase.channel('admin-target-progress')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => { void load() })
-      .subscribe()
+    let channel = supabase.channel('admin-target-progress')
+    for (const table of ['orders', 'order_items', 'products', 'profiles', 'coupons', 'reviews', 'wishlist_items', 'cart_items', 'store_settings']) {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => { void loadRef.current() })
+    }
+    channel.subscribe()
     return () => { void supabase.removeChannel(channel) }
-  }, [load])
+  }, [])
 
-  const validOrders = useMemo(() => data.orders.filter(order => statusIsValid(order.status)), [data.orders])
   const bounds = useMemo(() => target ? { start: new Date(target.start_date), end: new Date(target.end_date) } : period === 'custom' ? { start: new Date(`${customStart}T00:00:00`), end: new Date(`${customEnd}T23:59:59.999`) } : periodBounds(period), [target, period, customStart, customEnd])
-  const periodOrders = useMemo(() => validOrders.filter(order => { const date = new Date(order.created_at); return date >= bounds.start && date <= bounds.end }), [validOrders, bounds])
-  const achieved = periodOrders.reduce((sum, order) => sum + moneyNumber(order.final_total ?? order.total_amount), 0)
-  const targetRevenue = Math.max(0, moneyNumber(target?.target_revenue ?? goal))
+  const achieved = snapshot?.revenue.period.netRevenue ?? 0
+  const targetRevenue = Math.max(0, number(target?.target_revenue ?? goal))
   const remaining = Math.max(0, targetRevenue - achieved)
   const completion = targetRevenue > 0 ? Math.min(100, achieved / targetRevenue * 100) : 0
-  const aov = periodOrders.length ? achieved / periodOrders.length : 0
-  const ordersNeeded = aov > 0 ? Math.ceil(remaining / aov) : remaining > 0 ? null : 0
+  const aov = snapshot?.revenue.period.aov ?? 0
+  const baseOrdersNeeded = aov > 0 ? Math.ceil(remaining / aov) : remaining > 0 ? null : 0
+  const cancellationRate = snapshot?.revenue.cancellationRate ?? 0
+  const ordersNeeded = baseOrdersNeeded == null ? null : Math.ceil(baseOrdersNeeded / Math.max(0.01, 1 - cancellationRate))
   const totalDays = Math.max(1, Math.ceil((bounds.end.getTime() - bounds.start.getTime() + 1) / dayMs))
   const elapsedDays = Math.max(1, Math.min(totalDays, Math.floor((Date.now() - bounds.start.getTime()) / dayMs) + 1))
   const daysRemaining = Math.max(1, totalDays - elapsedDays + 1)
@@ -135,46 +166,51 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
     if (result.error) { console.error('[admin-targets] Target save failed:', result.error.message); toast.error('Could not save the target. Check admin table access.'); return }
     setTarget(result.data as TargetRow)
     toast.success(target ? 'Target updated.' : 'Target created.')
+    await load()
   }
 
-  const makeRecommendations = (source: AdvisorData): Step[] => {
-    const sourceOrders = source.orders.filter(order => statusIsValid(order.status))
-    const sourcePeriodOrders = sourceOrders.filter(order => { const date = new Date(order.created_at); return date >= bounds.start && date <= bounds.end })
-    const sourceAchieved = sourcePeriodOrders.reduce((sum, order) => sum + moneyNumber(order.final_total ?? order.total_amount), 0)
-    const sourceAov = sourcePeriodOrders.length ? sourceAchieved / sourcePeriodOrders.length : 0
-    const sourceRemaining = Math.max(0, targetRevenue - sourceAchieved)
-    const sourceOrdersNeeded = sourceAov > 0 ? Math.ceil(sourceRemaining / sourceAov) : 0
-    const orderIds = new Set(sourceOrders.map(order => order.id))
-    const items = source.items.filter(item => orderIds.has(item.order_id))
-    const unitsByProduct = new Map<string, number>()
-    const nameByProduct = new Map<string, string>()
-    for (const item of items) {
-      if (item.product_id == null) continue
-      const id = String(item.product_id)
-      unitsByProduct.set(id, (unitsByProduct.get(id) ?? 0) + Math.max(0, moneyNumber(item.quantity)))
-      const productJoin = Array.isArray(item.products) ? item.products[0] : item.products
-      if (productJoin?.title || productJoin?.name) nameByProduct.set(id, productJoin.title || productJoin.name || '')
-    }
-    const products = source.products.map(product => ({ ...product, id: String(product.id), name: product.title || product.name || nameByProduct.get(String(product.id)) || `Product ${product.id}`, stock: moneyNumber(product.stock), units: unitsByProduct.get(String(product.id)) ?? 0, approvedReviews: source.reviews.filter(review => String(review.product_id) === String(product.id)).length }))
-    const recentOrderCount = sourceOrders.length
-    const basis = `Based on ${recentOrderCount} valid store orders`
+  const makeRecommendations = (source: AdvisorSnapshot): Step[] => {
+    const sourceAov = source.revenue.period.aov
+    const sourceRemaining = Math.max(0, targetRevenue - source.revenue.period.netRevenue)
+    const baseNeeded = sourceAov > 0 ? Math.ceil(sourceRemaining / sourceAov) : 0
+    const sourceOrdersNeeded = Math.ceil(baseNeeded / Math.max(0.01, 1 - source.revenue.cancellationRate))
+    const sourceAdjustedNeeded = sourceAov > 0 ? sourceOrdersNeeded : null
+    const products = source.catalog.products
+    const recentOrderCount = source.revenue.validOrders
+    const basis = `Based on ${source.revenue.validOrders} valid store orders`
     const generated: Step[] = []
-    const top = [...products].sort((a, b) => b.units - a.units).find(product => product.units > 0)
-    if (top) generated.push({ id: `top-${top.id}`, title: `Feature ${top.name} in your next story and campaign`, detail: `${top.units} units sold across the store order history. Keep the product visible and confirm stock before promoting it.`, reason: basis, href: '/admin/products', completed: false, source: 'advisor' })
-    const lowStock = products.filter(product => product.stock <= 3 && product.units > 0).sort((a, b) => b.units - a.units)[0]
-    if (lowStock) generated.push({ id: `stock-${lowStock.id}`, title: `Restock ${lowStock.name} now`, detail: `${lowStock.units} units sold and only ${lowStock.stock} in stock. Replenish before the next campaign to avoid missed orders.`, reason: basis, href: '/admin/products', completed: false, source: 'advisor' })
+    const top = [...products].sort((a, b) => b.purchasedUnits - a.purchasedUnits).find(product => product.purchasedUnits > 0)
+    if (top) generated.push({ id: `top-${top.id}`, title: `Feature ${top.name} in your next story and campaign`, detail: `${top.purchasedUnits} units sold across valid store orders. Keep the product visible and confirm stock before promoting it.`, reason: basis, href: '/admin/products', completed: false, source: 'advisor' })
+    const lowStock = products.filter(product => product.stock <= 3 && product.purchasedUnits > 0).sort((a, b) => b.purchasedUnits - a.purchasedUnits)[0]
+    if (lowStock) generated.push({ id: `stock-${lowStock.id}`, title: `Restock ${lowStock.name} now`, detail: `${lowStock.purchasedUnits} units sold and only ${lowStock.stock} in stock. Replenish before the next campaign to avoid missed orders.`, reason: basis, href: '/admin/products', completed: false, source: 'advisor' })
     if (sourceAov > 0 && sourceRemaining > 0) {
       const bundleAov = sourceAov * 1.15
-      const fewer = Math.max(0, sourceOrdersNeeded - Math.ceil(sourceRemaining / bundleAov))
-      generated.push({ id: 'aov-bundle-coupon', title: 'Lift basket value with a focused bundle offer', detail: `Your current AOV is ${money(sourceAov)}. A 15% lift to about ${money(bundleAov)} would reduce the estimated orders needed by ${fewer}. Test a multi-item offer or targeted coupon.`, reason: `${sourcePeriodOrders.length} orders in this target period`, href: '/admin/coupons', completed: false, source: 'advisor' })
+      const bundleBaseNeeded = Math.ceil(sourceRemaining / bundleAov)
+      const bundleAdjustedNeeded = Math.ceil(bundleBaseNeeded / Math.max(0.01, 1 - source.revenue.cancellationRate))
+      const fewer = Math.max(0, sourceOrdersNeeded - bundleAdjustedNeeded)
+      generated.push({ id: 'aov-bundle-coupon', title: 'Lift basket value with a focused bundle offer', detail: `Your current net product AOV is ${money(sourceAov)}. A 15% lift to about ${money(bundleAov)} would reduce the cancellation-adjusted orders needed by ${fewer}. Test a multi-item offer or targeted coupon.`, reason: `${source.revenue.period.orders} valid orders in this target period`, href: '/admin/coupons', completed: false, source: 'advisor' })
     }
-    const neglected = products.filter(product => product.stock > 0 && (product.units <= 1 || product.approvedReviews === 0)).sort((a, b) => a.units - b.units || a.approvedReviews - b.approvedReviews)[0]
-    if (neglected) generated.push({ id: `feature-${neglected.id}`, title: `Feature ${neglected.name} and build social proof`, detail: `${neglected.stock} units available, ${neglected.units} units sold, and ${neglected.approvedReviews} approved reviews. Add it to a collection story and invite buyers to review it.`, reason: 'Product stock and approved review data', href: neglected.approvedReviews === 0 ? '/admin/reviews' : '/admin/products', completed: false, source: 'advisor' })
-    const buyers = new Map<string, number>()
-    for (const order of sourceOrders) { const key = (order.customer_email || order.customer_phone || '').trim().toLowerCase(); if (key) buyers.set(key, (buyers.get(key) ?? 0) + 1) }
-    const repeats = [...buyers.values()].filter(count => count > 1).length
-    if (repeats) generated.push({ id: 'repeat-buyers', title: `Send a loyalty offer to ${repeats} repeat customers`, detail: `${repeats} customers have placed more than one valid order. Use a limited returning-customer offer to encourage another purchase.`, reason: `${sourceOrders.length} valid orders matched to customer contact`, href: '/admin/coupons', completed: false, source: 'advisor' })
-    if (source.activeCoupons === 0) generated.push({ id: 'create-coupon', title: 'Create a focused offer for the target period', detail: 'There are no active coupons. Create a short, targeted offer tied to a bundle or returning-customer campaign, then track the resulting orders.', reason: '0 active coupons', href: '/admin/coupons', completed: false, source: 'advisor' })
+    const interest = source.catalog.interestProducts[0]
+    if (interest) generated.push({ id: `interest-${interest.id}`, title: `Convert interest in ${interest.name} into orders`, detail: `${interest.wishlists} wishlist saves and ${interest.cartQuantity} cart units, with no valid purchases yet. Feature it in a focused story or cart offer.`, reason: 'Wishlist, cart and order item records', href: '/admin/products', completed: false, source: 'advisor' })
+    const noBuyers = source.customers.nonBuyers
+    if (noBuyers > 0) generated.push({ id: 'registered-non-buyers', title: `Convert ${noBuyers} registered non-buyers`, detail: `${noBuyers} customer profiles have no valid orders. Prepare a first-order incentive and direct the campaign to this group.`, reason: `${source.customers.registered} registered customers`, href: '/admin/customers', completed: false, source: 'advisor' })
+    if (source.customers.repeatBuyers > 0) generated.push({ id: 'repeat-buyers', title: `Retain ${source.customers.repeatBuyers} repeat buyers`, detail: `${source.customers.repeatBuyers} registered customers have placed at least two non-cancelled orders. Prepare a loyalty coupon and invite them back.`, reason: `${source.customers.activeBuyers} registered active buyers`, href: '/admin/coupons', completed: false, source: 'advisor' })
+    if (source.reviews.pending > 0) generated.push({ id: 'pending-review-moderation', title: `Approve or moderate ${source.reviews.pending} pending reviews`, detail: `${source.reviews.pending} reviews are awaiting moderation. Publish appropriate reviews promptly to add proof for shoppers.`, reason: `${source.reviews.approved} approved reviews`, href: '/admin/reviews', completed: false, source: 'advisor' })
+    const noProofTop = [...products].filter(product => product.purchasedUnits > 0 && product.approvedReviews === 0).sort((a, b) => b.purchasedUnits - a.purchasedUnits)[0]
+    if (noProofTop) generated.push({ id: `no-proof-${noProofTop.id}`, title: `Build reviews for ${noProofTop.name}`, detail: `${noProofTop.purchasedUnits} units sold and 0 approved reviews. Request feedback from recent buyers to strengthen product trust.`, reason: `${noProofTop.purchasedUnits} units sold · 0 approved reviews`, href: '/admin/reviews', completed: false, source: 'advisor' })
+    const relevantCoupons = source.promotions.coupons
+    const couponToFix = relevantCoupons.find(coupon => coupon.expired || coupon.exhausted) ?? relevantCoupons.find(coupon => coupon.usable && coupon.expiresAt && new Date(coupon.expiresAt).getTime() - Date.now() <= 7 * dayMs) ?? source.promotions.underperformingCoupon
+    if (couponToFix) {
+      const issue = couponToFix.expired ? 'has expired' : couponToFix.exhausted ? `reached its ${couponToFix.maximum}-use limit` : couponToFix.expiresAt && new Date(couponToFix.expiresAt).getTime() - Date.now() <= 7 * dayMs ? 'expires within 7 days' : `has only ${couponToFix.uses} uses`
+      generated.push({ id: `coupon-audit-${couponToFix.code}`, title: `Review coupon ${couponToFix.code}`, detail: `${couponToFix.code} ${issue}. Renew, adjust its limit, or feature it in a focused campaign.`, reason: `${couponToFix.uses} redemptions`, href: '/admin/coupons', completed: false, source: 'advisor' })
+    }
+    if (source.promotions.activeCount === 0 && target) {
+      const minimum = Math.max(1, Math.ceil(sourceAov * 1.1))
+      generated.push({ id: 'create-coupon', title: 'Create a usable offer for this target', detail: `No active coupons are available. Try a bundle or first-order code with a minimum basket of EGP ${minimum}, about 10% above the current net product AOV of EGP ${Math.round(sourceAov)}.`, reason: `${source.promotions.expiredExhaustedCount} expired or exhausted codes`, href: '/admin/coupons', completed: false, source: 'advisor' })
+    }
+    const inventoryGap = Math.max(0, sourceRemaining - source.catalog.inventoryValue)
+    if (source.catalog.inventoryValue < sourceRemaining) generated.push({ id: 'inventory-capacity', title: 'Protect target capacity by replenishing inventory', detail: `In-stock retail value is ${money(source.catalog.inventoryValue)}, ${money(inventoryGap)} below the remaining target gap of ${money(sourceRemaining)}. Prioritize replenishment before increasing promotion.`, reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at 1–3 units`, href: '/admin/products', completed: false, source: 'advisor' })
+    if (source.revenue.cancellationRate > 0) generated.push({ id: 'cancellation-adjusted-orders', title: 'Plan for cancellations in the remaining order goal', detail: `${(source.revenue.cancellationRate * 100).toFixed(1)}% of ${source.orders.total} orders were cancelled. Net product revenue is ${money(source.revenue.netProductRevenue)}; confirmed/delivered is ${money(source.revenue.confirmedDeliveredRevenue)} and pending/in-transit is ${money(source.revenue.inTransitPendingRevenue)}. Plan for ${sourceAdjustedNeeded ?? 'an order goal once period AOV is available'} after cancellation adjustment.`, reason: `${source.revenue.cancelledOrders} cancelled orders`, href: '/admin/orders', completed: false, source: 'advisor' })
     if (generated.length === 0) generated.push({ id: 'review-orders', title: 'Review recent orders and choose one product to feature', detail: `There are ${recentOrderCount} valid orders and not enough product activity to identify a clear bestseller yet. Review order detail and keep campaign spend focused.`, reason: basis, href: '/admin/orders', completed: false, source: 'advisor' })
     return generated
   }
@@ -183,6 +219,7 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
     if (!target) { toast.error('Save a target before generating advice.'); return }
     setAdviceBusy(true)
     const latest = await load()
+    if (!latest) { setAdviceBusy(false); toast.error('Could not refresh store data.'); return }
     const generated = makeRecommendations(latest)
     const existing = asSteps(target.action_steps)
     const existingById = new Map(existing.map(step => [step.id, step]))
@@ -218,6 +255,16 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
         {loadError && <p className="target-error" role="alert">{loadError}</p>}
       </section>
 
+      <section className="store-intelligence" aria-labelledby="store-intelligence-title" aria-busy={loading}>
+        <div className="growth-heading"><div><span className="eyebrow">FULL-STORE SNAPSHOT</span><h2 id="store-intelligence-title">Store Intelligence Overview</h2><p>Live aggregate data across customers, promotions, catalog, reviews, and revenue.</p></div></div>
+        <div className="store-intelligence-grid">
+          <article className="intelligence-panel"><h3>Customers Funnel</h3><div className="intelligence-stats"><div><span>Registered customers</span><strong>{snapshot?.customers.registered ?? '—'}</strong></div><div><span>Active buyers</span><strong>{snapshot?.customers.activeBuyers ?? '—'}</strong></div><div><span>Registered non-buyers</span><strong>{snapshot?.customers.nonBuyers ?? '—'}</strong></div><div><span>One-time buyers</span><strong>{snapshot?.customers.oneTimeBuyers ?? '—'}</strong></div><div><span>Repeat buyers</span><strong>{snapshot?.customers.repeatBuyers ?? '—'}</strong></div></div></article>
+          <article className="intelligence-panel"><h3>Coupons & Promotions</h3><div className="intelligence-stats"><div><span>Usable active coupons</span><strong>{snapshot?.promotions.activeCount ?? '—'}</strong></div><div><span>Expired / exhausted</span><strong>{snapshot?.promotions.expiredExhaustedCount ?? '—'}</strong></div><div><span>Total redemptions</span><strong>{snapshot?.promotions.redemptions ?? '—'}</strong></div></div><p className="intelligence-note">Top: {snapshot?.promotions.topCoupon ? `${snapshot.promotions.topCoupon.code} · ${snapshot.promotions.topCoupon.uses} uses` : snapshot ? 'No coupon redemptions yet' : 'Loading snapshot'}</p><p className="intelligence-note">Needs review: {snapshot?.promotions.underperformingCoupon ? `${snapshot.promotions.underperformingCoupon.code} · ${snapshot.promotions.underperformingCoupon.uses} uses` : snapshot ? 'No underused active code' : 'Loading snapshot'}</p></article>
+          <article className="intelligence-panel"><h3>Catalog & Demand</h3><div className="intelligence-stats"><div><span>Active products</span><strong>{snapshot?.catalog.activeProducts ?? '—'}</strong></div><div><span>Out of stock</span><strong>{snapshot?.catalog.outOfStock ?? '—'}</strong></div><div><span>Low stock · 1–3</span><strong>{snapshot?.catalog.lowStock ?? '—'}</strong></div><div><span>Retail inventory value</span><strong>{snapshot ? money(snapshot.catalog.inventoryValue) : '—'}</strong></div></div>{snapshot?.catalog.interestProducts.length ? <p className="intelligence-note">Interest without purchases: {snapshot.catalog.interestProducts.slice(0, 3).map(product => `${product.name} (${product.wishlists} saves / ${product.cartQuantity} cart units)`).join(' · ')}</p> : <p className="intelligence-note">{snapshot ? 'No wishlist or cart interest without purchases' : 'Loading snapshot'}</p>}</article>
+          <article className="intelligence-panel"><h3>Reviews & Trust</h3><div className="intelligence-stats"><div><span>Approved reviews</span><strong>{snapshot?.reviews.approved ?? '—'}</strong></div><div><span>Pending moderation</span><strong>{snapshot?.reviews.pending ?? '—'}</strong></div></div><p className="intelligence-note">Net product revenue: {snapshot ? money(snapshot.revenue.netProductRevenue) : '—'} · Cancellation rate: {snapshot ? `${(snapshot.revenue.cancellationRate * 100).toFixed(1)}%` : '—'}</p><p className="intelligence-note">Confirmed / delivered: {snapshot ? money(snapshot.revenue.confirmedDeliveredRevenue) : '—'} · Pending / in transit: {snapshot ? money(snapshot.revenue.inTransitPendingRevenue) : '—'}</p></article>
+        </div>
+      </section>
+
       {target && <>
         <section className="target-progress-card" aria-labelledby="target-progress-title">
           <div className="growth-heading"><div><span className="eyebrow">LIVE PROGRESS</span><h2 id="target-progress-title">{target.title}</h2><p>{new Date(target.start_date).toLocaleDateString()} – {new Date(target.end_date).toLocaleDateString()}</p></div><span className={`pace-pill ${onTrack ? 'on-track' : 'needs-push'}`}>{onTrack ? 'On Track' : 'Needs Push'}</span></div>
@@ -227,10 +274,10 @@ export function AdminTargets({ isArabic, money }: { isArabic: boolean; money: (a
           <div className="target-metrics-grid">
             <div><CircleDollarSign size={16}/><span>Remaining revenue</span><strong>{money(remaining)}</strong></div>
             <div><ShoppingBag size={16}/><span>Average order value</span><strong>{money(aov)}</strong></div>
-            <div><TrendingUp size={16}/><span>Orders needed at current AOV</span><strong>{ordersNeeded == null ? '—' : ordersNeeded}</strong></div>
+            <div><TrendingUp size={16}/><span>Orders needed incl. cancellations</span><strong>{ordersNeeded == null ? '—' : ordersNeeded}</strong><small>{baseOrdersNeeded ?? '—'} before {Math.round(cancellationRate * 100)}% cancellation rate</small></div>
             <div><span>Daily pace</span><strong>{money(requiredDaily)} required / day</strong><small>{money(currentDaily)} current / day · {daysRemaining} days left</small></div>
           </div>
-          {target.target_orders != null && <p className="target-order-note">Order target: {periodOrders.length} / {target.target_orders} valid orders</p>}
+          {target.target_orders != null && <p className="target-order-note">Order target: {snapshot?.revenue.period.orders ?? 0} / {target.target_orders} valid orders</p>}
         </section>
 
         <section className="advisor-card">

@@ -63,7 +63,7 @@ const AdminTargetsPanel = dynamic(
   () => import('@/components/admin-targets').then(({ AdminTargets }) => AdminTargets),
   {
     ssr: false,
-    loading: () => <div className="admin-card" role="status" aria-label="Loading sales advisor" aria-busy="true" />,
+    loading: () => <div className="sales-advisor-loading" role="status" aria-label="Loading sales advisor" aria-busy="true"><div className="loading-advisor-setup"/><div className="loading-advisor-summary"/><div className="loading-advisor-target"/><div className="loading-advisor-steps"/></div>,
   },
 )
 

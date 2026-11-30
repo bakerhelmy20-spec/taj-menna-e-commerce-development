@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bell, Check, CheckCheck } from 'lucide-react'
+import { Bell, Check, CheckCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 
@@ -49,6 +49,23 @@ export function AdminNotificationCenter() {
   const [testPushBusy, setTestPushBusy] = useState(false)
   const [iosInstallRequired, setIosInstallRequired] = useState(false)
   const devicePushIsActive = useRef(false)
+  const centerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: PointerEvent) => {
+      if (!centerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [open])
 
   const refresh = useCallback(async () => {
     const { data, error } = await client.from('notifications').select('id,type,title,message,link,metadata,is_read,created_at').order('created_at', { ascending: false }).limit(20)
@@ -256,7 +273,7 @@ export function AdminNotificationCenter() {
   }
 
   return (
-    <div className="admin-notification-center">
+    <div className="admin-notification-center" ref={centerRef}>
       <button type="button" className="admin-notification-trigger" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(value => !value)}>
         <Bell size={18} />
         {unreadCount > 0 && <span className="admin-notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
@@ -264,7 +281,10 @@ export function AdminNotificationCenter() {
       {open && <section className="admin-notification-popover" role="dialog" aria-label="Admin notifications">
         <div className="admin-notification-heading">
           <div><span className="eyebrow">TAJ MENNA / UPDATES</span><h2>Notifications</h2></div>
-          {unreadCount > 0 && <button type="button" className="admin-notification-mark-all" onClick={() => void markAllRead()}><CheckCheck size={14}/> Mark all as read</button>}
+          <div className="admin-notification-heading-actions">
+            {unreadCount > 0 && <button type="button" className="admin-notification-mark-all" onClick={() => void markAllRead()}><CheckCheck size={14}/> Mark all as read</button>}
+            <button type="button" className="admin-notification-close" aria-label="Close notifications" onClick={() => setOpen(false)}><X size={20} aria-hidden="true" /></button>
+          </div>
         </div>
         {permission === 'default' && <button type="button" className="admin-notification-permission" onClick={() => void enableBrowserNotifications()}>Enable browser notifications</button>}
         {permission === 'denied' && <p className="admin-notification-permission-note">Browser notifications are blocked. Allow them in your browser’s site settings.</p>}

@@ -29,8 +29,10 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim()
   const subject = process.env.VAPID_SUBJECT?.trim()
   if (!publicKey || !privateKey || !subject) {
-    console.error('[Taj Menna] Web Push skipped: configure NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT.')
-    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: 'VAPID settings are incomplete.' }
+    const missing = [!publicKey && 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', !privateKey && 'VAPID_PRIVATE_KEY', !subject && 'VAPID_SUBJECT'].filter(Boolean)
+    const reason = `Missing VAPID settings: ${missing.join(', ')}.`
+    console.error('[Taj Menna] Web Push skipped:', reason)
+    return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason }
   }
 
   let query = admin.from('push_subscriptions').select('endpoint,p256dh,auth')
@@ -54,10 +56,12 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
     return { configured: false, attempted: 0, sent: 0, expiredRemoved: 0, failed: 0, failures: [], reason: error instanceof Error ? error.message : 'VAPID settings are invalid.' }
   }
 
+  console.info('[Taj Menna] Web Push dispatch starting:', { subscriptionCount: savedSubscriptions.length, userId: userId ?? null })
   const outcomes = await Promise.all(savedSubscriptions.map(async (subscription) => {
     try {
-      await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload))
-      return { result: 'sent' as const }
+      const response = await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload))
+      console.info('[Taj Menna] Web Push accepted by push service:', { endpointOrigin: new URL(subscription.endpoint).origin, statusCode: response.statusCode })
+      return { result: 'sent' as const, statusCode: response.statusCode }
     } catch (error) {
       const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error
         ? Number((error as { statusCode: unknown }).statusCode)
@@ -93,6 +97,6 @@ export async function sendAdminPushNotifications(admin: SupabaseClient, payload:
       ? [{ endpointOrigin: outcome.endpointOrigin, statusCode: outcome.statusCode, message: outcome.message, responseBody: outcome.responseBody }]
       : []),
   }
-  console.info('[Taj Menna] Web Push delivery finished:', summary)
+  console.info('[Taj Menna] Web Push delivery finished:', { ...summary, statusCodes: outcomes.flatMap(outcome => 'statusCode' in outcome ? [outcome.statusCode] : []) })
   return summary
 }

@@ -96,7 +96,7 @@ function formatDate(value: string, isArabic: boolean) {
   return new Date(value).toLocaleDateString(isArabic ? 'ar-EG' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-export function ProductReviews({ productId }: { productId: number }) {
+export function ProductReviews({ productId, productName, productCategory }: { productId: number; productName?: string; productCategory?: string }) {
   const { isArabic } = useLanguage()
   const stats = useReviewStats()[productId]
   const { data: reviews, error, isLoading } = useSWR<PublicReview[]>(
@@ -152,7 +152,6 @@ export function ProductReviews({ productId }: { productId: number }) {
         <div>
           <span className="eyebrow">{isArabic ? 'آراء العميلات' : 'CUSTOMER REVIEWS'}</span>
           <h3 id={`reviews-title-${productId}`}>{isArabic ? 'التقييمات' : 'Reviews'}</h3>
-          <RatingSummary stats={stats} size={14} />
         </div>
         {!showForm && (
           <button type="button" className="outline-button" onClick={() => { setShowForm(true); setSubmitted(false) }}>
@@ -184,6 +183,14 @@ export function ProductReviews({ productId }: { productId: number }) {
         </form>
       )}
 
+      <div className="review-rating-summary" aria-label={isArabic ? 'ملخص التقييمات' : 'Review rating summary'}>
+        <strong>{stats?.count ? stats.average.toFixed(1) : '—'}</strong>
+        <StarRow value={stats?.average ?? 0} size={15} />
+        <span>{stats?.count ?? 0} {isArabic ? 'تقييم' : (stats?.count === 1 ? 'review' : 'reviews')}</span>
+      </div>
+
+
+
       <ul className="review-list">
         {isLoading && <li className="review-empty" role="status">{isArabic ? 'جاري التحميل...' : 'Loading reviews...'}</li>}
         {!isLoading && error && <li className="review-empty">{isArabic ? 'تعذر تحميل التقييمات حالياً' : 'Reviews are unavailable right now.'}</li>}
@@ -195,6 +202,7 @@ export function ProductReviews({ productId }: { productId: number }) {
               <time dateTime={review.created_at}>{formatDate(review.created_at, isArabic)}</time>
             </div>
             <span role="img" aria-label={isArabic ? `${review.rating} من 5 نجوم` : `${review.rating} out of 5 stars`}><StarRow value={review.rating} size={13} /></span>
+            {(productName || productCategory) && <small className="review-product-context">{[productName, productCategory].filter(Boolean).join(' · ')}</small>}
             {review.comment && <p>{review.comment}</p>}
           </li>
         ))}

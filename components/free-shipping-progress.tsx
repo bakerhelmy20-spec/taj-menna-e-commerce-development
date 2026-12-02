@@ -25,7 +25,7 @@ export function FreeShippingProgress({ amount, isArabic, compact = false }: Free
   return (
     <div className={`free-shipping-progress${compact ? ' is-compact' : ''}`} dir={isArabic ? 'rtl' : 'ltr'} lang={isArabic ? 'ar' : 'en'}>
       <div className="free-shipping-progress-copy">
-        <span>{message}</span>
+        <span key={message} className="free-shipping-message" aria-live="polite">{message}</span>
         <strong>{percentage}%</strong>
       </div>
       <div
@@ -37,7 +37,7 @@ export function FreeShippingProgress({ amount, isArabic, compact = false }: Free
         aria-valuenow={Math.min(currentAmount, FREE_SHIPPING_THRESHOLD)}
         aria-valuetext={message}
       >
-        <span className="free-shipping-progress-fill" style={{ width: `${progress}%` }} />
+        <span className="free-shipping-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />
       </div>
     </div>
   )

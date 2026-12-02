@@ -299,8 +299,101 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const [showcaseInteracting, setShowcaseInteracting] = useState(false)
   const showcaseViewportRef = useRef<HTMLDivElement>(null)
   const showcaseTrackRef = useRef<HTMLDivElement>(null)
+  const lookbookCarouselRef = useRef<HTMLDivElement>(null)
   const showcaseInteractionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showcasePointerStart = useRef<number | null>(null)
+  useEffect(() => {
+    if (view !== 'store') return
+    const carousel = lookbookCarouselRef.current
+    if (!carousel) return
+    const mobile = window.matchMedia('(max-width: 760px)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let advanceTimer: number | null = null
+    let idleTimer: number | null = null
+    let settleTimer: number | null = null
+    let autoScrolling = false
+    let pointerActive = false
+    const clearAdvanceTimer = () => { if (advanceTimer !== null) window.clearInterval(advanceTimer); advanceTimer = null }
+    const slides = () => Array.from(carousel.querySelectorAll<HTMLElement>(':scope > .lookbook-feature, :scope > .lookbook-stills > article, :scope > .lookbook-loop-clone'))
+    const slideOffset = (slide: HTMLElement) => { const rect = carousel.getBoundingClientRect(); return slide.getBoundingClientRect().left - rect.left + carousel.scrollLeft - carousel.clientLeft }
+    const nearestSlideIndex = (items: HTMLElement[]) => {
+      const left = carousel.getBoundingClientRect().left + carousel.clientLeft
+      return items.reduce((nearest, slide, index) => { const distance = Math.abs(slide.getBoundingClientRect().left - left); return distance < nearest.distance ? { index, distance } : nearest }, { index: 0, distance: Number.POSITIVE_INFINITY }).index
+    }
+    const advance = () => {
+      if (!mobile.matches || reducedMotion.matches || document.hidden) return
+      const items = slides()
+      if (items.length < 2) return
+      const nextIndex = Math.min(nearestSlideIndex(items) + 1, items.length - 1)
+      autoScrolling = true
+      carousel.scrollTo({ left: slideOffset(items[nextIndex]), behavior: 'smooth' })
+      if (settleTimer !== null) window.clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(() => {
+        if (nextIndex === items.length - 1) {
+          carousel.scrollTo({ left: slideOffset(items[0]), behavior: 'auto' })
+          settleTimer = window.setTimeout(() => { autoScrolling = false; settleTimer = null }, 150)
+          return
+        }
+        autoScrolling = false
+        settleTimer = null
+      }, 700)
+    }
+    const startAdvanceTimer = () => { clearAdvanceTimer(); if (mobile.matches && !reducedMotion.matches && !document.hidden && !pointerActive) advanceTimer = window.setInterval(advance, 4500) }
+    const pauseForInteraction = () => {
+      autoScrolling = false
+      if (settleTimer !== null) window.clearTimeout(settleTimer)
+      settleTimer = null
+      clearAdvanceTimer()
+      if (idleTimer !== null) window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(() => { idleTimer = null; startAdvanceTimer() }, 6000)
+    }
+    const handleScroll = () => { if (!autoScrolling) pauseForInteraction() }
+    const beginPointerInteraction = () => { pointerActive = true; pauseForInteraction() }
+    const endPointerInteraction = () => { pointerActive = false; pauseForInteraction() }
+    const handleVisibility = () => document.hidden ? clearAdvanceTimer() : idleTimer === null ? startAdvanceTimer() : undefined
+    const handleMotionChange = () => { if (reducedMotion.matches) { clearAdvanceTimer(); if (settleTimer !== null) window.clearTimeout(settleTimer); settleTimer = null; autoScrolling = false; carousel.scrollTo({ left: carousel.scrollLeft, behavior: 'auto' }) } else startAdvanceTimer() }
+    const handleViewportChange = () => { clearAdvanceTimer(); if (mobile.matches) startAdvanceTimer() }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', ' '].includes(event.key)) return
+      pauseForInteraction()
+      const items = slides()
+      if (items.length < 2 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+      event.preventDefault()
+      const current = nearestSlideIndex(items)
+      const target = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 2 : Math.max(0, Math.min(items.length - 2, current + (event.key === 'ArrowRight' ? 1 : -1)))
+      carousel.scrollTo({ left: slideOffset(items[target]), behavior: reducedMotion.matches ? 'auto' : 'smooth' })
+    }
+    carousel.addEventListener('pointerdown', beginPointerInteraction, { passive: true })
+    carousel.addEventListener('touchstart', beginPointerInteraction, { passive: true })
+    carousel.addEventListener('touchend', endPointerInteraction, { passive: true })
+    carousel.addEventListener('touchcancel', endPointerInteraction, { passive: true })
+    carousel.addEventListener('wheel', pauseForInteraction, { passive: true })
+    carousel.addEventListener('keydown', handleKeyDown)
+    carousel.addEventListener('scroll', handleScroll, { passive: true })
+    document.addEventListener('pointerup', endPointerInteraction, { passive: true })
+    document.addEventListener('pointercancel', endPointerInteraction, { passive: true })
+    document.addEventListener('visibilitychange', handleVisibility)
+    mobile.addEventListener('change', handleViewportChange)
+    reducedMotion.addEventListener('change', handleMotionChange)
+    startAdvanceTimer()
+    return () => {
+      clearAdvanceTimer()
+      if (idleTimer !== null) window.clearTimeout(idleTimer)
+      if (settleTimer !== null) window.clearTimeout(settleTimer)
+      carousel.removeEventListener('pointerdown', beginPointerInteraction)
+      carousel.removeEventListener('touchstart', beginPointerInteraction)
+      carousel.removeEventListener('touchend', endPointerInteraction)
+      carousel.removeEventListener('touchcancel', endPointerInteraction)
+      carousel.removeEventListener('wheel', pauseForInteraction)
+      carousel.removeEventListener('keydown', handleKeyDown)
+      carousel.removeEventListener('scroll', handleScroll)
+      document.removeEventListener('pointerup', endPointerInteraction)
+      document.removeEventListener('pointercancel', endPointerInteraction)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      mobile.removeEventListener('change', handleViewportChange)
+      reducedMotion.removeEventListener('change', handleMotionChange)
+    }
+  }, [view])
   const suppressShowcaseClick = useRef(false)
   const drawerCategories = useMemo(
     () => [...new Set(products.map(product => getDisplayCategory(product.category).trim()).filter(Boolean))]
@@ -1237,7 +1330,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
           </div>
         </div>}
       </section>
-      <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">A Story to Wear</h2></div><p>Quiet details, unforgettable presence.<br/>Discover a collection designed to accompany you with effortless elegance.</p></div><div className="lookbook-grid"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>Elegance in Every Detail</h3></div></article><div className="lookbook-stills"><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-27%20at%2011.10.00%20AM-MFPyL1zDaj4nurUxi6I1Lrv7ozLtHn.jpeg" alt="Model wearing a black hijab and Taj Menna look in front of a bright window"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>Light Touches Every Detail</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%209.23.36%20AM-UVJ8tJl1cCHereX9PnaRKFWB0Y5A9B.jpeg" alt="Model wearing a navy hijab and Taj Menna gold scarf in front of an ornate wooden door" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>Your Presence, Your Way</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="Model wearing a soft gray Taj Menna look"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>Simplicity That Leaves a Mark</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%206.42.49%20PM-kzeaxtegZuva7dKk95Qv5Tn3uMPyVF.jpeg" alt={isArabic ? 'امرأة ترتدي حجاباً بنياً ونظارات شمسية ووشاحاً ذهبياً أمام خلفية من الزخارف الهندسية الملونة' : 'Woman wearing a brown hijab, sunglasses, and a gold scarf against a colorful geometric background'} decoding="async"/><div className="lookbook-caption"><span>05 / THE MOSAIC EDIT</span><h3>{isArabic ? 'حكاية من دفء الألوان' : 'A story in warm colors'}</h3></div></article></div></div></section>
+      <section className="lookbook" aria-labelledby="lookbook-title"><div className="lookbook-heading"><div><span className="eyebrow">TAJ MENNA · CAMPAIGN</span><h2 id="lookbook-title">A Story to Wear</h2></div><p>Quiet details, unforgettable presence.<br/>Discover a collection designed to accompany you with effortless elegance.</p></div><div className="lookbook-grid" ref={lookbookCarouselRef} tabIndex={0} role="region" aria-label="A Story to Wear stories" aria-roledescription="carousel"><article className="lookbook-feature"><LazyViewportVideo src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Video%202026-10-25%20at%208.40.12%20PM-qk2XuQ3aGG9amyvpOFnJ9o8x0aboFp.mp4" poster="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" label="Taj Menna campaign film" /><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>Elegance in Every Detail</h3></div></article><div className="lookbook-stills"><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-27%20at%2011.10.00%20AM-MFPyL1zDaj4nurUxi6I1Lrv7ozLtHn.jpeg" alt="Model wearing a black hijab and Taj Menna look in front of a bright window"/><div className="lookbook-caption"><span>02 / SOFT LIGHT</span><h3>Light Touches Every Detail</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%209.23.36%20AM-UVJ8tJl1cCHereX9PnaRKFWB0Y5A9B.jpeg" alt="Model wearing a navy hijab and Taj Menna gold scarf in front of an ornate wooden door" decoding="async"/><div className="lookbook-caption"><span>03 / THE SIGNATURE</span><h3>Your Presence, Your Way</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna2-ZyyNSE9o8a0h3oS99KrK0RxX9GYBx1.jpg" alt="Model wearing a soft gray Taj Menna look"/><div className="lookbook-caption"><span>04 / TIMELESS FORM</span><h3>Simplicity That Leaves a Mark</h3></div></article><article><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-10-29%20at%206.42.49%20PM-kzeaxtegZuva7dKk95Qv5Tn3uMPyVF.jpeg" alt={isArabic ? 'امرأة ترتدي حجاباً بنياً ونظارات شمسية ووشاحاً ذهبياً أمام خلفية من الزخارف الهندسية الملونة' : 'Woman wearing a brown hijab, sunglasses, and a gold scarf against a colorful geometric background'} decoding="async"/><div className="lookbook-caption"><span>05 / THE MOSAIC EDIT</span><h3>{isArabic ? 'حكاية من دفء الألوان' : 'A story in warm colors'}</h3></div></article></div><article className="lookbook-feature lookbook-loop-clone" aria-hidden="true"><OptimizedContentImage loading="lazy" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Home%20_%20tajmenna-k04sNsqPAw2eEwhQBuYdFpIhoHA2d8.jpg" alt=""/><div className="lookbook-caption"><span>01 / THE QUIET EDIT</span><h3>Elegance in Every Detail</h3></div></article></div></section>
       <section className="collection" id="collection"><div className="section-heading"><div><span className="eyebrow">CURATED FOR YOU</span><h2>The collection</h2></div><p>Pieces designed to move with you,<br/>from morning light to evening glow.</p></div><div className="catalog-tools"><div className="category-tabs">{categories.map(item => { const count = item === 'All' ? products.filter(product => product.published).length : (categoryCounts[item] ?? 0); return <button key={item} className={category === item ? 'selected' : ''} onClick={() => { setCategory(item); setNewArrivalsOnly(false) }}>{item}<span className="category-count" aria-label={`${count} items`}>{count}</span></button> })}</div><label className="sort-control"><SlidersHorizontal size={14}/><span>Sort</span><select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}><option value="featured">Featured</option><option value="newest">Newest arrivals</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><div className="product-grid">{filtered.length === 0 ? <div className="empty-state" role={storefrontProductsError ? 'alert' : 'status'}><Package size={28}/><h3>{storefrontProductsError ? 'The collection could not be loaded' : 'No products available yet'}</h3><p>{storefrontProductsError ? 'Please refresh the page and try again.' : 'Published products will appear here once they are added in the admin dashboard.'}</p></div> : filtered.map(product => <article className="product-card" key={product.id}><div className="product-image"><ProductGallery product={product} compact/><button type="button" className={`heart${wishlistIds.includes(String(product.id)) ? ' active' : ''}`} aria-label={wishlistIds.includes(String(product.id)) ? `Remove ${product.name} from wishlist` : `Save ${product.name}`} aria-pressed={wishlistIds.includes(String(product.id))} onClick={() => void toggleWishlist(product)}><Heart size={17} fill={wishlistIds.includes(String(product.id)) ? 'currentColor' : 'none'}/></button>{(product.is_new === true || getProductOffer(product).hasOffer) && <div className="absolute left-[13px] top-[13px] z-10 flex items-center gap-1.5">{product.is_new === true && <span className="rounded-sm bg-[#3B2820] px-2.5 py-1 text-[10px] uppercase tracking-widest text-[#F5EFEA]">{isArabic ? 'جديد' : 'NEW'}</span>}<ProductOfferBadge product={product} isArabic={isArabic}/></div>}{product.oldPrice && <span className="sale-badge" style={product.is_new || getProductOffer(product).hasOffer ? { top: 42 } : undefined}>SALE</span>}<button className="quick-view" onClick={() => setQuickView(product)}>Quick view</button></div><div className="product-info"><div><span className="product-category">{getDisplayCategory(product.category)}</span><h3>{product.name}</h3>{product.colors.length > 0 && <div className={`product-colors ${colorRequired === product.id ? 'required' : ''}`} aria-label={`Available colors for ${product.name}`}>{parseColors(product.colors).map(color => <button type="button" className={`color-pill ${selectedColors[product.id] === color ? 'active' : ''}`} key={color} onClick={() => { setSelectedColors(current => ({ ...current, [product.id]: color })); setColorRequired(null) }}><span className="color-dot" style={{ backgroundColor: color.toLowerCase().includes('black') || color.includes('أسود') ? '#201c1b' : color.toLowerCase().includes('beige') || color.includes('بيج') ? '#d8c2a8' : color.toLowerCase().includes('rose') || color.includes('وردي') ? '#c89591' : color.toLowerCase().includes('olive') || color.includes('زيتي') ? '#77805a' : '#b79a86' }} aria-hidden="true"/>{color}</button>)}</div>}</div><div className="product-meta"><div><RatingSummary stats={reviewStats[product.id]}/></div><ProductOfferPrice product={product} money={money}/></div><button className="add-button group/btn transition-all duration-200 ease-out active:scale-[0.98]" disabled={product.stock <= 0} onClick={() => addProductCardToCart(product)}>{product.stock <= 0 ? 'Out of stock' : recentlyAddedProductId === product.id ? (isArabic ? 'تمت الإضافة' : 'ADDED') : 'Add to bag'}{product.stock > 0 && (recentlyAddedProductId === product.id ? <Check size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0"/> : <ShoppingBag size={14} strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover/btn:-translate-y-0.5"/>)}</button></div></article>)}</div></section>
       <section className="values"><div className="section-heading centered"><span className="eyebrow">{t('promise')}</span><h2>{t('cherished')}</h2></div><div className="value-grid"><div><Package size={25}/><h3>{t('premium')}</h3><p>{t('premiumBody')}</p></div><div><Truck size={25}/><h3>{t('express')}</h3><p>{t('expressBody')}</p></div></div></section>
           </> : adminUser?.role === 'courier' ? <CourierDashboard email={adminUser.email} courierId={adminUser.id} isArabic={isArabic} onSignOut={() => void signOutAdmin()} /> : adminUser?.role === 'admin' ? <Admin adminEmail={adminUser.email} metrics={metrics} analyticsData={analyticsData} isArabic={isArabic} initialSettings={storeSettings} paymentSettings={publicStoreSettings} paymentSettingsError={Boolean(publicStoreSettingsError)} orders={orders} products={products} onTogglePublished={togglePublished} onEdit={(product) => { setEditingProduct(product); setProductModal(true) }} onDelete={(id) => void deleteProduct(id)} onBack={() => setView('store')} onSignOut={() => void signOutAdmin()} tab={adminTab} setTab={changeAdminTab} money={money} onAdd={() => { setEditingProduct(null); setProductModal(true) }} onNotify={(message) => flash(message ?? 'You are all caught up')} onStatusChange={(orderNumber, status) => void updateOrderStatus(orderNumber, status)} couriers={couriers} onAssignCourier={(orderNumber, courierId) => void assignCourier(orderNumber, courierId)} /> : null}

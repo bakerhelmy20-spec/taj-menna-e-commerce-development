@@ -1086,12 +1086,15 @@ footer .brand-logo {
 @media(prefers-reduced-motion:reduce){.quick-modal .quick-related-item>button{transition:none}}
 
 /* Mobile story cards: five-card horizontal snap rail */
+.lookbook-loop-clone{display:none}
 @media(max-width:760px){
-  .lookbook-grid{display:flex;align-items:stretch;gap:12px;margin-inline:-12px;padding:0 12px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scroll-padding-inline:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .lookbook-grid{display:flex;align-items:stretch;gap:12px;margin-inline:-12px;padding:0 12px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scroll-padding-inline:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;direction:ltr}
+  .lookbook-grid:focus-visible{outline:2px solid #8b7061;outline-offset:3px}
   .lookbook-grid::-webkit-scrollbar{display:none}
   .lookbook-feature,.lookbook-stills article{flex:0 0 84%;width:84%;min-height:0;aspect-ratio:4/5;scroll-snap-align:start;scroll-snap-stop:always}
+  .lookbook-grid .lookbook-loop-clone{display:block}
   .lookbook-stills{display:contents}
-  .lookbook-feature video,.lookbook-stills img{width:100%;height:100%;object-fit:cover}
+  .lookbook-feature video,.lookbook-feature img,.lookbook-stills img{display:block;width:100%;height:100%;object-fit:cover}
   .lookbook-caption,.lookbook-stills .lookbook-caption{padding:54px 16px 18px}
   .lookbook-caption h3,.lookbook-stills .lookbook-caption h3{font-size:clamp(20px,6vw,27px);line-height:1.25}
 }

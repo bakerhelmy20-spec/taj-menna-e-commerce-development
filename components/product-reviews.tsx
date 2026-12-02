@@ -152,6 +152,12 @@ export function ProductReviews({ productId, productName, productCategory }: { pr
         <div>
           <span className="eyebrow">{isArabic ? 'آراء العميلات' : 'CUSTOMER REVIEWS'}</span>
           <h3 id={`reviews-title-${productId}`}>{isArabic ? 'التقييمات' : 'Reviews'}</h3>
+
+      <div className="review-rating-summary" aria-label={isArabic ? 'ملخص التقييمات' : 'Review rating summary'}>
+        <strong>{stats?.count ? stats.average.toFixed(1) : '—'}</strong>
+        <StarRow value={stats?.average ?? 0} size={15} />
+        <span>{stats?.count ?? 0} {isArabic ? 'تقييم' : (stats?.count === 1 ? 'review' : 'reviews')}</span>
+      </div>
         </div>
         {!showForm && (
           <button type="button" className="outline-button" onClick={() => { setShowForm(true); setSubmitted(false) }}>
@@ -183,11 +189,6 @@ export function ProductReviews({ productId, productName, productCategory }: { pr
         </form>
       )}
 
-      <div className="review-rating-summary" aria-label={isArabic ? 'ملخص التقييمات' : 'Review rating summary'}>
-        <strong>{stats?.count ? stats.average.toFixed(1) : '—'}</strong>
-        <StarRow value={stats?.average ?? 0} size={15} />
-        <span>{stats?.count ?? 0} {isArabic ? 'تقييم' : (stats?.count === 1 ? 'review' : 'reviews')}</span>
-      </div>
 
 
 

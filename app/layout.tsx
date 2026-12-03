@@ -16,7 +16,11 @@ import { getDeploymentVersion } from '@/lib/deployment-version'
 
 const fallbackSiteUrl = 'https://v0-taj-meenna.vercel.app'
 const configuredSiteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.VERCEL_URL?.trim()
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_ENV === 'production'
+    ? fallbackSiteUrl
+    : process.env.VERCEL_URL?.trim()) ||
+  fallbackSiteUrl
 
 function getMetadataBase() {
   if (!configuredSiteUrl) return new URL(fallbackSiteUrl)

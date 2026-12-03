@@ -252,7 +252,6 @@ const categories = ['All', 'Chiffon', 'Crepe', 'Jersey', 'Cotton Lycra', 'Silk',
 const productCategories = categories.slice(1)
 const getDisplayCategory = (value: string) => value === 'Cotton' ? 'Cotton Lycra' : value
 
-const TAJ_MENNA_LOGO_URL = '/taj-menna-logo.png'
 
 function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async', sizes = '(max-width: 720px) 100vw, (max-width: 1100px) 46vw, 30vw', className, onClick }: { src: string; alt: string; loading?: 'eager' | 'lazy'; decoding?: 'async' | 'sync' | 'auto'; sizes?: string; className?: string; onClick?: React.MouseEventHandler<HTMLImageElement> }) {
   const [imageFailed, setImageFailed] = useState(!src)
@@ -262,7 +261,7 @@ function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async',
   return <Image src={src} alt={alt} width={1200} height={1200} sizes={imageSizes} loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={() => setImageFailed(true)} quality={75} />
   }
 
-function Logo() { return <div className="logo"><Image className="brand-logo" src={TAJ_MENNA_LOGO_URL} alt="Taj Menna" width={48} height={48} sizes="48px" loading="eager" /><span className="brand-name">TAJ MENNA</span></div> }
+function Logo() { return <div className="logo"><Image className="brand-logo" src="/taj-menna-logo.png" alt="Taj Menna" width={768} height={768} sizes="56px" loading="eager" unoptimized /><span className="brand-name">TAJ MENNA</span></div> }
 function describeError(error: unknown) {
   if (error instanceof Error) return error.message
   if (error && typeof error === 'object') {

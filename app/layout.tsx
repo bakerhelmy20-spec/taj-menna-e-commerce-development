@@ -14,10 +14,56 @@ import { Footer } from '@/components/footer'
 import { LanguageProvider } from '@/components/language-provider'
 import { getDeploymentVersion } from '@/lib/deployment-version'
 
+const fallbackSiteUrl = 'https://v0-taj-meenna.vercel.app'
+const configuredSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.VERCEL_URL?.trim()
+
+function getMetadataBase() {
+  if (!configuredSiteUrl) return new URL(fallbackSiteUrl)
+
+  try {
+    const siteUrl = new URL(
+      /^https?:\/\//i.test(configuredSiteUrl) ? configuredSiteUrl : `https://${configuredSiteUrl}`,
+    )
+    siteUrl.protocol = 'https:'
+    siteUrl.pathname = '/'
+    siteUrl.search = ''
+    siteUrl.hash = ''
+    return siteUrl
+  } catch {
+    return new URL(fallbackSiteUrl)
+  }
+}
+
+const metadataBase = getMetadataBase()
+
 export const metadata: Metadata = {
+  metadataBase,
   title: 'Taj Menna — Modest Fashion',
   description: 'Thoughtfully crafted scarves and modest accessories, made for everyday elegance.',
-  openGraph: { locale: 'en_US', alternateLocale: ['ar_EG'] },
+  openGraph: {
+    type: 'website',
+    siteName: 'Taj Menna',
+    title: 'Taj Menna — Modest Fashion',
+    description: 'Thoughtfully crafted scarves and modest accessories, made for everyday elegance.',
+    locale: 'en_US',
+    alternateLocale: ['ar_EG'],
+    images: [
+      {
+        url: '/og-image.jpg',
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt: 'Taj Menna modest fashion and scarves',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Taj Menna — Modest Fashion',
+    description: 'Thoughtfully crafted scarves and modest accessories, made for everyday elegance.',
+    images: ['/og-image.jpg'],
+  },
   icons: {
     icon: [
       { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },

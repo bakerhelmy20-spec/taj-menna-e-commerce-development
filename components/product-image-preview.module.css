@@ -1,12 +1,28 @@
+.imagePreviewGrid.imagePreviewGrid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
 .imagePreviewGrid .imagePreviewCard {
   position: relative;
   display: block;
-  aspect-ratio: 3 / 4;
-  min-height: 140px;
+  flex: 0 0 112px;
+  width: 112px;
+  height: 144px;
   overflow: hidden;
   padding: 0;
   isolation: isolate;
   background: var(--cream);
+}
+
+@media (min-width: 640px) {
+  .imagePreviewGrid .imagePreviewCard {
+    flex-basis: 128px;
+    width: 128px;
+    height: 160px;
+  }
 }
 
 .imagePreviewCard .imagePreviewImage {

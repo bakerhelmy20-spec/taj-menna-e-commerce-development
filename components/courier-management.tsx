@@ -5,7 +5,6 @@ import useSWR from 'swr'
 import { toast } from 'sonner'
 import { KeyRound, Loader2, Mail, Phone, Power, Truck, User, UserPlus, LockKeyhole } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { PosSettings } from '@/components/pos-settings'
 
 type CourierAccount = {
   id: string
@@ -105,7 +104,7 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
 
   const update = (key: keyof typeof emptyForm, value: string) => setForm(current => ({ ...current, [key]: value }))
 
-  return (<>
+  return (
     <section className="settings-card courier-management w-full max-w-full box-border pb-24" aria-labelledby="courier-management-title" dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="settings-card-head">
         <div>
@@ -197,6 +196,6 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
           </div>
         )}
       </div>
-    </section><PosSettings isArabic={isArabic} /></>
+    </section>
   )
 }

@@ -98,7 +98,7 @@ export function AdminNotificationCenter() {
         void refreshUnreadCount()
         toast(incoming.title, { description: incoming.message, duration: 6000 })
         if (!devicePushIsActive.current && 'Notification' in window && window.Notification.permission === 'granted') {
-          new window.Notification(incoming.title, { body: incoming.message, icon: '/icon.png' })
+          new window.Notification(incoming.title, { body: incoming.message, icon: '/icon-192.png' })
         }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, (payload: { new: AdminNotification }) => {

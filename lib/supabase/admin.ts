@@ -54,7 +54,7 @@ export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined
   return new Date(user.banned_until).getTime() <= Date.now()
 }
 
-export function errorResponse(error: unknown) {
+export function errorResponse(error: unknown, context = 'courier-management') {
   const message = error instanceof Error
     ? error.message
     : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
@@ -62,7 +62,7 @@ export function errorResponse(error: unknown) {
       : String(error)
   const status = error instanceof AdminApiError ? error.status : 500
   const detail = error && typeof error === 'object' ? error as Record<string, unknown> : null
-  console.error('[courier-management] Request failed', {
+  console.error(`[${context}] Request failed`, {
     status,
     message,
     code: typeof detail?.code === 'string' ? detail.code : undefined,
@@ -71,7 +71,7 @@ export function errorResponse(error: unknown) {
   })
 
   return Response.json(
-    { error: error instanceof AdminApiError ? message : 'Unexpected courier management error. Check the server logs for details.' },
+    { error: error instanceof AdminApiError ? message : `Unexpected ${context.replace(/-/g, ' ')} error. Check the server logs for details.` },
     { status },
   )
 }

@@ -2,11 +2,13 @@
 create table if not exists public.user_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text,
+  full_name text,
   role text not null check (role in ('admin', 'cashier', 'delivery')),
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
 alter table public.user_roles add column if not exists email text;
+alter table public.user_roles add column if not exists full_name text;
 alter table public.orders add column if not exists order_source text not null default 'online';
 alter table public.orders add column if not exists cashier_id uuid references auth.users(id);
 alter table public.orders add column if not exists cashier_email text;

@@ -42,6 +42,7 @@ create table if not exists public.products (
   image_urls text[] not null default '{}',
   images text[] not null default '{}',
   colors text[] not null default '{}',
+  barcode text,
   is_published boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -76,6 +77,8 @@ create table if not exists public.order_items (
 alter table public.order_items add column if not exists color text not null default '';
 alter table public.products add column if not exists colors text[] not null default '{}';
 alter table public.products add column if not exists image_urls text[] not null default '{}';
+alter table public.products add column if not exists barcode text;
+create unique index if not exists products_barcode_unique_idx on public.products (upper(btrim(barcode))) where barcode is not null and btrim(barcode) <> '';
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,

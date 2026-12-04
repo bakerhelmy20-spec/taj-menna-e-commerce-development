@@ -1171,3 +1171,4 @@ footer .brand-logo {
 .admin-notification-device-push:hover:not(:disabled){background:#ecdfd2;border-color:#b99f88}
 .admin-notification-device-push.active{border-color:#bca48d;background:#ede6dc;color:#514235}
 .admin-notification-device-push:disabled{opacity:.65;cursor:wait}
+.product-save-button{position:relative;display:inline-flex;justify-content:center;min-width:158px;min-height:48px;overflow:hidden}.product-save-button-content{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.product-save-spinner{animation:product-save-spin .8s linear infinite}.product-save-progress{position:absolute;right:0;bottom:0;left:0;height:2px;background:rgba(255,255,255,.2)}.product-save-progress span{display:block;height:100%;background:#f7ded1;transition:width .25s ease}@keyframes product-save-spin{to{transform:rotate(360deg)}}

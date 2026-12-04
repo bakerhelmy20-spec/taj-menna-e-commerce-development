@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export type StaffRole = 'admin' | 'staff' | 'courier'
+export type StaffRole = 'admin' | 'staff' | 'courier' | 'cashier'
 
 export type StaffUser = { id: string; email?: string; role: StaffRole }
 
@@ -8,6 +8,7 @@ const STAFF_EMAIL = 'admin@tajmenna.com'
 
 export const ADMIN_HOME_PATH = '/admin'
 export const COURIER_HOME_PATH = '/admin/orders'
+export const CASHIER_HOME_PATH = '/admin/pos'
 
 export const COURIER_ORDER_STATUSES = ['Pending', 'Shipped', 'Delivered'] as const
 
@@ -26,7 +27,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
 export const ADMIN_SECTION_SLUGS = Object.keys(ADMIN_SECTION_TABS)
 
 export function isStaffRole(value: unknown): value is StaffRole {
-  return value === 'admin' || value === 'staff' || value === 'courier'
+  return value === 'admin' || value === 'staff' || value === 'courier' || value === 'cashier'
 }
 
 export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. Please contact the administrator.'
@@ -58,6 +59,8 @@ export async function fetchStaffRole(
   const metadataRole = metadata?.role
   if (isStaffRole(metadataRole)) return metadataRole
 
+  const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).eq('is_active', true).maybeSingle()
+  if (!roleError && roleData && isStaffRole((roleData as { role?: unknown }).role)) return (roleData as { role: StaffRole }).role
   const { data, error } = await client.from('profiles').select('role, email').eq('id', userId).maybeSingle()
   if (error) {
     console.warn('[v0] Staff role lookup failed:', error.message)
@@ -70,7 +73,9 @@ export async function fetchStaffRole(
 }
 
 export function staffHomePath(role: StaffRole) {
-  return role === 'courier' ? COURIER_HOME_PATH : ADMIN_HOME_PATH
+  if (role === 'courier') return COURIER_HOME_PATH
+  if (role === 'cashier') return CASHIER_HOME_PATH
+  return ADMIN_HOME_PATH
 }
 
 export function isAdminPath(pathname: string, search: string) {
@@ -80,6 +85,10 @@ export function isAdminPath(pathname: string, search: string) {
 export function adminTabFromPath(pathname: string) {
   const slug = pathname.replace(/^\/admin\/?/, '').split('/')[0]?.toLowerCase() ?? ''
   return ADMIN_SECTION_TABS[slug] ?? 'Overview'
+}
+
+export function isCashierPath(pathname: string) {
+  return pathname === CASHIER_HOME_PATH || pathname.startsWith(`${CASHIER_HOME_PATH}/`)
 }
 
 export function adminPathForTab(tab: string) {

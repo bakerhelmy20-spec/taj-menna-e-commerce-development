@@ -269,7 +269,7 @@ function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async',
   return <Image src={src} alt={alt} width={1200} height={1200} sizes={imageSizes} loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={() => setImageFailed(true)} quality={75} />
   }
 
-function Logo() { return <div className="logo"><Image className="brand-logo" src="/taj-menna-logo.png" alt="Taj Menna" width={768} height={768} sizes="56px" loading="eager" unoptimized /><span className="brand-name">TAJ MENNA</span></div> }
+function Logo() { return <div className="logo"><Image className="brand-logo" src="/taj-menna-logo.png" alt="Taj Menna" width={768} height={768} sizes="56px" loading="eager" unoptimized /><span className="brand-name">TAJ MENNA</span><a className="admin-pos-link" href="/admin/pos">Cashier / POS</a></div> }
 function describeError(error: unknown) {
   if (error instanceof Error) return error.message
   if (error && typeof error === 'object') {

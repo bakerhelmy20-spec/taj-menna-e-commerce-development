@@ -14,71 +14,116 @@ type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (video: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options: { formats: string[] }) => BarcodeDetectorLike
 
-function BarcodeCamera({ onScan, onClose }: { onScan: (barcode: string) => void; onClose: () => void }) {
+function cameraAccessError(error: unknown) {
+  const name = error instanceof Error ? error.name : ''
+  const message = error instanceof Error ? error.message : ''
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || /permission denied|not allowed/i.test(message)) {
+    return 'Camera permission is blocked. Allow Camera for this site in your browser settings (Safari: tap aA > Website Settings > Camera > Allow; iPhone: Settings > Safari > Camera), then retry. / إذن الكاميرا محظور. اسمح بالكاميرا لهذا الموقع من إعدادات المتصفح، ثم أعد المحاولة.'
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'No camera was found on this device. / لم يتم العثور على كاميرا في هذا الجهاز.'
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'The camera is busy in another app. Close other camera apps and retry. / الكاميرا قيد الاستخدام في تطبيق آخر. أغلق التطبيقات الأخرى ثم أعد المحاولة.'
+  }
+  return `Camera access failed: ${message || 'Unknown error'}. Check this site’s camera permission and retry. / تعذر فتح الكاميرا. تحقق من إذن الكاميرا لهذا الموقع ثم أعد المحاولة.`
+}
+
+function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: MediaStream | null; error: string; onRetry: () => void; onScan: (barcode: string) => void; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const onScanRef = useRef(onScan)
-  const [error, setError] = useState('')
+  const [scanError, setScanError] = useState('')
+  const [previewReady, setPreviewReady] = useState(false)
 
   useEffect(() => {
     onScanRef.current = onScan
   }, [onScan])
 
   useEffect(() => {
+    if (!stream) return
     let stopped = false
     let timeoutId: number | undefined
-    let stream: MediaStream | null = null
-    const start = async () => {
-      const Detector = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
-      if (!Detector || !navigator.mediaDevices?.getUserMedia) {
-        setError('Camera barcode scanning is not supported in this browser. Use a hardware scanner instead.')
-        return
-      }
+    const video = videoRef.current
+    if (!video) return
+    setPreviewReady(false)
+    setScanError('')
+    video.srcObject = stream
+    const Detector = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
+    const detector = Detector ? new Detector({ formats: ['code_128'] }) : null
+    const detect = async () => {
+      if (stopped || !videoRef.current || !detector) return
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        if (stopped) {
-          stream.getTracks().forEach(track => track.stop())
+        const result = await detector.detect(videoRef.current)
+        const barcode = result.find(item => item.rawValue)?.rawValue
+        if (barcode) {
+          onScanRef.current(barcode)
           return
         }
-        const video = videoRef.current
-        if (!video) throw new Error('Camera preview could not be initialized.')
-        video.srcObject = stream
-        await video.play()
-        const detector = new Detector({ formats: ['code_128'] })
-        const detect = async () => {
-          if (stopped || !videoRef.current) return
-          try {
-            const result = await detector.detect(videoRef.current)
-            const barcode = result.find(item => item.rawValue)?.rawValue
-            if (barcode) {
-              onScanRef.current(barcode)
-              return
-            }
-          } catch {
-            stream?.getTracks().forEach(track => track.stop())
-            setError('Could not read a barcode from the camera. Try a hardware scanner.')
-            return
-          }
-          timeoutId = window.setTimeout(() => void detect(), 250)
-        }
-        void detect()
-      } catch (cameraError) {
-        stream?.getTracks().forEach(track => track.stop())
-        if (!stopped) setError(cameraError instanceof Error ? cameraError.message : 'Camera access failed.')
+      } catch {
+        setScanError('Could not read a barcode from the camera. Try a hardware scanner. / تعذرت قراءة الباركود. استخدم ماسحًا خارجيًا.')
+        return
       }
+      timeoutId = window.setTimeout(() => void detect(), 250)
     }
-    void start()
+    void video.play().then(() => {
+      if (stopped) return
+      if (!detector) {
+        setScanError('Live camera preview is available, but barcode detection is not supported in this browser. Use a hardware scanner. / معاينة الكاميرا متاحة، لكن قراءة الباركود غير مدعومة في هذا المتصفح. استخدم ماسحًا خارجيًا.')
+        return
+      }
+      void detect()
+    }).catch(() => {
+      if (!stopped) setScanError('Could not start the camera preview. Check this site’s camera permission and retry. / تعذر تشغيل معاينة الكاميرا. تحقق من الإذن ثم أعد المحاولة.')
+    })
     return () => {
       stopped = true
       if (timeoutId !== undefined) window.clearTimeout(timeoutId)
-      stream?.getTracks().forEach(track => track.stop())
+      video.srcObject = null
+      stream.getTracks().forEach(track => track.stop())
     }
-  }, [])
+  }, [stream])
 
-  return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview"/>{error && <p className="form-error" role="alert">{error}</p>}<p>Hold a Code128 barcode steady inside the camera frame.</p></section></div>
+  return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><div className="barcode-camera-preview">{stream ? <><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview" onCanPlay={() => setPreviewReady(true)} onLoadedData={() => setPreviewReady(true)}/>{!previewReady && <div className="barcode-camera-placeholder" aria-live="polite">Starting camera… / جارٍ تشغيل الكاميرا…</div>}</> : <div className="barcode-camera-placeholder" aria-live="polite">{error ? 'Camera unavailable / الكاميرا غير متاحة' : 'Requesting camera access… / جارٍ طلب إذن الكاميرا…'}</div>}</div>{error && <p className="form-error" role="alert">{error}</p>}{scanError && <p className="form-error" role="alert">{scanError}</p>}{error && <button type="button" className="dark-button barcode-camera-retry" onClick={onRetry}>Try Again / Retry Camera — أعد المحاولة</button>}<p>Hold a Code128 barcode steady inside the camera frame. / ثبّت الباركود داخل إطار الكاميرا.</p></section></div>
 }
 
 export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
-  const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null); const [scannerCode, setScannerCode] = useState(''); const [scannerFeedback, setScannerFeedback] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const scanInputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null); const [scannerCode, setScannerCode] = useState(''); const [scannerFeedback, setScannerFeedback] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const [cameraStream, setCameraStream] = useState<MediaStream | null>(null); const [cameraError, setCameraError] = useState(''); const cameraRequestRef = useRef(0); const cameraOpenRef = useRef(false); const scanInputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => () => {
+    cameraOpenRef.current = false
+    cameraRequestRef.current++
+  }, [])
+  const requestCamera = () => {
+    const requestId = ++cameraRequestRef.current
+    setCameraError('')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera access is not available in this browser. Use a secure HTTPS connection or a hardware scanner. / الكاميرا غير متاحة في هذا المتصفح. استخدم اتصال HTTPS أو ماسحًا خارجيًا.')
+      return
+    }
+    void navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(stream => {
+      if (requestId !== cameraRequestRef.current || !cameraOpenRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
+      setCameraStream(stream)
+    }).catch(cameraFailure => {
+      if (requestId === cameraRequestRef.current && cameraOpenRef.current) {
+        setCameraStream(null)
+        setCameraError(cameraAccessError(cameraFailure))
+      }
+    })
+  }
+  const openCamera = () => {
+    cameraOpenRef.current = true
+    setCameraOpen(true)
+    setCameraStream(null)
+    requestCamera()
+  }
+  const closeCamera = () => {
+    cameraOpenRef.current = false
+    cameraRequestRef.current++
+    setCameraOpen(false)
+    setCameraStream(null)
+  }
   useEffect(() => {
     if (!receipt) return
     document.body.dataset.cashierReceipt = 'true'
@@ -166,5 +211,5 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
       </div>
     </section>
   )
-  return <section className="cashier-pos"><header><div><span className="eyebrow">TAJ MENNA / CASHIER</span><h1>Point of sale</h1><p>{user.email}</p></div><button className="store-link" onClick={onSignOut}>Sign out</button></header><div className="cashier-toolbar"><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label><form className="cashier-barcode-scanner" onSubmit={submitScan}><label><span>Scan barcode</span><input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/></label><button type="submit" className="dark-button">Add</button><button type="button" className="light-button" onClick={() => setCameraOpen(true)}>Camera</button>{scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}</form><div className="cashier-categories">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div></div><div className="cashier-grid"> <div className="cashier-products">{visible.map(product => <button className="cashier-product" key={product.id} onClick={() => add(product)}><img src={product.image_url || product.image} alt=""/><span>{product.name}</span><strong>{product.price.toLocaleString('en-EG')} EGP</strong><small>{product.stock} available</small></button>)}</div><aside className="cashier-cart"><h2><ShoppingCart size={18}/> Cart</h2>{cart.length ? cart.map(line => <div className="cashier-cart-line" key={line.id}><div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div><div><button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button><b>{line.quantity}</b><button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button><button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button></div></div>) : <p className="cashier-empty">Tap a product to begin.</p>}<textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/><select value={payment} onChange={event => setPayment(event.target.value)}><option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option></select><div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>{error && <p className="form-error" role="alert">{error}</p>}<button className="dark-button full" disabled={!cart.length || busy} onClick={() => void complete()}>{busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/></button></aside></div>{cameraOpen && <BarcodeCamera onScan={barcode => { scanBarcode(barcode); setCameraOpen(false) }} onClose={() => setCameraOpen(false)}/>}</section>
+  return <section className="cashier-pos"><header><div><span className="eyebrow">TAJ MENNA / CASHIER</span><h1>Point of sale</h1><p>{user.email}</p></div><button className="store-link" onClick={onSignOut}>Sign out</button></header><div className="cashier-toolbar"><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label><form className="cashier-barcode-scanner" onSubmit={submitScan}><label><span>Scan barcode</span><input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/></label><button type="submit" className="dark-button">Add</button><button type="button" className="light-button" onClick={openCamera}>Camera</button>{scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}</form><div className="cashier-categories">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div></div><div className="cashier-grid"> <div className="cashier-products">{visible.map(product => <button className="cashier-product" key={product.id} onClick={() => add(product)}><img src={product.image_url || product.image} alt=""/><span>{product.name}</span><strong>{product.price.toLocaleString('en-EG')} EGP</strong><small>{product.stock} available</small></button>)}</div><aside className="cashier-cart"><h2><ShoppingCart size={18}/> Cart</h2>{cart.length ? cart.map(line => <div className="cashier-cart-line" key={line.id}><div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div><div><button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button><b>{line.quantity}</b><button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button><button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button></div></div>) : <p className="cashier-empty">Tap a product to begin.</p>}<textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/><select value={payment} onChange={event => setPayment(event.target.value)}><option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option></select><div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>{error && <p className="form-error" role="alert">{error}</p>}<button className="dark-button full" disabled={!cart.length || busy} onClick={() => void complete()}>{busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/></button></aside></div>{cameraOpen && <BarcodeCamera stream={cameraStream} error={cameraError} onRetry={requestCamera} onScan={barcode => { scanBarcode(barcode); closeCamera() }} onClose={closeCamera}/>}</section>
 }

@@ -146,7 +146,11 @@
 .scanner-feedback{grid-column:1/-1;margin:0;color:var(--rose);font-size:11px}
 .overlay.barcode-camera-overlay{z-index:70;align-items:center;justify-content:center;padding:16px}
 .barcode-camera-modal{width:min(520px,calc(100vw - 28px));padding:24px;border-radius:12px;background:#fffdfa;color:var(--ink)}
-.barcode-camera-modal video{display:block;width:100%;max-height:55vh;margin-top:16px;border-radius:8px;background:#1a1a1a;object-fit:cover}
+.barcode-camera-preview{position:relative;min-height:220px;margin-top:16px;overflow:hidden;border-radius:8px;background:#f3efe9}
+.barcode-camera-modal video{display:block;width:100%;max-height:55vh;border-radius:8px;background:#1a1a1a;object-fit:cover}
+.barcode-camera-placeholder{display:grid;min-height:220px;place-items:center;padding:24px;color:var(--muted);font-size:13px;text-align:center}
+.barcode-camera-preview .barcode-camera-placeholder{position:absolute;inset:0}
+.barcode-camera-retry{width:100%;margin-top:8px}
 .barcode-camera-modal>p:last-child{margin:12px 0 0;color:var(--muted);font-size:11px}
 @media(max-width:760px){.product-management-actions{flex-wrap:wrap;justify-content:flex-end}.cashier-barcode-scanner{grid-template-columns:minmax(120px,1fr) auto auto;min-width:0;width:100%}.barcode-setup-modal{padding:20px}.barcode-print-modes{grid-template-columns:1fr}.barcode-product-list{max-height:38vh}}
 

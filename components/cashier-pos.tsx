@@ -21,7 +21,8 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
     setBusy(true); setError('')
     const id = crypto.randomUUID(); const receiptNumber = `POS-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${id.slice(0, 6).toUpperCase()}`; const createdAt = new Date().toISOString()
     try {
-      const { data: settings } = await supabase.from('store_settings').select('pos_store_label,pos_receipt_footer').eq('id', 1).maybeSingle()
+      const { data: settings } = await supabase.from('store_settings').select('pos_enabled,pos_store_label,pos_receipt_footer').eq('id', 1).maybeSingle()
+      if (settings?.pos_enabled === false) throw new Error('Cashier POS is currently disabled by an administrator.')
       const { error: orderError } = await supabase.from('orders').insert({ id, order_number: `#${receiptNumber}`, customer_name: 'In-store customer', customer_email: user.email ?? null, customer_phone: 'POS', delivery_address: 'In-store sale', city: 'In-store', notes: notes.trim() || null, subtotal_amount: total, shipping_fee: 0, total_amount: total, payment_method: payment, status: 'Delivered', order_source: 'pos', cashier_id: user.id, cashier_email: user.email ?? null, pos_notes: notes.trim() || null, receipt_number: receiptNumber })
       if (orderError) throw orderError
       const { error: itemError } = await supabase.from('order_items').insert(cart.map(line => ({ order_id: id, product_id: line.id, quantity: line.quantity, unit_price: line.price, color: '', image_url: line.image_url || line.image })))

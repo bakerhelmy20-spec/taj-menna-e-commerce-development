@@ -1,14 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-// Courier sessions are identified client-side after Supabase verifies the user. The role cookie
+// Staff sessions are identified client-side after Supabase verifies the user. The role cookie
 // is only a navigation guard; data access remains enforced by Supabase RLS.
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
-  if (request.cookies.get('tajmenna_staff_role')?.value === 'courier' && pathname !== '/admin/orders') {
-    return NextResponse.redirect(new URL('/admin/orders', request.url))
+  const role = request.cookies.get('tajmenna_staff_role')?.value
+  if (role === 'courier' && pathname !== '/admin/orders') return NextResponse.redirect(new URL('/admin/orders', request.url))
+  if (role === 'cashier' && pathname !== '/admin/pos') {
+    return NextResponse.redirect(new URL('/admin/pos', request.url))
   }
 
-  const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|targets|analytics|settings)$/.test(pathname)
+  const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|targets|analytics|settings|pos)$/.test(pathname)
   if (!isAdminSection) return NextResponse.next()
 
   const destination = request.nextUrl.clone()

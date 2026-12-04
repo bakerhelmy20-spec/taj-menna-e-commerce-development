@@ -159,9 +159,9 @@ function mapStorefrontProductRow(product: ProductRow, rating = 0): Product {
   }
 }
 
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,user_id'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,user_id,order_source,receipt_number,cashier_email'
 const ADMIN_ORDER_COLUMNS_LEGACY = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id,user_id'
-const ADMIN_ORDER_COLUMNS_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id'
+const ADMIN_ORDER_COLUMNS_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,order_source,receipt_number,cashier_email'
 const ADMIN_ORDER_COLUMNS_LEGACY_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id'
 const PAYMENT_RECEIPT_MAX_BYTES = 4 * 1024 * 1024
 const PAYMENT_RECEIPT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])

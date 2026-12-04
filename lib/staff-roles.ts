@@ -34,7 +34,7 @@ export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. P
 
 export function syncStaffRoleCookie(role: StaffRole | null) {
   if (typeof document === 'undefined') return
-  const value = role === 'courier' ? 'courier' : ''
+  const value = role === 'courier' ? 'courier' : role === 'cashier' ? 'cashier' : ''
   const secure = window.location.protocol === 'https:' ? '; Secure' : ''
   document.cookie = `tajmenna_staff_role=${value}; Path=/; SameSite=Lax${secure}${value ? '' : '; Max-Age=0'}`
 }
@@ -60,7 +60,11 @@ export async function fetchStaffRole(
   if (isStaffRole(metadataRole)) return metadataRole
 
   const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).eq('is_active', true).maybeSingle()
-  if (!roleError && roleData && isStaffRole((roleData as { role?: unknown }).role)) return (roleData as { role: StaffRole }).role
+  if (!roleError && roleData) {
+    const databaseRole = (roleData as { role?: unknown }).role
+    if (databaseRole === 'delivery') return 'courier'
+    if (isStaffRole(databaseRole)) return (roleData as { role: StaffRole }).role
+  }
   const { data, error } = await client.from('profiles').select('role, email').eq('id', userId).maybeSingle()
   if (error) {
     console.warn('[v0] Staff role lookup failed:', error.message)

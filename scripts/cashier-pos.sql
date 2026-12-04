@@ -1,4 +1,8 @@
 -- Taj Menna cashier/POS extension. Run after the base schema.
+do $$ begin
+  alter type public.user_role add value if not exists 'cashier';
+exception when duplicate_object then null; end $$;
+
 create table if not exists public.user_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text,

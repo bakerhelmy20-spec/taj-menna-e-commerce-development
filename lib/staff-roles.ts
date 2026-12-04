@@ -56,15 +56,15 @@ export async function fetchStaffRole(
 ): Promise<StaffRole | null> {
   if (email?.trim().toLowerCase() === STAFF_EMAIL) return 'admin'
 
-  const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).eq('is_active', true).maybeSingle()
+  const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).maybeSingle()
   if (!roleError && roleData) {
-    const databaseRole = (roleData as { role?: unknown }).role
+    const roleRow = roleData as { role?: unknown; is_active?: boolean | null }
+    const databaseRole = roleRow.role
+    if (databaseRole === 'cashier') return roleRow.is_active === true ? 'cashier' : null
+    if (roleRow.is_active !== true) return null
     if (databaseRole === 'delivery') return 'courier'
     if (isStaffRole(databaseRole)) return (roleData as { role: StaffRole }).role
   }
-  const metadataRole = metadata?.role
-  if (metadataRole === 'cashier') return null
-  if (isStaffRole(metadataRole)) return metadataRole
   const { data, error } = await client.from('profiles').select('role, email').eq('id', userId).maybeSingle()
   if (error) {
     console.warn('[v0] Staff role lookup failed:', error.message)
@@ -73,6 +73,10 @@ export async function fetchStaffRole(
 
   const profile = data as { role?: unknown; email?: string | null } | null
   if (profile?.email?.trim().toLowerCase() === STAFF_EMAIL) return 'admin'
+  if (profile?.role === 'cashier') return 'cashier'
+  const metadataRole = metadata?.role
+  if (metadataRole === 'cashier') return null
+  if (isStaffRole(metadataRole)) return metadataRole
   return isStaffRole(profile?.role) ? profile.role : null
 }
 

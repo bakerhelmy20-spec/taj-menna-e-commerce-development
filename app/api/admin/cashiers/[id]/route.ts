@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const action = (payload as Record<string, unknown>).action
     const { data: role, error: roleError } = await admin
       .from('user_roles')
-      .select('user_id')
+      .select('user_id, email, full_name')
       .eq('user_id', id)
       .eq('role', 'cashier')
       .maybeSingle()
@@ -33,9 +33,38 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     if (action === 'activate' || action === 'deactivate') {
       const isActive = action === 'activate'
+      const { data: authData, error: authError } = await admin.auth.admin.getUserById(id)
+      if (authError || !authData.user?.email) {
+        console.error('[cashier-management] Cashier Auth lookup failed', { code: authError?.code, message: authError?.message })
+        throw new AdminApiError(500, 'Could not load cashier account details.')
+      }
+      const email = authData.user.email || role.email
+      if (!email) throw new AdminApiError(500, 'Cashier account has no email address.')
+      const fullName = role.full_name || authData.user.user_metadata.full_name || null
+      let { error: profileError } = await admin.from('profiles').upsert(
+        {
+          id,
+          email,
+          full_name: fullName,
+          role: 'cashier',
+        },
+        { onConflict: 'id' },
+      )
+      if (profileError && (profileError.code === '42703' || profileError.code === 'PGRST204')) {
+        ;({ error: profileError } = await admin.from('profiles').upsert(
+          { id, email, role: 'cashier' },
+          { onConflict: 'id' },
+        ))
+      }
+      if (profileError) {
+        console.error('[cashier-management] Cashier profile sync failed', { code: profileError.code, message: profileError.message })
+        throw new AdminApiError(500, profileError.code === '22P02'
+          ? "Could not set profile role to 'cashier': add the cashier value to public.user_role by applying scripts/cashier-pos.sql."
+          : 'Could not synchronize cashier profile role.')
+      }
       const { data, error } = await admin
         .from('user_roles')
-        .update({ is_active: isActive })
+        .update({ role: 'cashier', is_active: isActive, email, full_name: fullName })
         .eq('user_id', id)
         .eq('role', 'cashier')
         .select('user_id')

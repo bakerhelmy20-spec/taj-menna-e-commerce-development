@@ -55,6 +55,26 @@ export async function POST(request: Request) {
       throw new AdminApiError(duplicate || invalidInput ? 400 : 500, message)
     }
 
+    let { error: profileError } = await admin.from('profiles').upsert(
+      { id: created.user.id, email, full_name: name, role: 'cashier' },
+      { onConflict: 'id' },
+    )
+    if (profileError && (profileError.code === '42703' || profileError.code === 'PGRST204')) {
+      ;({ error: profileError } = await admin.from('profiles').upsert(
+        { id: created.user.id, email, role: 'cashier' },
+        { onConflict: 'id' },
+      ))
+    }
+    if (profileError) {
+      logSupabaseError('Profile upsert failed', profileError)
+      await rollbackAuthUser(admin, created.user.id)
+      const missingCashierRole = profileError.code === '22P02'
+      const message = missingCashierRole
+        ? "Could not set profile role to 'cashier': add the cashier value to public.user_role by applying scripts/cashier-pos.sql."
+        : `Could not save cashier profile: ${profileError.message}`
+      throw new AdminApiError(500, message)
+    }
+
     const { error: roleError } = await admin.from('user_roles').upsert(
       { user_id: created.user.id, email, full_name: name || null, role: 'cashier', is_active: true },
       { onConflict: 'user_id' },

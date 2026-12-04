@@ -7,13 +7,6 @@ export function sanitizeWhatsappNumber(phone: unknown): string {
   return withoutInternationalPrefix
 }
 
-export function isIOSDevice(): boolean {
-  if (typeof navigator === 'undefined') return false
-  const isClassicIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
-  return isClassicIOS || isIPadOS
-}
-
 export function buildWebWhatsappUrl(phone: string, message: string): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
 }

@@ -10,10 +10,6 @@ export function resolveImageUrl(imgData: ImageData): string {
   return value.startsWith('/') && !value.startsWith('//') ? value : ''
 }
 
-export function cleanImageUrl(imgData: ImageData): string {
-  return resolveImageUrl(imgData)
-}
-
 export function getImageUrl(item: unknown): string {
   if (!item) return ''
   if (typeof item === 'string') return resolveImageUrl(item)
@@ -29,14 +25,4 @@ export function getImageUrl(item: unknown): string {
   const imageUrls = product?.image_urls ?? products?.image_urls
   const firstGalleryImage = Array.isArray(imageUrls) ? imageUrls[0] : undefined
   return resolveImageUrl(record.image_url) || resolveImageUrl(product?.image_url) || resolveImageUrl(products?.image_url) || resolveImageUrl(firstGalleryImage)
-}
-
-export type ProductImageFields = { image_url?: unknown; image_urls?: unknown }
-
-export function getProductThumbnail(product: ProductImageFields | null | undefined): string {
-  return getImageUrl(product)
-}
-
-export function getProductImage(product: ProductImageFields | null | undefined): string {
-  return getImageUrl(product)
 }

@@ -242,8 +242,6 @@ export function AdminTargets({ isArabic, money, onNavigate }: { isArabic: boolea
   const simulatedProfitOrders = simulatedProfitPerOrder != null && simulatedProfitPerOrder > 0 ? Math.ceil(simulatorProfitGap / simulatedProfitPerOrder) : null
   const simulatedAcceptedOrders = simulatedRevenueAcceptedOrders == null ? null : Math.max(simulatedRevenueAcceptedOrders, simulatedProfitOrders ?? 0)
   const simulatedAttemptOrders = simulatedAcceptedOrders == null ? null : Math.ceil(simulatedAcceptedOrders / Math.max(0.01, 1 - simulatorCancellationRate))
-  const baselineAttemptOrders = simulatedRevenueAcceptedOrders == null ? ordersNeeded : Math.ceil(Math.max(simulatedRevenueAcceptedOrders, simulatedProfitOrders ?? 0) / Math.max(0.01, 1 - cancellationRate))
-
   const updateSteps = async (nextSteps: Step[]) => {
     if (!target || !supabase) return
     const normalized = packActionSteps(nextSteps, planning)

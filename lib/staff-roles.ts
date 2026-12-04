@@ -24,8 +24,6 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   settings: 'Settings',
 }
 
-export const ADMIN_SECTION_SLUGS = Object.keys(ADMIN_SECTION_TABS)
-
 export function isStaffRole(value: unknown): value is StaffRole {
   return value === 'admin' || value === 'staff' || value === 'courier' || value === 'cashier'
 }
@@ -93,10 +91,6 @@ export function isAdminPath(pathname: string, search: string) {
 export function adminTabFromPath(pathname: string) {
   const slug = pathname.replace(/^\/admin\/?/, '').split('/')[0]?.toLowerCase() ?? ''
   return ADMIN_SECTION_TABS[slug] ?? 'Overview'
-}
-
-export function isCashierPath(pathname: string) {
-  return pathname === CASHIER_HOME_PATH || pathname.startsWith(`${CASHIER_HOME_PATH}/`)
 }
 
 export function adminPathForTab(tab: string) {

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createClient as createSupabaseClient, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js'
 import { supabaseUrl } from './config'
 
 export type CourierAccount = {
@@ -47,11 +47,6 @@ export async function requireAdmin(request: Request) {
   }
   if ((profile as { role?: string } | null)?.role !== 'admin') throw new AdminApiError(403, 'Only admins can manage courier accounts.')
   return { admin, adminUser: userData.user }
-}
-
-export function isUserActive(user: Pick<User, 'banned_until'> | null | undefined) {
-  if (!user?.banned_until) return true
-  return new Date(user.banned_until).getTime() <= Date.now()
 }
 
 export function errorResponse(error: unknown, context = 'courier-management') {

@@ -3,6 +3,96 @@
 
 @import 'shadcn/tailwind.css';
 
+@media print {
+  body[data-cashier-receipt] > *:not(.app-shell) {
+    display: none !important;
+  }
+
+  body[data-cashier-receipt] > main.app-shell {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    visibility: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body[data-cashier-receipt] main.app-shell > *:not(.pos-receipt-print) {
+    display: none !important;
+  }
+
+  body[data-cashier-receipt] .pos-receipt-print,
+  body[data-cashier-receipt] .pos-receipt-print * {
+    visibility: visible !important;
+    color: #000 !important;
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body[data-cashier-receipt] .pos-receipt-print {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #fff !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt > header {
+    display: flex !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    margin: 0 0 5mm !important;
+    color: #000 !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt > header .store-link,
+  body[data-cashier-receipt] .cashier-receipt-actions {
+    display: none !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-card {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 5mm !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line,
+  body[data-cashier-receipt] .cashier-receipt-total {
+    display: flex !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line small,
+  body[data-cashier-receipt] .cashier-receipt-card > p,
+  body[data-cashier-receipt] .cashier-receipt-card footer {
+    color: #000 !important;
+  }
+}
+
 @keyframes toast-slide-in {
   from { opacity: 0; transform: translateX(100%); }
   to { opacity: 1; transform: translateX(0); }

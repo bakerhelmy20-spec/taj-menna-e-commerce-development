@@ -1,16 +1,21 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, Printer, Search, ShoppingCart, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'
 
 type PosProduct = { id: number; name: string; category: string; price: number; stock: number; image_url?: string; image: string }
 type CartLine = PosProduct & { quantity: number }
-type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; storeLabel: string; footer: string }
+type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string }
 
 export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null)
+  useEffect(() => {
+    if (!receipt) return
+    document.body.dataset.cashierReceipt = 'true'
+    return () => { delete document.body.dataset.cashierReceipt }
+  }, [receipt])
   const categories = useMemo(() => ['All', ...new Set(products.map(product => product.category).filter(Boolean))], [products])
   const visible = products.filter(product => product.stock > 0 && (category === 'All' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0)
@@ -28,9 +33,43 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
       const { error: itemError } = await supabase.from('order_items').insert(cart.map(line => ({ order_id: id, product_id: line.id, quantity: line.quantity, unit_price: line.price, color: '', image_url: line.image_url || line.image })))
       if (itemError) throw itemError
       for (const line of cart) { const { error: stockError } = await supabase.from('products').update({ stock: Math.max(0, line.stock - line.quantity) }).eq('id', line.id).gte('stock', line.quantity); if (stockError) throw stockError }
-      setReceipt({ number: receiptNumber, createdAt, lines: cart, total, payment, storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' }); setCart([]); setNotes('')
+      setReceipt({ number: receiptNumber, createdAt, lines: cart, total, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' }); setCart([]); setNotes('')
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Could not complete this sale. Please try again.') } finally { setBusy(false) }
   }
-  if (receipt) return <section className="cashier-pos cashier-receipt"><header><div><span className="eyebrow">TAJ MENNA / CASHIER</span><h1>{receipt.storeLabel}</h1><p>Receipt {receipt.number} · {new Date(receipt.createdAt).toLocaleString()}</p></div><button className="store-link" onClick={onSignOut}>Sign out</button></header><article className="cashier-receipt-card"><div className="cashier-receipt-brand"><h2>{receipt.storeLabel}</h2><span>In-store sale</span></div>{receipt.lines.map(line => <div className="cashier-receipt-line" key={line.id}><span>{line.name} × {line.quantity}</span><strong>{(line.price * line.quantity).toLocaleString('en-EG')} EGP</strong></div>)}<div className="cashier-receipt-total"><span>Total</span><strong>{receipt.total.toLocaleString('en-EG')} EGP</strong></div><p>Payment: {receipt.payment}</p><footer>{receipt.footer}</footer></article><div className="cashier-receipt-actions"><button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button><button className="light-button" onClick={() => setReceipt(null)}><ShoppingCart size={16}/> New sale</button></div></section>
+  if (receipt) return (
+    <section className="cashier-pos cashier-receipt pos-receipt-print" data-print-receipt>
+      <header>
+        <div>
+          <span className="eyebrow">TAJ MENNA / CASHIER</span>
+          <h1>{receipt.storeLabel}</h1>
+          <p>Receipt {receipt.number} · {new Date(receipt.createdAt).toLocaleString()}</p>
+          <p>Cashier: {receipt.cashierEmail || 'N/A'} · Channel: In-store sale</p>
+        </div>
+        <button className="store-link" onClick={onSignOut}>Sign out</button>
+      </header>
+      <article className="cashier-receipt-card">
+        <div className="cashier-receipt-brand"><span>In-store sale</span></div>
+        {receipt.lines.map(line => (
+          <div className="cashier-receipt-line" key={line.id}>
+            <div>
+              <span>{line.name} × {line.quantity}</span>
+              <small>{line.price.toLocaleString('en-EG')} EGP each</small>
+            </div>
+            <strong>{(line.price * line.quantity).toLocaleString('en-EG')} EGP</strong>
+          </div>
+        ))}
+        <div className="cashier-receipt-total">
+          <span>Total</span>
+          <strong>{receipt.total.toLocaleString('en-EG')} EGP</strong>
+        </div>
+        <p>Payment: {receipt.payment}</p>
+        <footer>{receipt.footer}</footer>
+      </article>
+      <div className="cashier-receipt-actions">
+        <button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button>
+        <button className="light-button" onClick={() => setReceipt(null)}><ShoppingCart size={16}/> New sale</button>
+      </div>
+    </section>
+  )
   return <section className="cashier-pos"><header><div><span className="eyebrow">TAJ MENNA / CASHIER</span><h1>Point of sale</h1><p>{user.email}</p></div><button className="store-link" onClick={onSignOut}>Sign out</button></header><div className="cashier-toolbar"><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label><div className="cashier-categories">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div></div><div className="cashier-grid"> <div className="cashier-products">{visible.map(product => <button className="cashier-product" key={product.id} onClick={() => add(product)}><img src={product.image_url || product.image} alt=""/><span>{product.name}</span><strong>{product.price.toLocaleString('en-EG')} EGP</strong><small>{product.stock} available</small></button>)}</div><aside className="cashier-cart"><h2><ShoppingCart size={18}/> Cart</h2>{cart.length ? cart.map(line => <div className="cashier-cart-line" key={line.id}><div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div><div><button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button><b>{line.quantity}</b><button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button><button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button></div></div>) : <p className="cashier-empty">Tap a product to begin.</p>}<textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/><select value={payment} onChange={event => setPayment(event.target.value)}><option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option></select><div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>{error && <p className="form-error" role="alert">{error}</p>}<button className="dark-button full" disabled={!cart.length || busy} onClick={() => void complete()}>{busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/></button></aside></div></section>
 }

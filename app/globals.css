@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 
 @import 'shadcn/tailwind.css';
+@import './hero-overlay.css';
 
 @media print {
   body[data-cashier-receipt] > *:not(.app-shell) {

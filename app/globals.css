@@ -138,6 +138,12 @@
 .barcode-setup-actions .dark-button{display:inline-flex;align-items:center;gap:8px}
 .barcode-loading-icon{animation:product-save-spin .8s linear infinite}
 .product-management-actions{display:flex;align-items:center;gap:8px}
+.product-management-actions{flex-wrap:wrap;gap:10px}
+.product-management-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:40px;padding:0 16px;border-radius:6px;font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;transition:background-color .2s ease,border-color .2s ease,color .2s ease}
+.product-management-actions .product-management-button.light-button{border:1px solid rgba(43,37,32,.3);background:transparent;color:#2B2520}
+.product-management-actions .product-management-button.light-button:hover{border-color:#2B2520;background:rgba(43,37,32,.05);color:#2B2520}
+.product-management-actions .product-management-button.dark-button{border:1px solid #2B2520;background:#2B2520;color:#FAF7F2}
+.product-management-actions .product-management-button.dark-button:hover{background:rgba(43,37,32,.9);color:#FAF7F2;transform:none}
 .product-barcode-value{font-family:monospace;font-size:11px;white-space:nowrap}
 .cashier-barcode-scanner{display:grid;grid-template-columns:minmax(150px,1fr) auto auto;align-items:end;gap:8px;min-width:min(100%,440px)}
 .cashier-pos .cashier-toolbar .cashier-barcode-scanner>label{display:grid;min-height:0;padding:0;border:0;background:transparent;gap:5px;color:var(--muted);font-size:10px}

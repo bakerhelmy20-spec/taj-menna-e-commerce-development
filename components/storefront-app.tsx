@@ -1364,7 +1364,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
     </div>}
     </>}
     {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
-      <section className="hero"><Image className="hero-image" src={HERO_IMAGE_URL} alt={isArabic ? 'تاج منة — مجموعة خريف 2026' : 'Taj Menna — Autumn 2026 collection'} fill loading="eager" fetchPriority="high" sizes="100vw" quality={80} /><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2026</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
+      <section className="hero"><Image className="hero-image" src={HERO_IMAGE_URL} alt={isArabic ? 'تاج منة — مجموعة خريف 2026' : 'Taj Menna — Autumn 2026 collection'} fill loading="eager" fetchPriority="high" sizes="100vw" quality={95} /><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2026</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
       <section className="new-collection" aria-labelledby="new-collection-title" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="section-heading">
           <div>

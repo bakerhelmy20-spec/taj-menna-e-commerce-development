@@ -6,7 +6,7 @@
 /* Full-bleed storefront hero chrome and image treatment. */
 .storefront-hero-chrome{position:absolute;top:0;left:0;right:0;z-index:30;color:#fff}
 .storefront-hero-chrome.is-cart-open{display:none}
-.storefront-hero-chrome .top-note--shipping{position:relative;display:flex;align-items:center;min-height:31px;padding-inline:5.5%;background:transparent!important;border-bottom:0;color:#fff;text-shadow:none}
+.storefront-hero-chrome .top-note--shipping{position:relative;display:flex;align-items:center;min-height:31px;padding-inline:5.5%;background:linear-gradient(to bottom,rgba(255,255,255,.08),transparent)!important;border-bottom:0;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);-webkit-font-smoothing:antialiased}
 .storefront-hero-chrome .top-note--shipping > .free-shipping-progress{flex:1 1 auto;min-width:0}
 .storefront-hero-chrome .free-shipping-progress{background:transparent!important;border:0;color:#fff}
 .storefront-hero-chrome .free-shipping-progress-copy span,.storefront-hero-chrome .free-shipping-progress-copy strong{color:#fff}
@@ -14,7 +14,7 @@
 .storefront-hero-chrome .free-shipping-progress-fill{background:rgba(255,255,255,.9)}
 .storefront-hero-chrome .top-note-payment{flex:0 0 auto;color:rgba(255,255,255,.95)}
 .storefront-hero-chrome .site-header{position:relative;top:auto;left:auto;right:auto;border-bottom:0;background:transparent;color:#fff}
-.storefront-hero-chrome .brand-name,.storefront-hero-chrome .main-nav button,.storefront-hero-chrome .main-nav a,.storefront-hero-chrome .header-actions,.storefront-hero-chrome .icon-button,.storefront-hero-chrome .bag-button,.storefront-hero-chrome .site-header select{color:#fff}
+.storefront-hero-chrome .brand-name,.storefront-hero-chrome .main-nav button,.storefront-hero-chrome .main-nav a,.storefront-hero-chrome .header-actions,.storefront-hero-chrome .icon-button,.storefront-hero-chrome .bag-button,.storefront-hero-chrome .site-header select{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .storefront-hero-chrome .search-wrap{border-color:rgba(255,255,255,.72)}
 .storefront-hero-chrome .language-switcher{border-color:rgba(255,255,255,.65);color:#fff}
 @media(max-width:800px){.storefront-hero-chrome .top-note--shipping{padding-inline:4%}}
@@ -24,6 +24,7 @@ main.app-shell > .hero .hero-copy{padding:clamp(120px,12vw,170px) 7% clamp(80px,
 main.app-shell > .hero .hero-image{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 main.app-shell > .hero::before{background:transparent}
 main.app-shell > .hero .hero-copy{isolation:isolate}
+main.app-shell > .hero .hero-copy .eyebrow,main.app-shell > .hero .hero-copy h1,main.app-shell > .hero .hero-copy p{ text-shadow:0 1px 4px rgba(0,0,0,.32);-webkit-font-smoothing:antialiased}
 main.app-shell > .hero .hero-copy::before{content:"";position:absolute;inset:-24px -20px -28px;z-index:-1;border-radius:28px;background:linear-gradient(90deg,rgba(37,28,24,.3),rgba(37,28,24,.08) 78%,transparent);pointer-events:none}
 @media(max-width:800px){main.app-shell > .hero{height:66svh;min-height:440px;margin:0 0 55px;padding:0}main.app-shell > .hero .hero-image{object-position:50% 22%}main.app-shell > .hero .hero-copy{padding:116px 25px 38px}main.app-shell > .hero .hero-copy::before{inset:-18px -14px -18px;background:linear-gradient(90deg,rgba(37,28,24,.16),rgba(37,28,24,.04) 82%,transparent)}.storefront-hero-chrome .site-header .brand-logo{width:38px;height:38px}.storefront-hero-chrome .site-header .logo{gap:7px}.storefront-hero-chrome .site-header .brand-name{font-size:14px;letter-spacing:.16em}.storefront-hero-chrome .site-header .language-switcher{border:0;background:rgba(255,255,255,.08);border-radius:999px;padding:3px 5px;box-shadow:none}}
 

@@ -146,6 +146,7 @@ export function BarcodePrintManager({
               const key = `${label.id}-${label.labelIndex}`
               return (
                 <article className="barcode-label" key={key}>
+                  <span className="barcode-label-brand">Taj Menna</span>
                   <strong className="barcode-label-title">{label.name}</strong>
                   <span className="barcode-label-price">{label.price.toLocaleString('en-EG')} EGP</span>
                   <svg

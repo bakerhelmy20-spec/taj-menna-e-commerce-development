@@ -1292,8 +1292,9 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
 
   return <main className="app-shell">
     {!isAdminRoute && view !== 'admin' && <>
+    <div className={view === 'store' ? 'storefront-hero-chrome' : undefined}>
     <div className="top-note top-note--shipping w-full px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs"><FreeShippingProgress amount={subtotal} isArabic={isArabic} compact/><span className="top-note-payment">{isArabic ? 'ادفعي بأمان عند الاستلام' : 'Pay securely on delivery'}</span></div>
-    <header className={`site-header${view === 'store' ? ' site-header--hero' : ''}`}>
+    <header className="site-header">
       <Logo/>
       <nav className="main-nav">
         <button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}>{ui.shop}</button>
@@ -1312,7 +1313,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
         <button className="bag-button" onClick={() => setCartOpen(true)} aria-label={`Shopping cart with ${cartCount} items`}><ShoppingBag size={20}/><span>{cartCount}</span></button>
         <button className="mobile-menu-button" aria-label="Open navigation menu" aria-expanded={mobileMenuOpen} onClick={() => { setMobileMenuSection('shop'); setMobileMenuOpen(true) }}><Menu size={20}/></button>
       </div>
-    </header>
+    </header></div>
     {mobileMenuOpen && <div className="mobile-menu-overlay storefront-mobile-menu-overlay bg-black/40" onClick={closeMobileMenu}>
       <aside className="mobile-menu-drawer storefront-mobile-menu-drawer" role="dialog" aria-modal="true" aria-label={'Store navigation'} onClick={event => event.stopPropagation()}>
         <div className="drawer-head"><Logo/><button type="button" onClick={closeMobileMenu} aria-label={'Close navigation menu'}><X/></button></div>

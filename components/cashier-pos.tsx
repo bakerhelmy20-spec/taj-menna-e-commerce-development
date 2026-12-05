@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Check, ImagePlus, LoaderCircle, Printer, Search, ShoppingCart, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'
 
@@ -136,20 +137,26 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
   const categories = useMemo(() => ['All', ...new Set(products.map(product => product.category).filter(Boolean))], [products])
   const visible = products.filter(product => product.stock > 0 && (category === 'All' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0)
-  const add = (product: PosProduct) => setCart(current => { const line = current.find(item => item.id === product.id); if (line) return current.map(item => item.id === product.id ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) } : item); return [...current, { ...product, quantity: 1 }] })
+  const add = (product: PosProduct) => {
+    const line = cart.find(item => item.id === product.id)
+    if (product.stock <= 0 || (line && line.quantity >= product.stock)) { toast.error(`${product.name} is at its available stock limit.`); return false }
+    setCart(current => { const currentLine = current.find(item => item.id === product.id); if (currentLine) return current.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item); return [...current, { ...product, quantity: 1 }] })
+    toast.success(`${product.name} added to cart`)
+    return true
+  }
   const scanBarcode = (rawBarcode: string) => {
     const barcode = rawBarcode.trim().toLocaleUpperCase()
     if (!barcode) return
     const product = products.find(item => item.barcode.trim().toLocaleUpperCase() === barcode)
     if (!product) {
-      setScannerFeedback(`No product found for barcode ${barcode}.`)
+      setScannerFeedback(`No product found for barcode ${barcode}.`); toast.error(`No product found for barcode ${barcode}.`)
       setScannerCode('')
       scanInputRef.current?.focus()
       return
     }
     const line = cart.find(item => item.id === product.id)
     if (product.stock <= 0 || (line && line.quantity >= product.stock)) {
-      setScannerFeedback(`${product.name} is at its available stock limit (${product.stock}).`)
+      setScannerFeedback(`${product.name} is at its available stock limit (${product.stock}).`); toast.error(`${product.name} is at its available stock limit.`)
     } else {
       add(product)
       setScannerFeedback(`Added ${product.name} to the cart.`)
@@ -166,7 +173,7 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 4 * 1024 * 1024) { setProofFile(null); setProofUrl(''); setProofPreview(''); setProofError('Choose a JPG, PNG, or WEBP image up to 4 MB.'); return }
     setProofFile(file); setProofPreview(URL.createObjectURL(file)); setProofUrl(''); setProofError(''); setProofUploading(true)
     const formData = new FormData(); formData.append('image', file)
-    try { const response = await fetch('/api/upload-receipt', { method: 'POST', body: formData }); const payload = await response.json() as { data?: { url?: unknown }; error?: unknown }; const uploadedUrl = typeof payload.data?.url === 'string' ? payload.data.url : ''; if (!response.ok || !isImgBBReceiptUrl(uploadedUrl)) throw new Error(typeof payload.error === 'string' ? payload.error : 'The payment proof could not be uploaded. Please try again.'); setProofUrl(uploadedUrl) } catch (uploadError) { setProofUrl(''); setProofError(uploadError instanceof Error ? uploadError.message : 'The payment proof could not be uploaded. Please try again.') } finally { setProofUploading(false) }
+    try { const response = await fetch('/api/upload-receipt', { method: 'POST', body: formData }); const payload = await response.json() as { data?: { url?: unknown }; error?: unknown }; const uploadedUrl = typeof payload.data?.url === 'string' ? payload.data.url : ''; if (!response.ok || !isImgBBReceiptUrl(uploadedUrl)) throw new Error(typeof payload.error === 'string' ? payload.error : 'The payment proof could not be uploaded. Please try again.'); setProofUrl(uploadedUrl); toast.success('Payment proof uploaded successfully') } catch (uploadError) { const message = uploadError instanceof Error ? uploadError.message : 'The payment proof could not be uploaded. Please try again.'; setProofUrl(''); setProofError(message); toast.error(message) } finally { setProofUploading(false) }
   }
   const removeProof = () => { setProofFile(null); setProofUrl(''); setProofPreview(''); setProofError(''); if (proofInputRef.current) proofInputRef.current.value = '' }
   const change = (id: number, quantity: number) => setCart(current => current.flatMap(line => line.id === id ? quantity > 0 ? [{ ...line, quantity: Math.min(quantity, line.stock) }] : [] : [line]))
@@ -183,8 +190,8 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
       const { error: itemError } = await supabase.from('order_items').insert(cart.map(line => ({ order_id: id, product_id: line.id, quantity: line.quantity, unit_price: line.price, color: '', image_url: line.image_url || line.image })))
       if (itemError) throw itemError
       for (const line of cart) { const { error: stockError } = await supabase.from('products').update({ stock: Math.max(0, line.stock - line.quantity) }).eq('id', line.id).gte('stock', line.quantity); if (stockError) throw stockError }
-      setReceipt({ number: receiptNumber, createdAt, lines: cart, total, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' }); setCart([]); setNotes(''); removeProof()
-    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Could not complete this sale. Please try again.') } finally { setBusy(false) }
+      toast.success(`Sale ${receiptNumber} completed successfully`); setReceipt({ number: receiptNumber, createdAt, lines: cart, total, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' }); setCart([]); setNotes(''); removeProof()
+    } catch (saveError) { const message = saveError instanceof Error ? saveError.message : 'Could not complete this sale. Please try again.'; setError(message); toast.error(message) } finally { setBusy(false) }
   }
   if (receipt) return (
     <section className="cashier-pos cashier-receipt pos-receipt-print" data-print-receipt>

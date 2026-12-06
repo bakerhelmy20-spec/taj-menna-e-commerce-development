@@ -243,22 +243,22 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
           <div><small>صافي المبيعات</small><strong>{money(total)}</strong></div>
         </div>
         <h2>طرق الدفع</h2>
-        <table>
+        <table className="sales-report-payment-table">
           <thead><tr><th>الطريقة</th><th>عدد الطلبات</th><th>الإجمالي</th></tr></thead>
-          <tbody>{payments.map(([method, value]) => <tr key={method}><td>{method}</td><td>{value.count}</td><td>{money(value.total)}</td></tr>)}</tbody>
+          <tbody>{payments.map(([method, value]) => <tr key={method}><td data-label="الطريقة">{method}</td><td data-label="عدد الطلبات">{value.count}</td><td data-label="الإجمالي">{money(value.total)}</td></tr>)}</tbody>
         </table>
         <h2>الطلبات المشمولة</h2>
-        <table>
+        <table className="sales-report-orders-table">
           <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th></tr></thead>
           <tbody>
             {report.orders.length ? report.orders.map(order => (
               <tr key={order.id}>
-                <td>{order.receipt_number || order.order_number || order.id}</td>
-                <td>{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
-                <td>{paymentLabel(order.payment_method)}</td>
-                <td>{money(Number(order.total_amount || 0))}</td>
+                <td data-label="رقم الطلب">{order.receipt_number || order.order_number || order.id}</td>
+                <td data-label="التاريخ والوقت">{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
+                <td data-label="طريقة الدفع">{paymentLabel(order.payment_method)}</td>
+                <td data-label="الإجمالي">{money(Number(order.total_amount || 0))}</td>
               </tr>
-            )) : <tr><td colSpan={4}>لا توجد مبيعات في هذه الفترة</td></tr>}
+            )) : <tr><td data-label="الحالة" colSpan={4}>لا توجد مبيعات في هذه الفترة</td></tr>}
           </tbody>
         </table>
         <footer>تقرير مُنشأ من نظام الكاشير — Taj Menna</footer>

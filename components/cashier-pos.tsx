@@ -148,6 +148,23 @@ const isMissingReceiptNumberColumn = (failure: unknown) =>
 const isMissingOrderItemColorColumn = (failure: unknown) =>
   /\bcolor\b/i.test(describeCashierError(failure)) &&
   /column|schema cache|does not exist|could not find/i.test(describeCashierError(failure))
+const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+
+async function resolveReturnOrderUuid(orderNumber: string): Promise<string> {
+  if (!supabase) throw new Error('The database connection is unavailable.')
+
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id')
+    .eq('order_number', orderNumber)
+    .maybeSingle()
+  if (error) throw new Error(`Could not verify the order UUID: ${describeCashierError(error)}`)
+  if (!data || !isUuid(data.id)) {
+    throw new Error('The matching order does not have a valid UUID in orders.id; no return was created.')
+  }
+  return data.id
+}
 
 async function loadReturnableOrderLines(orderId: string): Promise<ReturnableOrderLine[]> {
   if (!supabase) throw new Error('The database connection is unavailable.')
@@ -645,7 +662,8 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       setBusy(true)
       setError('')
       try {
-        const latestLines = await loadReturnableOrderLines(selectedOrder.id)
+        const orderUuid = await resolveReturnOrderUuid(selectedOrder.order_number)
+        const latestLines = await loadReturnableOrderLines(orderUuid)
         const latestById = new Map(latestLines.map(line => [line.id, line]))
         const unavailable = selectedLines.find(line => (quantities[line.id] ?? 0) > (latestById.get(line.id)?.remainingQuantity ?? 0))
         if (unavailable) {
@@ -681,7 +699,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
         attemptRef.current = {
           id: attemptId,
           returnNumber,
-          orderId: selectedOrder.id,
+          orderId: orderUuid,
           refundAmount: calculatedRefund,
           refundMethod,
           reason: reason.trim() || null,

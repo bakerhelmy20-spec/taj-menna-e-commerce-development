@@ -67,8 +67,9 @@
 .cashier-return-footer button:focus-visible,.cashier-return-search button:focus-visible{outline:3px solid rgba(170,106,91,.35);outline-offset:2px}
 .cashier-return-footer button:disabled,.cashier-return-order-results button:disabled{cursor:not-allowed;opacity:.6}
 .cashier-receipt-barcode{display:grid;justify-items:center;gap:3px;width:100%;max-width:240px;margin:.6rem auto 0;padding-top:.35rem;border-top:1px dashed #bbb;break-inside:avoid;page-break-inside:avoid}
-.cashier-receipt-barcode svg{display:block;width:100%;height:auto;max-height:38px}
+.cashier-receipt-barcode svg{display:block;width:240px;height:40px;max-width:100%;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cashier-receipt-barcode span{font:10px/1.2 Arial,sans-serif;letter-spacing:.08em;text-align:center}
+.cashier-receipt-card>.cashier-receipt-thanks{margin:.75rem 0 0;padding:.65rem 0 0;border-top:1px solid #e5dfda;background:transparent;box-shadow:none;color:var(--ink);font:500 .85rem/1.5 Georgia,serif;text-align:center}
 .sales-report-overlay{position:fixed!important;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px;background:rgba(26,20,17,.58)}
 .sales-report-period-modal{position:relative;width:min(460px,100%);padding:30px;border:1px solid var(--line);border-radius:12px;background:#fffdfa;color:var(--ink);box-shadow:0 20px 70px rgba(20,15,12,.24)}
 .sales-report-period-modal .modal-close{position:absolute;top:14px;left:14px}
@@ -294,6 +295,37 @@ main.app-shell .product-card .add-button{flex:0 0 auto;min-height:34px;align-ite
   body[data-cashier-receipt] .cashier-receipt-card > p,
   body[data-cashier-receipt] .cashier-receipt-card footer {
     color: #000 !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-thanks {
+    margin: .75rem 0 0 !important;
+    padding: .65rem 0 0 !important;
+    border-top: 1px solid #bbb !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: center !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-barcode {
+    display: grid !important;
+    width: 100% !important;
+    max-width: 240px !important;
+    margin: .6rem auto 0 !important;
+    padding-top: .35rem !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    background: #fff !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-barcode svg {
+    display: block !important;
+    width: 240px !important;
+    height: 40px !important;
+    max-width: 100% !important;
+    max-height: 40px !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 

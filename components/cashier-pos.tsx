@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JsBarcode from 'jsbarcode'
 import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
@@ -1050,9 +1050,9 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose, formats = prod
 function ReceiptBarcode({ value }: { value: string }) {
   const barcodeRef = useRef<SVGSVGElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (barcodeRef.current) {
-      JsBarcode(barcodeRef.current, value, { format: 'CODE128', displayValue: false, height: 36, margin: 0, width: 1.1 })
+      JsBarcode(barcodeRef.current, value, { format: 'CODE128', displayValue: false, height: 40, margin: 0, width: 1.2, background: '#ffffff', lineColor: '#000000' })
     }
   }, [value])
 
@@ -1539,12 +1539,11 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <strong>{receipt.total.toLocaleString('en-EG')} EGP</strong>
         </div>
         <p>Payment: {receipt.payment}</p>
-        <footer>{receipt.footer}</footer>
+        <footer className="cashier-receipt-thanks">{receipt.footer}</footer>
         <ReceiptBarcode value={receipt.number}/>
       </article>
-      <div className="cashier-receipt-actions">
+      <div className="cashier-receipt-actions print:hidden">
         <button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button>
-        <button type="button" className="light-button" onClick={() => setReturnsOpen(true)}>تسجيل مرتجع / Returns</button>
         <button className="light-button" onClick={() => setReceipt(null)}><ShoppingCart size={16}/> New sale</button>
       </div>
       {returnsOpen && <CashierReturnsModal user={user} products={posProducts} onClose={() => setReturnsOpen(false)} onStockUpdated={updateLocalStock}/>}

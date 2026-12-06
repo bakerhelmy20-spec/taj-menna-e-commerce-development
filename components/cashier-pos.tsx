@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, ImagePlus, LoaderCircle, Printer, Search, ShoppingCart, X } from 'lucide-react'
+import { Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'
@@ -11,6 +11,8 @@ type PosProduct = { id: number; name: string; category: string; price: number; s
 type CartLine = PosProduct & { quantity: number }
 type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string }
 type PosDraft = { cart: Array<{ id: number; quantity: number }>; payment: string; notes: string; proofUrl: string }
+type PendingStockLine = Pick<CartLine, 'id' | 'name' | 'quantity' | 'stock'>
+type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] }
 type ReportPeriod = 'day' | 'week' | 'month' | 'year'
 type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number }
 type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; printedAt: Date }
@@ -96,6 +98,28 @@ const describeCashierError = (failure: unknown) => {
     try { return JSON.stringify(failure) } catch { return String(failure) }
   }
   return String(failure)
+}
+const isPendingStockReconciliation = (value: unknown): value is PendingStockReconciliation => {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as { receipt?: unknown; lines?: unknown }
+  if (!candidate.receipt || typeof candidate.receipt !== 'object' || !Array.isArray(candidate.lines)) return false
+  const receipt = candidate.receipt as Partial<Receipt>
+  const validReceipt = typeof receipt.number === 'string' &&
+    typeof receipt.createdAt === 'string' &&
+    Array.isArray(receipt.lines) &&
+    typeof receipt.total === 'number' &&
+    typeof receipt.payment === 'string' &&
+    typeof receipt.cashierEmail === 'string' &&
+    typeof receipt.storeLabel === 'string' &&
+    typeof receipt.footer === 'string'
+  return validReceipt && candidate.lines.every(line => {
+    if (!line || typeof line !== 'object') return false
+    const stockLine = line as Partial<PendingStockLine>
+    return Number.isSafeInteger(stockLine.id) &&
+      typeof stockLine.name === 'string' &&
+      Number.isSafeInteger(stockLine.quantity) &&
+      Number.isSafeInteger(stockLine.stock)
+  })
 }
 function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
   return (
@@ -321,22 +345,81 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
 }
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
+  const [posProducts, setPosProducts] = useState(products)
+  const [pendingStock, setPendingStock] = useState<PendingStockReconciliation | null>(null)
+  const [stockRefreshLoading, setStockRefreshLoading] = useState(false)
+  const [stockRecoveryBlocked, setStockRecoveryBlocked] = useState(false)
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null); const [scannerCode, setScannerCode] = useState(''); const [scannerFeedback, setScannerFeedback] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const [cameraStream, setCameraStream] = useState<MediaStream | null>(null); const [cameraError, setCameraError] = useState(''); const [proofFile, setProofFile] = useState<File | null>(null); const [proofPreview, setProofPreview] = useState(''); const [proofUrl, setProofUrl] = useState(''); const [proofUploading, setProofUploading] = useState(false); const [proofError, setProofError] = useState(''); const proofInputRef = useRef<HTMLInputElement>(null); const cameraRequestRef = useRef(0); const cameraOpenRef = useRef(false); const scanInputRef = useRef<HTMLInputElement>(null)
   const draftKey = `tajmenna-pos-draft:${user.id}`
+  const pendingStockKey = `tajmenna-pos-pending-stock:${user.id}`
   const draftHydratedRef = useRef(false)
   const draftHydratingRef = useRef(true)
   const clearDraft = () => { try { window.localStorage.removeItem(draftKey) } catch { /* Storage may be unavailable. */ } }
   const handleSignOut = () => { clearDraft(); signOut() }
   const onSignOut = handleSignOut
+  const savePendingStock = (pending: PendingStockReconciliation | null) => {
+    try {
+      if (pending) window.localStorage.setItem(pendingStockKey, JSON.stringify(pending))
+      else window.localStorage.removeItem(pendingStockKey)
+    } catch (storageError) {
+      console.error('[cashier-pos] Pending stock reconciliation could not be persisted:', storageError)
+      toast.error('The sale is saved, but its stock-reconciliation status could not be saved in this browser. Keep this page open until inventory is refreshed.', { position: 'top-center' })
+    }
+  }
+  const updateLocalStock = (id: number, stock: number) => {
+    setPosProducts(current => current.map(product => product.id === id ? { ...product, stock } : product))
+    setCart(current => current.map(line => line.id === id ? { ...line, stock } : line))
+  }
   useEffect(() => {
-    if (draftHydratedRef.current || !products.length) return
+    setPosProducts(products)
+  }, [products])
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(pendingStockKey)
+      if (!raw) return
+      const pending: unknown = JSON.parse(raw)
+      if (!isPendingStockReconciliation(pending)) {
+        setStockRecoveryBlocked(true)
+        draftHydratedRef.current = true
+        draftHydratingRef.current = false
+        clearDraft()
+        setCart([])
+        setError('A saved sale needs stock reconciliation, but its local recovery data is invalid. Do not retry the sale; verify the receipt in the order list.')
+        return
+      }
+      draftHydratedRef.current = true
+      draftHydratingRef.current = false
+      clearDraft()
+      setCart([])
+      setNotes('')
+      setProofFile(null)
+      setProofPreview('')
+      setProofUrl('')
+      if (!pending.lines.length) {
+        window.localStorage.removeItem(pendingStockKey)
+        setReceipt(pending.receipt)
+        return
+      }
+      setPendingStock(pending)
+    } catch (pendingError) {
+      console.error('[cashier-pos] Pending stock reconciliation could not be loaded:', pendingError)
+      setStockRecoveryBlocked(true)
+      draftHydratedRef.current = true
+      draftHydratingRef.current = false
+      clearDraft()
+      setCart([])
+      setError('A saved sale needs stock reconciliation, but its local recovery data could not be loaded. Do not retry the sale; verify the receipt in the order list.')
+    }
+  }, [pendingStockKey])
+  useEffect(() => {
+    if (draftHydratedRef.current || !posProducts.length) return
     draftHydratedRef.current = true
     try {
       const raw = window.localStorage.getItem(draftKey)
       if (!raw) return
       const draft = JSON.parse(raw) as Partial<PosDraft>
       const restoredCart = Array.isArray(draft.cart) ? draft.cart.flatMap(item => {
-        const product = products.find(candidate => candidate.id === item.id)
+        const product = posProducts.find(candidate => candidate.id === item.id)
         const quantity = typeof item.quantity === 'number' && Number.isInteger(item.quantity) ? Math.min(Math.max(item.quantity, 0), product?.stock ?? 0) : 0
         return product && quantity > 0 ? [{ ...product, quantity }] : []
       }) : []
@@ -345,7 +428,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       if (typeof draft.notes === 'string') setNotes(draft.notes)
       if (typeof draft.proofUrl === 'string' && isImgBBReceiptUrl(draft.proofUrl)) { setProofUrl(draft.proofUrl); setProofPreview(draft.proofUrl) }
     } catch { clearDraft() }
-  }, [draftKey, products])
+  }, [draftKey, posProducts])
   useEffect(() => {
     if (!draftHydratedRef.current) return
     if (draftHydratingRef.current) { draftHydratingRef.current = false; return }
@@ -395,10 +478,17 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   useEffect(() => {
     if (!receipt && !cameraOpen) scanInputRef.current?.focus()
   }, [receipt, cameraOpen])
-  const categories = useMemo(() => ['All', ...new Set(products.map(product => product.category).filter(Boolean))], [products])
-  const visible = products.filter(product => product.stock > 0 && (category === 'All' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
+  const categories = useMemo(() => ['All', ...new Set(posProducts.map(product => product.category).filter(Boolean))], [posProducts])
+  const visible = posProducts.filter(product => product.stock > 0 && (category === 'All' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0)
   const add = (product: PosProduct) => {
+    if (busy) return false
+    if (pendingStock || stockRecoveryBlocked) {
+      toast.error(pendingStock
+        ? `Reconcile inventory for sale ${pendingStock.receipt.number} before starting another sale.`
+        : 'A saved sale needs review. Verify its order before starting another sale.', { position: 'top-center' })
+      return false
+    }
     const line = cart.find(item => item.id === product.id)
     if (product.stock <= 0 || (line && line.quantity >= product.stock)) { toast.error(`${product.name} is at its available stock limit.`); return false }
     setCart(current => { const currentLine = current.find(item => item.id === product.id); if (currentLine) return current.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item); return [...current, { ...product, quantity: 1 }] })
@@ -408,7 +498,14 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   const scanBarcode = (rawBarcode: string) => {
     const barcode = rawBarcode.trim().toLocaleUpperCase()
     if (!barcode) return
-    const product = products.find(item => item.barcode.trim().toLocaleUpperCase() === barcode)
+    if (busy) return
+    if (pendingStock || stockRecoveryBlocked) {
+      toast.error(pendingStock
+        ? `Reconcile inventory for sale ${pendingStock.receipt.number} before scanning another sale.`
+        : 'A saved sale needs review. Verify its order before scanning another sale.', { position: 'top-center' })
+      return
+    }
+    const product = posProducts.find(item => item.barcode.trim().toLocaleUpperCase() === barcode)
     if (!product) {
       setScannerFeedback(`No product found for barcode ${barcode}.`); toast.error(`No product found for barcode ${barcode}.`)
       setScannerCode('')
@@ -438,8 +535,102 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   }
   const removeProof = () => { setProofFile(null); setProofUrl(''); setProofPreview(''); setProofError(''); if (proofInputRef.current) proofInputRef.current.value = '' }
   const change = (id: number, quantity: number) => setCart(current => current.flatMap(line => line.id === id ? quantity > 0 ? [{ ...line, quantity: Math.min(quantity, line.stock) }] : [] : [line]))
+  const decrementStock = async (line: PendingStockLine) => {
+    if (!supabase) throw new Error('The database connection is unavailable.')
+    let expectedStock = line.stock
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (expectedStock < line.quantity) {
+        throw new Error(`Only ${expectedStock} ${line.name} remain for this saved sale; inventory was not decremented.`)
+      }
+      const { data: updatedProduct, error: stockError } = await supabase
+        .from('products')
+        .update({ stock: expectedStock - line.quantity })
+        .eq('id', line.id)
+        .eq('stock', expectedStock)
+        .select('stock')
+        .maybeSingle()
+      if (stockError) throw new Error(describeCashierError(stockError))
+      if (updatedProduct) return Number(updatedProduct.stock)
+
+      const { data: latestProduct, error: readError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', line.id)
+        .maybeSingle()
+      if (readError) throw new Error(describeCashierError(readError))
+      if (!latestProduct) throw new Error(`Could not find ${line.name} while reconciling inventory.`)
+      const latestStock = Number(latestProduct.stock)
+      if (!Number.isSafeInteger(latestStock) || latestStock < 0) throw new Error(`The current stock value for ${line.name} is invalid.`)
+      if (latestStock < line.quantity) {
+        throw new Error(`Only ${latestStock} ${line.name} remain for this saved sale; inventory was not decremented.`)
+      }
+      if (latestStock === expectedStock) {
+        throw new Error(`The stock value for ${line.name} did not change, but the database did not confirm the update. Verify POS inventory update access before retrying.`)
+      }
+      expectedStock = latestStock
+    }
+    throw new Error(`Stock for ${line.name} kept changing. Refresh stock to safely reconcile this saved sale.`)
+  }
+  const refreshStockAndReconcile = async () => {
+    if (!pendingStock || stockRefreshLoading || busy) return
+    if (!supabase) {
+      const message = 'Could not refresh inventory because the database connection is unavailable.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+    setStockRefreshLoading(true)
+    setError('')
+    try {
+      const productIds = [...new Set([...posProducts.map(product => product.id), ...pendingStock.lines.map(line => line.id)])]
+      const { data, error: refreshError } = await supabase.from('products').select('id,stock').in('id', productIds)
+      if (refreshError) throw new Error(`Could not refresh product stock: ${describeCashierError(refreshError)}`)
+      const latestStocks = new Map<number, number>()
+      for (const product of data ?? []) {
+        const id = Number(product.id)
+        const stock = Number(product.stock)
+        if (Number.isSafeInteger(id) && Number.isSafeInteger(stock) && stock >= 0) latestStocks.set(id, stock)
+      }
+      setPosProducts(current => current.map(product => ({ ...product, stock: latestStocks.get(product.id) ?? product.stock })))
+      setCart(current => current.map(line => ({ ...line, stock: latestStocks.get(line.id) ?? line.stock })))
+
+      const missingPendingStock = pendingStock.lines.find(line => !latestStocks.has(line.id))
+      if (missingPendingStock) throw new Error(`Could not refresh stock for ${missingPendingStock.name}. Confirm the product is still available to this cashier.`)
+      let remainingLines = [...pendingStock.lines]
+      for (const line of pendingStock.lines) {
+        const stock = latestStocks.get(line.id)
+        if (stock === undefined) throw new Error(`Could not refresh stock for ${line.name}.`)
+        const updatedStock = await decrementStock({ ...line, stock })
+        updateLocalStock(line.id, updatedStock)
+        remainingLines = remainingLines.filter(remainingLine => remainingLine.id !== line.id)
+        const nextPending = { ...pendingStock, lines: remainingLines }
+        savePendingStock(nextPending)
+        setPendingStock(nextPending)
+      }
+
+      savePendingStock(null)
+      setPendingStock(null)
+      setReceipt(pendingStock.receipt)
+      toast.success(`Inventory reconciled for sale ${pendingStock.receipt.number}.`)
+    } catch (refreshFailure) {
+      const message = `Sale ${pendingStock.receipt.number} is already saved. Inventory refresh/reconciliation failed: ${describeCashierError(refreshFailure)}`
+      console.error('[cashier-pos] Stock reconciliation failed:', refreshFailure)
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+    } finally {
+      setStockRefreshLoading(false)
+    }
+  }
   const complete = async () => {
     if (busy) return
+    if (pendingStock || stockRecoveryBlocked) {
+      const message = pendingStock
+        ? `Reconcile inventory for saved sale ${pendingStock.receipt.number} before starting another sale.`
+        : 'A saved sale needs review. Verify its order before starting another sale.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
     if (!supabase) {
       const message = 'Sale could not start because the database connection is unavailable. Check the Supabase connection and retry.'
       setError(message)
@@ -453,14 +644,14 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       return
     }
 
-    const saleLines = mergeCartLines(cart)
+    let saleLines = mergeCartLines(cart)
     const invalidLine = saleLines.find(line =>
       !Number.isSafeInteger(line.id) ||
       line.id <= 0 ||
       !Number.isSafeInteger(line.quantity) ||
       line.quantity <= 0 ||
       !Number.isSafeInteger(line.stock) ||
-      line.stock < line.quantity ||
+      line.stock < 0 ||
       !Number.isFinite(line.price) ||
       line.price < 0 ||
       line.price > 9_999_999_999.99,
@@ -498,9 +689,26 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     const receiptNumber = `POS-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${id.slice(0, 6).toUpperCase()}`
     const createdAt = new Date().toISOString()
     let orderSaved = false
+    let itemsSaved = false
     try {
       const { data: settings } = await supabase.from('store_settings').select('pos_enabled,pos_store_label,pos_receipt_footer').eq('id', 1).maybeSingle()
       if (settings?.pos_enabled === false) throw new Error('Cashier POS is currently disabled by an administrator.')
+      const { data: stockRows, error: stockReadError } = await supabase
+        .from('products')
+        .select('id,stock')
+        .in('id', saleLines.map(line => line.id))
+      if (stockReadError) throw new Error(`Could not verify current product stock: ${describeCashierError(stockReadError)}`)
+      const latestStocks = new Map<number, number>((stockRows ?? []).map((row: { id: number | string; stock: number | string }) => [Number(row.id), Number(row.stock)]))
+      saleLines = saleLines.map(line => {
+        const stock = latestStocks.get(line.id)
+        if (stock === undefined || !Number.isSafeInteger(stock) || stock < 0) throw new Error(`Could not verify a valid current stock value for ${line.name}.`)
+        return { ...line, stock }
+      })
+      setPosProducts(current => current.map(product => ({ ...product, stock: latestStocks.get(product.id) ?? product.stock })))
+      setCart(current => current.map(line => ({ ...line, stock: latestStocks.get(line.id) ?? line.stock })))
+      const unavailableLine = saleLines.find(line => line.stock < line.quantity)
+      if (unavailableLine) throw new Error(`Only ${unavailableLine.stock} ${unavailableLine.name} remain. The sale was not submitted; adjust the cart and retry.`)
+
       const orderPayload = {
         id,
         order_number: `#${receiptNumber}`,
@@ -534,29 +742,47 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       }))
       const { error: itemError } = await supabase.from('order_items').insert(itemPayload)
       if (itemError) throw new Error(`The sale record was saved, but its items could not be saved: ${describeCashierError(itemError)}`)
+      itemsSaved = true
 
-      for (const line of saleLines) {
-        const { data: updatedProduct, error: stockError } = await supabase
-          .from('products')
-          .update({ stock: line.stock - line.quantity })
-          .eq('id', line.id)
-          .eq('stock', line.stock)
-          .select('id')
-          .maybeSingle()
-        if (stockError) throw new Error(`The sale and items were saved, but stock could not be updated for ${line.name}: ${describeCashierError(stockError)}`)
-        if (!updatedProduct) throw new Error(`The sale and items were saved, but stock for ${line.name} changed while the sale was being completed. Do not retry this sale; refresh stock and reconcile receipt ${receiptNumber}.`)
+      const savedReceipt: Receipt = {
+        number: receiptNumber,
+        createdAt,
+        lines: saleLines,
+        total: saleTotal,
+        payment,
+        cashierEmail: user.email ?? '',
+        storeLabel: settings?.pos_store_label || 'Taj Menna',
+        footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.',
       }
-
-      toast.success(`Sale ${receiptNumber} completed successfully`)
+      let remainingLines: PendingStockLine[] = saleLines.map(({ id: productId, name, quantity, stock }) => ({ id: productId, name, quantity, stock }))
+      const initialPending = { receipt: savedReceipt, lines: remainingLines }
+      savePendingStock(initialPending)
+      setPendingStock(initialPending)
       clearDraft()
-      setReceipt({ number: receiptNumber, createdAt, lines: saleLines, total: saleTotal, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' })
       setCart([])
       setNotes('')
       removeProof()
+
+      for (const line of saleLines) {
+        const stock = await decrementStock(line)
+        updateLocalStock(line.id, stock)
+        remainingLines = remainingLines.filter(remainingLine => remainingLine.id !== line.id)
+        const nextPending = { receipt: savedReceipt, lines: remainingLines }
+        savePendingStock(nextPending)
+        setPendingStock(nextPending)
+      }
+
+      savePendingStock({ receipt: savedReceipt, lines: [] })
+      savePendingStock(null)
+      setPendingStock(null)
+      toast.success(`Sale ${receiptNumber} completed successfully`)
+      setReceipt(savedReceipt)
     } catch (saveError) {
       const detail = describeCashierError(saveError)
-      const message = orderSaved
-        ? `Sale ${receiptNumber} was only partially saved. Do not retry it; verify the order and stock before continuing. ${detail}`
+      const message = itemsSaved
+        ? `Sale ${receiptNumber} and its items are saved. Do not resubmit it; use Refresh stock to reconcile inventory. ${detail}`
+        : orderSaved
+          ? `Sale ${receiptNumber} was only partially saved. Do not retry it; verify the order and stock before continuing. ${detail}`
         : `Sale was not completed: ${detail}`
       console.error('[cashier-pos] Sale completion failed:', saveError)
       setError(message)
@@ -608,8 +834,26 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <h1>Point of sale</h1>
           <p>{user.email}</p>
         </div>
-        <button className="store-link" onClick={onSignOut}>Sign out</button>
+        <button className="store-link" onClick={onSignOut} disabled={busy}>Sign out</button>
       </header>
+      {pendingStock && (
+        <section className="cashier-stock-reconciliation" role="alert">
+          <div>
+            <strong>Sale {pendingStock.receipt.number} is saved; inventory still needs reconciliation.</strong>
+            <p>Refresh stock to finish the inventory update. This will not submit the sale or its items again.</p>
+            {pendingStock.lines.length > 0 && <small>Pending: {pendingStock.lines.map(line => line.name).join(', ')}</small>}
+          </div>
+          <button type="button" className="light-button" onClick={() => void refreshStockAndReconcile()} disabled={busy || stockRefreshLoading} aria-busy={stockRefreshLoading}>
+            {stockRefreshLoading ? <LoaderCircle className="receipt-upload-spinner" size={16}/> : <RefreshCw size={16}/>}
+            {stockRefreshLoading ? 'Refreshing stock…' : 'Refresh stock & reconcile'}
+          </button>
+        </section>
+      )}
+      {stockRecoveryBlocked && !pendingStock && (
+        <section className="cashier-stock-reconciliation" role="alert">
+          <strong>A saved sale has invalid recovery data. Do not start another sale; verify the order and stock with an administrator.</strong>
+        </section>
+      )}
       <div className="cashier-toolbar">
         <label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label>
         <form className="cashier-barcode-scanner" onSubmit={submitScan}>
@@ -617,8 +861,8 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
             <span>Scan barcode</span>
             <input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/>
           </label>
-          <button type="submit" className="dark-button">Add</button>
-          <button type="button" className="light-button" onClick={openCamera}>Camera</button>
+          <button type="submit" className="dark-button" disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Add</button>
+          <button type="button" className="light-button" onClick={openCamera} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Camera</button>
           {scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}
         </form>
         <div className="cashier-categories">
@@ -628,7 +872,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       <div className="cashier-grid">
         <div className="cashier-products">
           {visible.map(product => (
-            <button className="cashier-product" key={product.id} onClick={() => add(product)}>
+            <button className="cashier-product" key={product.id} onClick={() => add(product)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>
               <img src={product.image_url || product.image} alt=""/>
               <span>{product.name}</span>
               <strong>{product.price.toLocaleString('en-EG')} EGP</strong>
@@ -643,24 +887,24 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
               <div className="cashier-cart-line" key={line.id}>
                 <div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div>
                 <div>
-                  <button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button>
+                  <button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity" disabled={busy}>−</button>
                   <b>{line.quantity}</b>
-                  <button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button>
-                  <button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button>
+                  <button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity" disabled={busy}>+</button>
+                  <button onClick={() => change(line.id, 0)} aria-label="Remove item" disabled={busy}><X size={14}/></button>
                 </div>
               </div>
             )) : <p className="cashier-empty">Tap a product to begin.</p>}
-            <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/>
-            <select value={payment} onChange={event => setPayment(event.target.value)}>
+            <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2} disabled={busy}/>
+            <select value={payment} onChange={event => setPayment(event.target.value)} disabled={busy}>
               <option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option>
             </select>
             {payment !== 'Cash' && (
               <div className="cashier-proof">
                 <label htmlFor="cashier-proof-file">Payment proof <span aria-hidden="true">*</span></label>
                 <div className="cashier-proof-actions">
-                  <label className="light-button" htmlFor="cashier-proof-file"><ImagePlus size={15}/> Gallery / Camera</label>
-                  <input ref={proofInputRef} id="cashier-proof-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => void handleProofFile(event.target.files?.[0])}/>
-                  {proofFile && <button type="button" className="light-button" onClick={removeProof}><X size={14}/> Remove / replace</button>}
+                  <label className={`light-button${busy ? ' disabled' : ''}`} htmlFor={busy ? undefined : 'cashier-proof-file'}><ImagePlus size={15}/> Gallery / Camera</label>
+                  <input ref={proofInputRef} id="cashier-proof-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => void handleProofFile(event.target.files?.[0])} disabled={busy}/>
+                  {proofFile && <button type="button" className="light-button" onClick={removeProof} disabled={busy}><X size={14}/> Remove / replace</button>}
                 </div>
                 {proofUploading && <small className="receipt-upload-status"><LoaderCircle size={14} className="receipt-upload-spinner"/> Uploading proof to ImgBB…</small>}
                 {proofError && <small className="receipt-upload-error" role="alert">{proofError}</small>}
@@ -669,7 +913,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
             )}
             <div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="dark-button full" disabled={!cart.length || busy || (payment !== 'Cash' && (!proofUrl || proofUploading))} onClick={() => void complete()}>
+            <button className="dark-button full" disabled={!cart.length || busy || Boolean(pendingStock) || stockRecoveryBlocked || (payment !== 'Cash' && (!proofUrl || proofUploading))} onClick={() => void complete()}>
               {busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/>
             </button>
           </aside>

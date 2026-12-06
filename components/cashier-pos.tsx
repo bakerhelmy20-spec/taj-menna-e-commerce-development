@@ -1559,8 +1559,8 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <p>{user.email}</p>
         </div>
         <div className="cashier-header-actions">
-          <button type="button" className="cashier-return-launcher" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>تسجيل مرتجع / Returns</button>
           <button className="store-link" onClick={onSignOut} disabled={busy}>Sign out</button>
+          <button type="button" className="cashier-return-launcher" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>تسجيل مرتجع / Returns</button>
         </div>
       </header>
       {pendingStock && (

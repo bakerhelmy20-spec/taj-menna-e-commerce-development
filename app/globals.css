@@ -8,7 +8,7 @@
 .cashier-report-launcher>button,.sales-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px}
 .cashier-report-launcher>button{width:100%}
 .cashier-report-launcher>button:disabled{opacity:.7;cursor:wait}
-.cashier-header-actions{display:flex;align-items:center;gap:10px}
+.cashier-header-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .cashier-return-launcher{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:.75rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .cashier-return-launcher:hover:not(:disabled){background:var(--blush)}
 .cashier-return-launcher:disabled{cursor:not-allowed;opacity:.55}
@@ -126,7 +126,7 @@
   .sales-report-print td[colspan]::before{display:none}
 }
 @media(max-width:760px){
-  .cashier-header-actions{flex-wrap:wrap;justify-content:flex-end}
+  .cashier-header-actions{flex-wrap:nowrap;justify-content:flex-end}
   .cashier-return-overlay{padding:12px}
   .cashier-return-modal{max-height:calc(100dvh - 24px);padding:20px 16px}
 }

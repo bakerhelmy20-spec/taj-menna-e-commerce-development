@@ -11,6 +11,207 @@ type PosProduct = { id: number; name: string; category: string; price: number; s
 type CartLine = PosProduct & { quantity: number }
 type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string }
 type PosDraft = { cart: Array<{ id: number; quantity: number }>; payment: string; notes: string; proofUrl: string }
+type ReportPeriod = 'day' | 'week' | 'month' | 'year'
+type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number }
+type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; printedAt: Date }
+const reportPeriods: Array<{ id: ReportPeriod; label: string; range: string }> = [
+  { id: 'day', label: 'مبيعات اليوم', range: 'اليوم' },
+  { id: 'week', label: 'مبيعات الأسبوع', range: 'هذا الأسبوع' },
+  { id: 'month', label: 'مبيعات الشهر', range: 'هذا الشهر' },
+  { id: 'year', label: 'مبيعات السنة', range: 'هذه السنة' },
+]
+const egyptDateTime = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Cairo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+const egyptParts = (date: Date) => Object.fromEntries(
+  egyptDateTime.formatToParts(date)
+    .filter(part => part.type !== 'literal')
+    .map(part => [part.type, Number(part.value)]),
+) as Record<string, number>
+const cairoMidnight = (year: number, month: number, day: number) => {
+  const localMidnight = Date.UTC(year, month - 1, day)
+  let timestamp = localMidnight
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const parts = egyptParts(new Date(timestamp))
+    const representedAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
+    const adjustment = localMidnight - representedAsUtc
+    timestamp += adjustment
+    if (!adjustment) break
+  }
+  return new Date(timestamp)
+}
+const reportBounds = (period: ReportPeriod) => {
+  const local = egyptParts(new Date())
+  const firstDay = new Date(Date.UTC(local.year, local.month - 1, local.day))
+  if (period === 'week') firstDay.setUTCDate(firstDay.getUTCDate() - ((firstDay.getUTCDay() + 6) % 7))
+  if (period === 'month') firstDay.setUTCDate(1)
+  if (period === 'year') firstDay.setUTCMonth(0, 1)
+
+  const lastDay = new Date(firstDay)
+  if (period === 'day') lastDay.setUTCDate(lastDay.getUTCDate() + 1)
+  else if (period === 'week') lastDay.setUTCDate(lastDay.getUTCDate() + 7)
+  else if (period === 'month') lastDay.setUTCMonth(lastDay.getUTCMonth() + 1)
+  else lastDay.setUTCFullYear(lastDay.getUTCFullYear() + 1)
+
+  return {
+    start: cairoMidnight(firstDay.getUTCFullYear(), firstDay.getUTCMonth() + 1, firstDay.getUTCDate()),
+    end: cairoMidnight(lastDay.getUTCFullYear(), lastDay.getUTCMonth() + 1, lastDay.getUTCDate()),
+  }
+}
+const money = (value: number) => `${value.toLocaleString('en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP`
+const paymentMethods = ['Cash', 'InstaPay', 'Wallet', 'Card'] as const
+const paymentLabel = (method: string) => paymentMethods.find(item => item.toLowerCase() === method.toLowerCase()) ?? method
+function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
+  return (
+    <div className="overlay sales-report-overlay" onClick={onClose}>
+      <section className="sales-report-period-modal" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="sales-report-period-title" onClick={event => event.stopPropagation()}>
+        <button className="modal-close" type="button" onClick={onClose} aria-label="إغلاق"><X /></button>
+        <span className="eyebrow">TAJ MENNA / REPORTS</span>
+        <h2 id="sales-report-period-title">طباعة تقرير المبيعات</h2>
+        <p>اختر الفترة التي تريد طباعتها</p>
+        <div className="sales-report-period-options">
+          {reportPeriods.map(item => (
+            <button type="button" key={item.id} onClick={() => onSelect(item.id)}>
+              <span>{item.label}</span>
+              <small>{item.range}</small>
+              <Printer size={18} />
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
+  const [periodOpen, setPeriodOpen] = useState(false)
+  const [reportLoading, setReportLoading] = useState(false)
+  const [salesReport, setSalesReport] = useState<SalesReport | null>(null)
+
+  useEffect(() => {
+    if (!salesReport) return
+    document.body.dataset.cashierSalesReport = 'true'
+    return () => { delete document.body.dataset.cashierSalesReport }
+  }, [salesReport])
+
+  const printSalesReport = async (period: ReportPeriod) => {
+    setPeriodOpen(false)
+    setReportLoading(true)
+    const { start, end } = reportBounds(period)
+    try {
+      if (!supabase) {
+        toast.error('تعذر الاتصال بقاعدة البيانات', { position: 'top-center' })
+        return
+      }
+      const { data, error: reportError } = await supabase
+        .from('orders')
+        .select('id,order_number,receipt_number,created_at,payment_method,total_amount,status')
+        .eq('order_source', 'pos')
+        .gte('created_at', start.toISOString())
+        .lt('created_at', end.toISOString())
+        .order('created_at', { ascending: false })
+      if (reportError) {
+        toast.error('تعذر تحميل تقرير المبيعات', { position: 'top-center' })
+        return
+      }
+
+      const excludedStatuses = ['cancelled', 'canceled', 'void', 'voided']
+      const orders = (data ?? []).filter((order: { status: unknown }) => !excludedStatuses.includes(String(order.status ?? '').toLowerCase())) as SalesReportOrder[]
+      const report = { period, start, end, orders, printedAt: new Date() }
+      setSalesReport(report)
+      if (!orders.length) toast.info('لا توجد مبيعات في الفترة المحددة', { position: 'top-center' })
+      else window.setTimeout(() => window.print(), 120)
+    } catch (reportFailure) {
+      console.error('[cashier-pos] Sales report fetch failed:', reportFailure)
+      toast.error('تعذر تحميل تقرير المبيعات', { position: 'top-center' })
+    } finally {
+      setReportLoading(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="cashier-report-launcher" dir="rtl">
+        <button className="dark-button" type="button" onClick={() => setPeriodOpen(true)} disabled={reportLoading} aria-busy={reportLoading}>
+          {reportLoading ? <LoaderCircle className="receipt-upload-spinner" size={16} /> : <Printer size={16} />}
+          {reportLoading ? 'جارٍ تحميل التقرير…' : 'طباعة تقرير المبيعات'}
+        </button>
+      </div>
+      <CashierPOSCore user={user} products={products} onSignOut={onSignOut} />
+      {periodOpen && <SalesReportModal onClose={() => setPeriodOpen(false)} onSelect={period => void printSalesReport(period)} />}
+      {salesReport && <SalesReportView report={salesReport} onClose={() => setSalesReport(null)} />}
+    </>
+  )
+}
+function SalesReportView({ report, onClose }: { report: SalesReport; onClose: () => void }) {
+  const period = reportPeriods.find(item => item.id === report.period)?.label ?? ''
+  const total = report.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+  const paymentTotals = report.orders.reduce<Record<string, { count: number; total: number }>>((result, order) => {
+    const method = paymentLabel(order.payment_method || 'غير محدد')
+    result[method] = result[method] || { count: 0, total: 0 }
+    result[method].count++
+    result[method].total += Number(order.total_amount || 0)
+    return result
+  }, {})
+  const payments = [
+    ...paymentMethods.map(method => [method, paymentTotals[method] ?? { count: 0, total: 0 }] as const),
+    ...Object.entries(paymentTotals).filter(([method]) => !paymentMethods.some(knownMethod => knownMethod === method)),
+  ]
+  const dateOptions: Intl.DateTimeFormatOptions = { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }
+
+  return (
+    <div className="overlay sales-report-overlay sales-report-result-overlay">
+      <article className="sales-report-print" dir="rtl">
+        <header>
+          <div>
+            <span className="eyebrow">TAJ MENNA / SALES REPORT</span>
+            <h1>تاج مننا / Taj Menna</h1>
+            <p>تقرير المبيعات — {period}</p>
+          </div>
+          <div className="sales-report-actions">
+            <button className="light-button" type="button" onClick={() => window.print()} disabled={!report.orders.length}><Printer size={16} /> طباعة التقرير</button>
+            <button className="light-button sales-report-close" type="button" onClick={onClose}>إغلاق</button>
+          </div>
+        </header>
+        <div className="sales-report-meta">
+          <span>الفترة: {report.start.toLocaleString('ar-EG', dateOptions)} — {new Date(report.end.getTime() - 1).toLocaleString('ar-EG', dateOptions)}</span>
+          <span>وقت الطباعة: {report.printedAt.toLocaleString('ar-EG', dateOptions)}</span>
+        </div>
+        <div className="sales-report-summary">
+          <div><small>عدد الطلبات</small><strong>{report.orders.length}</strong></div>
+          <div><small>صافي المبيعات</small><strong>{money(total)}</strong></div>
+        </div>
+        <h2>طرق الدفع</h2>
+        <table>
+          <thead><tr><th>الطريقة</th><th>عدد الطلبات</th><th>الإجمالي</th></tr></thead>
+          <tbody>{payments.map(([method, value]) => <tr key={method}><td>{method}</td><td>{value.count}</td><td>{money(value.total)}</td></tr>)}</tbody>
+        </table>
+        <h2>الطلبات المشمولة</h2>
+        <table>
+          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th></tr></thead>
+          <tbody>
+            {report.orders.length ? report.orders.map(order => (
+              <tr key={order.id}>
+                <td>{order.receipt_number || order.order_number || order.id}</td>
+                <td>{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
+                <td>{paymentLabel(order.payment_method)}</td>
+                <td>{money(Number(order.total_amount || 0))}</td>
+              </tr>
+            )) : <tr><td colSpan={4}>لا توجد مبيعات في هذه الفترة</td></tr>}
+          </tbody>
+        </table>
+        <footer>تقرير مُنشأ من نظام الكاشير — Taj Menna</footer>
+      </article>
+    </div>
+  )
+}
 function isImgBBReceiptUrl(value: string) { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'ibb.co' || url.hostname.endsWith('.ibb.co') || url.hostname === 'imgbb.com' || url.hostname.endsWith('.imgbb.com')) } catch { return false } }
 
 type DetectedBarcode = { rawValue: string }
@@ -89,7 +290,7 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
   return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><div className="barcode-camera-preview">{stream ? <><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview" onCanPlay={() => setPreviewReady(true)} onLoadedData={() => setPreviewReady(true)}/>{!previewReady && <div className="barcode-camera-placeholder" aria-live="polite">Starting camera… / جارٍ تشغيل الكاميرا…</div>}</> : <div className="barcode-camera-placeholder" aria-live="polite">{error ? 'Camera unavailable / الكاميرا غير متاحة' : 'Requesting camera access… / جارٍ طلب إذن الكاميرا…'}</div>}</div>{error && <p className="form-error" role="alert">{error}</p>}{scanError && <p className="form-error" role="alert">{scanError}</p>}{error && <button type="button" className="dark-button barcode-camera-retry" onClick={onRetry}>Try Again / Retry Camera — أعد المحاولة</button>}<p>Hold a Code128 barcode steady inside the camera frame. / ثبّت الباركود داخل إطار الكاميرا.</p></section></div>
 }
 
-export function CashierPOS({ user, products, onSignOut: signOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
+function CashierPOSCore({ user, products, onSignOut: signOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null); const [scannerCode, setScannerCode] = useState(''); const [scannerFeedback, setScannerFeedback] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const [cameraStream, setCameraStream] = useState<MediaStream | null>(null); const [cameraError, setCameraError] = useState(''); const [proofFile, setProofFile] = useState<File | null>(null); const [proofPreview, setProofPreview] = useState(''); const [proofUrl, setProofUrl] = useState(''); const [proofUploading, setProofUploading] = useState(false); const [proofError, setProofError] = useState(''); const proofInputRef = useRef<HTMLInputElement>(null); const cameraRequestRef = useRef(0); const cameraOpenRef = useRef(false); const scanInputRef = useRef<HTMLInputElement>(null)
   const draftKey = `tajmenna-pos-draft:${user.id}`
   const draftHydratedRef = useRef(false)

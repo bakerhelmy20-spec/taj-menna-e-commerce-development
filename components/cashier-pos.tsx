@@ -68,6 +68,35 @@ const reportBounds = (period: ReportPeriod) => {
 const money = (value: number) => `${value.toLocaleString('en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP`
 const paymentMethods = ['Cash', 'InstaPay', 'Wallet', 'Card'] as const
 const paymentLabel = (method: string) => paymentMethods.find(item => item.toLowerCase() === method.toLowerCase()) ?? method
+const mergeCartLines = (lines: CartLine[]) => {
+  const merged = new Map<number, CartLine>()
+  for (const line of lines) {
+    const existing = merged.get(line.id)
+    if (existing) existing.quantity += line.quantity
+    else merged.set(line.id, { ...line })
+  }
+  return [...merged.values()]
+}
+const describeCashierError = (failure: unknown) => {
+  if (failure instanceof Error) return failure.message
+  if (failure && typeof failure === 'object') {
+    const fields = failure as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+    const message = [fields.message, fields.details, fields.hint, fields.code && `code ${String(fields.code)}`]
+      .filter((part): part is string => typeof part === 'string' && Boolean(part.trim()))
+      .join(' · ')
+    if (message) {
+      if (/schema cache|column .*does not exist|could not find the .*column/i.test(message)) {
+        return `${message}. Verify the deployed database schema includes the required field and that its API schema cache is current.`
+      }
+      if (/row-level security|permission denied/i.test(message)) {
+        return `${message}. Confirm this signed-in cashier account is active and authorized for POS sales.`
+      }
+      return message
+    }
+    try { return JSON.stringify(failure) } catch { return String(failure) }
+  }
+  return String(failure)
+}
 function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
   return (
     <div className="overlay sales-report-overlay" onClick={onClose}>
@@ -311,7 +340,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         const quantity = typeof item.quantity === 'number' && Number.isInteger(item.quantity) ? Math.min(Math.max(item.quantity, 0), product?.stock ?? 0) : 0
         return product && quantity > 0 ? [{ ...product, quantity }] : []
       }) : []
-      setCart(restoredCart)
+      setCart(mergeCartLines(restoredCart))
       if (draft.payment === 'Cash' || draft.payment === 'InstaPay' || draft.payment === 'Card' || draft.payment === 'Wallet') setPayment(draft.payment)
       if (typeof draft.notes === 'string') setNotes(draft.notes)
       if (typeof draft.proofUrl === 'string' && isImgBBReceiptUrl(draft.proofUrl)) { setProofUrl(draft.proofUrl); setProofPreview(draft.proofUrl) }
@@ -410,20 +439,131 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   const removeProof = () => { setProofFile(null); setProofUrl(''); setProofPreview(''); setProofError(''); if (proofInputRef.current) proofInputRef.current.value = '' }
   const change = (id: number, quantity: number) => setCart(current => current.flatMap(line => line.id === id ? quantity > 0 ? [{ ...line, quantity: Math.min(quantity, line.stock) }] : [] : [line]))
   const complete = async () => {
-    if (!supabase || !cart.length || busy) return
-    setBusy(true); setError('')
-    const id = crypto.randomUUID(); const receiptNumber = `POS-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${id.slice(0, 6).toUpperCase()}`; const createdAt = new Date().toISOString()
+    if (busy) return
+    if (!supabase) {
+      const message = 'Sale could not start because the database connection is unavailable. Check the Supabase connection and retry.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+    if (!cart.length) {
+      const message = 'Add at least one product before completing the sale.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+
+    const saleLines = mergeCartLines(cart)
+    const invalidLine = saleLines.find(line =>
+      !Number.isSafeInteger(line.id) ||
+      line.id <= 0 ||
+      !Number.isSafeInteger(line.quantity) ||
+      line.quantity <= 0 ||
+      !Number.isSafeInteger(line.stock) ||
+      line.stock < line.quantity ||
+      !Number.isFinite(line.price) ||
+      line.price < 0 ||
+      line.price > 9_999_999_999.99,
+    )
+    if (invalidLine) {
+      const message = `${invalidLine.name || 'A cart item'} has invalid price, quantity, or stock data. Refresh products and check the cart before retrying.`
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+    if (!paymentMethods.some(method => method === payment)) {
+      const message = 'Select a supported payment method before completing the sale.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+    if (payment !== 'Cash' && (proofUploading || !isImgBBReceiptUrl(proofUrl))) {
+      const message = 'Upload a valid ImgBB payment proof and wait for it to finish before completing the sale.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+
+    const saleTotal = saleLines.reduce((sum, line) => sum + Math.round(line.price * 100) * line.quantity, 0) / 100
+    if (!Number.isFinite(saleTotal) || saleTotal > 9_999_999_999.99) {
+      const message = 'The sale total is invalid. Check the cart prices and retry.'
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+      return
+    }
+
+    setBusy(true)
+    setError('')
+    const id = crypto.randomUUID()
+    const receiptNumber = `POS-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${id.slice(0, 6).toUpperCase()}`
+    const createdAt = new Date().toISOString()
+    let orderSaved = false
     try {
       const { data: settings } = await supabase.from('store_settings').select('pos_enabled,pos_store_label,pos_receipt_footer').eq('id', 1).maybeSingle()
       if (settings?.pos_enabled === false) throw new Error('Cashier POS is currently disabled by an administrator.')
-      if (payment !== 'Cash' && (!proofUrl || proofUploading)) throw new Error('Upload payment proof before completing this sale.')
-      const { error: orderError } = await supabase.from('orders').insert({ id, order_number: `#${receiptNumber}`, customer_name: 'In-store customer', customer_email: user.email ?? null, customer_phone: 'POS', delivery_address: 'In-store sale', city: 'In-store', notes: notes.trim() || null, subtotal_amount: total, shipping_fee: 0, total_amount: total, payment_method: payment, payment_receipt_url: payment === 'Cash' ? null : proofUrl, status: 'Delivered', order_source: 'pos', cashier_id: user.id, cashier_email: user.email ?? null, pos_notes: notes.trim() || null, receipt_number: receiptNumber })
-      if (orderError) throw orderError
-      const { error: itemError } = await supabase.from('order_items').insert(cart.map(line => ({ order_id: id, product_id: line.id, quantity: line.quantity, unit_price: line.price, color: '', image_url: line.image_url || line.image })))
-      if (itemError) throw itemError
-      for (const line of cart) { const { error: stockError } = await supabase.from('products').update({ stock: Math.max(0, line.stock - line.quantity) }).eq('id', line.id).gte('stock', line.quantity); if (stockError) throw stockError }
-      toast.success(`Sale ${receiptNumber} completed successfully`); clearDraft(); setReceipt({ number: receiptNumber, createdAt, lines: cart, total, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' }); setCart([]); setNotes(''); removeProof()
-    } catch (saveError) { const message = saveError instanceof Error ? saveError.message : 'Could not complete this sale. Please try again.'; setError(message); toast.error(message) } finally { setBusy(false) }
+      const orderPayload = {
+        id,
+        order_number: `#${receiptNumber}`,
+        customer_name: 'In-store customer',
+        customer_email: user.email ?? null,
+        customer_phone: 'POS',
+        delivery_address: 'In-store sale',
+        city: 'In-store',
+        notes: notes.trim() || null,
+        subtotal_amount: saleTotal,
+        shipping_fee: 0,
+        total_amount: saleTotal,
+        payment_method: payment,
+        ...(payment !== 'Cash' ? { payment_receipt_url: proofUrl } : {}),
+        status: 'Delivered',
+        order_source: 'pos',
+        cashier_id: user.id,
+        cashier_email: user.email ?? null,
+        receipt_number: receiptNumber,
+      }
+      const { error: orderError } = await supabase.from('orders').insert(orderPayload)
+      if (orderError) throw new Error(`Could not save the sale record: ${describeCashierError(orderError)}`)
+      orderSaved = true
+
+      const itemPayload = saleLines.map(line => ({
+        order_id: id,
+        product_id: line.id,
+        quantity: line.quantity,
+        unit_price: Math.round(line.price * 100) / 100,
+        color: '',
+      }))
+      const { error: itemError } = await supabase.from('order_items').insert(itemPayload)
+      if (itemError) throw new Error(`The sale record was saved, but its items could not be saved: ${describeCashierError(itemError)}`)
+
+      for (const line of saleLines) {
+        const { data: updatedProduct, error: stockError } = await supabase
+          .from('products')
+          .update({ stock: line.stock - line.quantity })
+          .eq('id', line.id)
+          .eq('stock', line.stock)
+          .select('id')
+          .maybeSingle()
+        if (stockError) throw new Error(`The sale and items were saved, but stock could not be updated for ${line.name}: ${describeCashierError(stockError)}`)
+        if (!updatedProduct) throw new Error(`The sale and items were saved, but stock for ${line.name} changed while the sale was being completed. Do not retry this sale; refresh stock and reconcile receipt ${receiptNumber}.`)
+      }
+
+      toast.success(`Sale ${receiptNumber} completed successfully`)
+      clearDraft()
+      setReceipt({ number: receiptNumber, createdAt, lines: saleLines, total: saleTotal, payment, cashierEmail: user.email ?? '', storeLabel: settings?.pos_store_label || 'Taj Menna', footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.' })
+      setCart([])
+      setNotes('')
+      removeProof()
+    } catch (saveError) {
+      const detail = describeCashierError(saveError)
+      const message = orderSaved
+        ? `Sale ${receiptNumber} was only partially saved. Do not retry it; verify the order and stock before continuing. ${detail}`
+        : `Sale was not completed: ${detail}`
+      console.error('[cashier-pos] Sale completion failed:', saveError)
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+    } finally {
+      setBusy(false)
+    }
   }
   if (receipt) return (
     <section className="cashier-pos cashier-receipt pos-receipt-print" data-print-receipt>

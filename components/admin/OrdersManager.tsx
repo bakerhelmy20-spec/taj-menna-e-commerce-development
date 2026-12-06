@@ -13,6 +13,9 @@ type Order = {
   discountAmount?: number
   couponCode?: string | null
   total: number
+  returnedAmount?: number
+  orderSource?: string | null
+  receiptNumber?: string | null
   date: string
   status: string
   locationUrl?: string | null
@@ -56,8 +59,8 @@ export function OrdersManager({ orders, couriers, money, onSelect, onStatusChang
     </div>
     <div className="table-scroll"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Original price</th><th>Shipping</th><th>Discount</th><th>Coupon</th><th>Net total</th><th>Date</th><th>Status</th><th>Courier</th><th>Location</th><th>Actions</th></tr></thead><tbody>
       {filteredOrders.length === 0 ? <tr><td colSpan={12} className="empty-table" role="status" dir={emptyMessage ? 'rtl' : undefined}>{emptyMessage ?? 'No orders found'}</td></tr> : filteredOrders.map((order) => <tr key={order.id}>
-        <td><strong>{order.id}</strong></td><td>{order.customer}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee + (order.discountAmount ?? 0)))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td className="discount-value">{order.discountAmount ? `-${money(order.discountAmount)}` : '—'}</td><td>{order.couponCode || '—'}</td><td><strong>{money(order.total)}</strong></td><td>{order.date}</td>
-        <td><select className={`status-select status-${order.status.toLowerCase()}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td>
+        <td><strong>{order.receiptNumber || order.id}</strong></td><td><strong>{order.customer}</strong>{order.orderSource === 'pos' && <small className="admin-order-channel">{isArabic ? 'بيع مباشر · نقطة البيع' : 'In-store · POS'}</small>}</td><td>{money(order.subtotal ?? Math.max(0, order.total - order.shippingFee + (order.discountAmount ?? 0)))}</td><td>{order.shippingFee ? money(order.shippingFee) : 'Free'}</td><td className="discount-value">{order.discountAmount ? `-${money(order.discountAmount)}` : '—'}</td><td>{order.couponCode || '—'}</td><td><strong>{money(order.total)}</strong>{(order.returnedAmount ?? 0) > 0 && <small className="admin-order-return-amount">{isArabic ? 'مرتجع' : 'Returned'}: {money(order.returnedAmount ?? 0)}</small>}</td><td>{order.date}</td>
+        <td>{(order.returnedAmount ?? 0) > 0 && !['cancelled', 'canceled'].includes(order.status.toLowerCase()) && <small className="admin-order-partial-return">{isArabic ? 'مرتجع جزئياً' : 'Partially returned'}</small>}<select className={`status-select status-${order.status.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} aria-label={`${isArabic ? 'حالة الطلب' : 'Order status'} ${order.id}`} value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}>{[['Pending', 'قيد الانتظار'], ['Processing', 'قيد التجهيز'], ['Shipped', 'تم الشحن'], ['Delivered', 'تم التوصيل'], ['Partially Returned', 'مرتجع جزئياً'], ['Cancelled', 'ملغي']].map(([value, arabic]) => <option key={value} value={value}>{isArabic ? arabic : value}</option>)}</select></td>
         <td><select className="courier-select" value={order.courierId ?? ''} onChange={(event) => onAssignCourier(order.id, event.target.value || null)} aria-label={`${isArabic ? 'إسناد المندوب' : 'Assign courier'} ${order.id}`}><option value="">{isArabic ? 'غير مسند' : 'Unassigned'}</option>{activeCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.name}</option>)}</select></td>
         <td>{getSafeExternalUrl(order.locationUrl) ? <a href={getSafeExternalUrl(order.locationUrl) ?? undefined} target="_blank" rel="noopener noreferrer">Open in Google Maps</a> : '—'}</td>
         <td><button className="row-action" onClick={() => onSelect(order)} aria-label={`View ${order.id}`}><Eye size={16}/></button></td>

@@ -15,12 +15,12 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const [trend, setTrend] = useState<Trend>('daily')
   const orders = data.orders
   const items = data.items
-  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid'].includes(order.status.toLowerCase()))
+  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(order.status.toLowerCase()))
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? revenue / revenueOrders.length : 0
   const itemsSold = items.reduce((sum, item) => sum + item.quantity, 0)
 
-  const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Completed']
+  const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Partially Returned', 'Cancelled', 'Completed']
     .map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase() === status.toLowerCase()).length }))
     .filter(item => item.value), [orders])
 
@@ -69,7 +69,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
     ? { title: 'التحليلات', revenue: 'إجمالي المبيعات', orders: 'إجمالي الطلبات', aov: 'متوسط قيمة الطلب', itemsSold: 'إجمالي القطع المباعة', products: 'الأكثر مبيعاً', trend: 'اتجاه المبيعات', status: 'حالة الطلبات', quantity: 'الكمية', sales: 'المبيعات', noData: 'لا توجد بيانات للفترة المحددة', locations: 'أكثر المحافظات / المدن', orderCount: 'طلب', unitsLabel: 'قطعة', revenueLabel: 'الإيرادات' }
     : { title: 'Analytics', revenue: 'Total revenue', orders: 'Total orders', aov: 'Average order value', itemsSold: 'Items sold', products: 'Top-selling products', trend: 'Revenue trend', status: 'Order status', quantity: 'Units sold', sales: 'Revenue', noData: 'No data for this period', locations: 'Top governorates / cities', orderCount: 'orders', unitsLabel: 'units', revenueLabel: 'revenue' }
   const statusLabel = (status: string) => isArabic
-    ? ({ Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', Cancelled: 'ملغي', Completed: 'مكتمل' }[status] ?? status)
+    ? ({ Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', 'Partially Returned': 'مرتجع جزئياً', Cancelled: 'ملغي', Completed: 'مكتمل' }[status] ?? status)
     : status
 
   return (

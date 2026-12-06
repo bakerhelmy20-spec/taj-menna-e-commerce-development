@@ -4,7 +4,7 @@ import { buyerIdentifier, isValidBuyerOrderStatus, normalizeBuyerPhone } from '@
 type Row = Record<string, unknown>
 
 async function readAllRows(
-  table: 'orders' | 'order_items' | 'products' | 'profiles' | 'coupons' | 'reviews' | 'wishlist_items' | 'cart_items' | 'store_settings' | 'admin_targets',
+  table: 'orders' | 'order_items' | 'order_returns' | 'products' | 'profiles' | 'coupons' | 'reviews' | 'wishlist_items' | 'cart_items' | 'store_settings' | 'admin_targets',
   readPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { code?: string; message: string; hint?: string } | null }>,
 ) {
   const rows: Row[] = []
@@ -25,20 +25,24 @@ const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const key = (value: unknown) => text(value).toLowerCase()
 const isCancelled = (status: string) => ['cancelled', 'canceled'].includes(status)
-const isReturned = (status: string) => ['returned', 'refunded', 'refund', 'partially_refunded'].includes(status)
-const statusGroup = (status: string) => {
+const isPartiallyReturned = (status: string) => ['partially returned', 'partially_returned', 'partially refunded', 'partially_refunded'].includes(status)
+const isReturned = (status: string) => ['returned', 'refunded', 'refund'].includes(status)
+const statusGroup = (status: string, returnedAmount = 0) => {
   if (isCancelled(status) || isReturned(status) || ['failed', 'void'].includes(status)) return 'cancelledReturned'
+  if (returnedAmount > 0 || isPartiallyReturned(status)) return 'partiallyReturned'
   if (['delivered', 'completed'].includes(status)) return 'delivered'
   if (['shipped', 'shipping', 'in_transit', 'in transit', 'out_for_delivery', 'out for delivery', 'dispatching', 'dispatched', 'on_the_way', 'on the way', 'delivering', 'assigned'].includes(status)) return 'inDelivery'
   return 'pendingNew'
 }
 const orderValue = (order: Row) => number(order.final_total ?? order.total_amount)
 const isPaid = (order: Row) => ['paid', 'settled', 'succeeded', 'completed'].includes(key(order.payment_status)) || ['delivered', 'completed', 'paid'].includes(key(order.status))
-const productRevenue = (order: Row) => {
+const grossProductRevenue = (order: Row) => {
   const subtotal = Number(order.subtotal_amount)
   const gross = order.subtotal_amount != null && Number.isFinite(subtotal) ? subtotal : number(order.total_amount) - number(order.shipping_fee)
   return Math.max(0, gross - number(order.discount_amount))
 }
+const productRevenue = (order: Row) => Math.max(0, grossProductRevenue(order) - number(order.returned_amount))
+const netOrderValue = (order: Row) => Math.max(0, orderValue(order) - number(order.returned_amount))
 const productName = (product: Row) => text(product.title) || text(product.name) || `Product ${String(product.id ?? '')}`
 
 export async function GET(request: Request) {
@@ -49,8 +53,9 @@ export async function GET(request: Request) {
     const endTime = new Date(url.searchParams.get('end') || '').getTime()
     if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime < startTime) throw new AdminApiError(400, 'A valid target date range is required.')
 
-    const [orders, items, products, profiles, coupons, reviews, wishlist, cart, settings, targets] = await Promise.all([
+    const [rawOrders, returns, items, products, profiles, coupons, reviews, wishlist, cart, settings, targets] = await Promise.all([
       readAllRows('orders', (from, to) => admin.from('orders').select('*').range(from, to)),
+      readAllRows('order_returns', (from, to) => admin.from('order_returns').select('order_id,refund_amount').order('id', { ascending: true }).range(from, to)),
       readAllRows('order_items', (from, to) => admin.from('order_items').select('*').range(from, to)),
       readAllRows('products', (from, to) => admin.from('products').select('*').range(from, to)),
       readAllRows('profiles', (from, to) => admin.from('profiles').select('*').range(from, to)),
@@ -62,19 +67,36 @@ export async function GET(request: Request) {
       readAllRows('admin_targets', (from, to) => admin.from('admin_targets').select('*').range(from, to)),
     ])
 
+    const returnedCentsByOrder = new Map<string, number>()
+    for (const row of returns) {
+      const orderId = text(row.order_id)
+      const refundAmount = Number(row.refund_amount)
+      if (!orderId || row.refund_amount == null || !Number.isFinite(refundAmount) || refundAmount < 0) {
+        throw new AdminApiError(500, 'A recorded return has invalid order or refund data.')
+      }
+      returnedCentsByOrder.set(orderId, (returnedCentsByOrder.get(orderId) ?? 0) + Math.round(refundAmount * 100))
+    }
+    const orders: Row[] = rawOrders.map((order): Row => ({
+      ...order,
+      returned_amount: (returnedCentsByOrder.get(String(order.id)) ?? 0) / 100,
+    }))
     const orderState = new Map(orders.map(order => [String(order.id), key(order.status)]))
     const cancelled = orders.filter(order => isCancelled(key(order.status))).length
-    const validOrders = orders.filter(order => statusGroup(key(order.status)) !== 'cancelledReturned' && isValidBuyerOrderStatus(order.status))
+    const validOrders = orders.filter(order => statusGroup(key(order.status), number(order.returned_amount)) !== 'cancelledReturned' && isValidBuyerOrderStatus(order.status))
     const validOrderIds = new Set(validOrders.map(order => String(order.id)))
     const periodOrders = validOrders.filter(order => {
       const created = new Date(String(order.created_at ?? '')).getTime()
       return created >= startTime && created <= endTime
     })
     const netProductRevenue = validOrders.reduce((sum, order) => sum + productRevenue(order), 0)
-    const orderGroups = { pendingNew: [] as Row[], inDelivery: [] as Row[], delivered: [] as Row[], cancelledReturned: [] as Row[] }
-    for (const order of orders) orderGroups[statusGroup(key(order.status))].push(order)
-    const summarizeOrders = (group: Row[]) => ({ count: group.length, netMerchandiseValue: group.reduce((sum, order) => sum + productRevenue(order), 0), totalOrderValue: group.reduce((sum, order) => sum + orderValue(order), 0) })
-    const confirmedNonCancelled = orders.filter(order => !['cancelledReturned'].includes(statusGroup(key(order.status))))
+    const orderGroups = { pendingNew: [] as Row[], inDelivery: [] as Row[], delivered: [] as Row[], partiallyReturned: [] as Row[], cancelledReturned: [] as Row[] }
+    for (const order of orders) orderGroups[statusGroup(key(order.status), number(order.returned_amount))].push(order)
+    const summarizeOrders = (group: Row[], cancelledGroup = false) => ({
+      count: group.length,
+      netMerchandiseValue: group.reduce((sum, order) => sum + (cancelledGroup ? grossProductRevenue(order) : productRevenue(order)), 0),
+      totalOrderValue: group.reduce((sum, order) => sum + (cancelledGroup ? orderValue(order) : netOrderValue(order)), 0),
+    })
+    const confirmedNonCancelled = orders.filter(order => statusGroup(key(order.status), number(order.returned_amount)) !== 'cancelledReturned')
     const collectedOrders = confirmedNonCancelled.filter(isPaid)
     const uncollectedOrders = confirmedNonCancelled.filter(order => !isPaid(order))
     const discountTotal = validOrders.reduce((sum, order) => sum + number(order.discount_amount), 0)
@@ -86,7 +108,7 @@ export async function GET(request: Request) {
     const hasStoredCostEstimate = estimateCostByPercent || (planningRecord?.costMode === 'per_order' && averageOrderCost != null)
     const estimatedCost = !hasStoredCostEstimate ? null : estimateCostByPercent ? netProductRevenue * (cogsPercent ?? 0) / 100 : validOrders.length * (averageOrderCost ?? 0)
     const estimatedNetProfit = estimatedCost == null ? null : netProductRevenue - estimatedCost
-    const confirmedDelivered = validOrders.filter(order => ['confirmed', 'delivered', 'completed', 'paid'].includes(key(order.status)))
+    const confirmedDelivered = validOrders.filter(order => ['confirmed', 'delivered', 'completed', 'paid'].includes(key(order.status)) || number(order.returned_amount) > 0 || isPartiallyReturned(key(order.status)))
     const inTransitPending = validOrders.filter(order => ['pending', 'processing', 'shipped', 'in transit', 'out for delivery'].includes(key(order.status)))
     const confirmedDeliveredRevenue = confirmedDelivered.reduce((sum, order) => sum + productRevenue(order), 0)
     const inTransitPendingRevenue = inTransitPending.reduce((sum, order) => sum + productRevenue(order), 0)
@@ -256,7 +278,7 @@ export async function GET(request: Request) {
       geography: { orderCount: geoOrders, cities: geographic },
       reviews: { approved: approvedReviews, pending: pendingReviews },
       revenue: { validOrders: validOrders.length, cancelledOrders: cancelled, cancellationRate, netProductRevenue, confirmedDeliveredRevenue, inTransitPendingRevenue, otherRevenue: Math.max(0, netProductRevenue - confirmedDeliveredRevenue - inTransitPendingRevenue), period: { orders: periodOrders.length, netRevenue: periodNetRevenue, aov: periodAov }, shippingCost: number(storeSettings.shipping_cost) },
-      orders: { total: orders.length, statusCounts: [...orderState.values()].reduce<Record<string, number>>((counts, status) => { counts[status || 'unknown'] = (counts[status || 'unknown'] ?? 0) + 1; return counts }, {}), breakdown: { pendingNew: summarizeOrders(orderGroups.pendingNew), inDelivery: summarizeOrders(orderGroups.inDelivery), delivered: summarizeOrders(orderGroups.delivered), cancelledReturned: summarizeOrders(orderGroups.cancelledReturned), confirmedNonCancelled: summarizeOrders(confirmedNonCancelled), collection: { collectedCount: collectedOrders.length, collectedAmount: collectedOrders.reduce((sum, order) => sum + orderValue(order), 0), uncollectedCount: uncollectedOrders.length, uncollectedAmount: uncollectedOrders.reduce((sum, order) => sum + orderValue(order), 0) }, discountsApplied: discountTotal, estimatedCost, estimatedNetProfit, activeTargets: targets.filter(target => key(target.status) === 'active').length } },
+      orders: { total: orders.length, statusCounts: [...orderState.values()].reduce<Record<string, number>>((counts, status) => { counts[status || 'unknown'] = (counts[status || 'unknown'] ?? 0) + 1; return counts }, {}), breakdown: { pendingNew: summarizeOrders(orderGroups.pendingNew), inDelivery: summarizeOrders(orderGroups.inDelivery), delivered: summarizeOrders(orderGroups.delivered), partiallyReturned: summarizeOrders(orderGroups.partiallyReturned), cancelledReturned: summarizeOrders(orderGroups.cancelledReturned, true), confirmedNonCancelled: summarizeOrders(confirmedNonCancelled), collection: { collectedCount: collectedOrders.length, collectedAmount: collectedOrders.reduce((sum, order) => sum + netOrderValue(order), 0), uncollectedCount: uncollectedOrders.length, uncollectedAmount: uncollectedOrders.reduce((sum, order) => sum + netOrderValue(order), 0) }, discountsApplied: discountTotal, estimatedCost, estimatedNetProfit, activeTargets: targets.filter(target => key(target.status) === 'active').length } },
     }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     return errorResponse(error)

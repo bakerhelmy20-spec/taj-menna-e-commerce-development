@@ -16,12 +16,12 @@ type PendingStockLine = Pick<CartLine, 'id' | 'name' | 'quantity' | 'stock'>
 type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] }
 type ReportPeriod = 'day' | 'week' | 'month' | 'year'
 type SalesReportReturn = { id: string; returnNumber: string; refundAmount: number; itemCount: number; quantity: number }
-type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number; returns: SalesReportReturn[] }
-type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; returnedTotal: number; printedAt: Date }
+type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number; status: string; returns: SalesReportReturn[] }
+type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; returnedTotal: number; cancelledTotal: number; printedAt: Date }
 type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
 type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
 type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number | null; quantity: number; unit_price: number; subtotal: number }
-type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; items: ReturnItemPayload[] }
+type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; fullyReturned: boolean; items: ReturnItemPayload[] }
 const productScannerFormats = ['code_128']
 const receiptScannerFormats = ['code_128', 'qr_code']
 const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
@@ -362,7 +362,11 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
   useEffect(() => {
     if (!salesReport) return
     document.body.dataset.cashierSalesReport = 'true'
-    return () => { delete document.body.dataset.cashierSalesReport }
+    document.documentElement.dataset.cashierSalesReport = 'true'
+    return () => {
+      delete document.body.dataset.cashierSalesReport
+      delete document.documentElement.dataset.cashierSalesReport
+    }
   }, [salesReport])
 
   const printSalesReport = async (period: ReportPeriod) => {
@@ -383,26 +387,34 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
         .order('created_at', { ascending: false })
       if (reportError) throw new Error(`Could not load POS sales: ${describeCashierError(reportError)}`)
 
-      const excludedStatuses = ['cancelled', 'canceled', 'void', 'voided']
-      const salesOrders = (data ?? [])
-        .filter((order: { status: unknown }) => !excludedStatuses.includes(String(order.status ?? '').toLowerCase())) as Array<Omit<SalesReportOrder, 'returns'>>
+      const salesOrders = (data ?? []) as Array<Omit<SalesReportOrder, 'returns'>>
       const returnIdsByOrder = new Map<string, SalesReportReturn[]>()
       let returnedTotalCents = 0
 
       if (salesOrders.length) {
         const orderIds = salesOrders.map(order => order.id)
-        const { data: returnData, error: returnError } = await supabase
-          .from('order_returns')
-          .select('id,order_id,return_number,refund_amount')
-          .in('order_id', orderIds)
-        if (returnError) throw new Error(`Could not load recorded returns: ${describeCashierError(returnError)}`)
+        const rawReturnRows: unknown[] = []
+        for (let index = 0; index < orderIds.length; index += 100) {
+          const batch = orderIds.slice(index, index + 100)
+          for (let from = 0; ; from += 1000) {
+            const result = await supabase.from('order_returns')
+              .select('id,order_id,return_number,refund_amount')
+              .in('order_id', batch)
+              .order('id', { ascending: true })
+              .range(from, from + 999)
+            if (result.error) throw new Error(`Could not load recorded returns: ${describeCashierError(result.error)}`)
+            const page = result.data ?? []
+            rawReturnRows.push(...page)
+            if (page.length < 1000) break
+          }
+        }
 
-        const returnRows = (returnData ?? []).map((value: unknown) => {
+        const returnRows = rawReturnRows.map((value: unknown) => {
           const row = value as unknown as Record<string, unknown>
           const id = typeof row.id === 'string' ? row.id : ''
           const orderId = typeof row.order_id === 'string' ? row.order_id : ''
           const rawRefundAmount = Number(row.refund_amount)
-          if (!id || !orderId || !Number.isFinite(rawRefundAmount) || rawRefundAmount < 0) {
+          if (!id || !orderId || row.refund_amount == null || !Number.isFinite(rawRefundAmount) || rawRefundAmount < 0) {
             throw new Error('A recorded return has an invalid ID, order link, or refund amount.')
           }
           const refundAmount = Math.round(rawRefundAmount * 100) / 100
@@ -416,21 +428,27 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
         const returnIds = returnRows.map((item: { id: string }) => item.id)
         const itemCounts = new Map<string, { itemCount: number; quantity: number }>()
 
-        if (returnIds.length) {
-          const { data: returnItemData, error: returnItemError } = await supabase
-            .from('order_return_items')
-            .select('return_id,quantity')
-            .in('return_id', returnIds)
-          if (returnItemError) throw new Error(`Could not load returned items: ${describeCashierError(returnItemError)}`)
-          for (const value of returnItemData ?? []) {
-            const row = value as unknown as Record<string, unknown>
-            const returnId = typeof row.return_id === 'string' ? row.return_id : ''
-            const quantity = Number(row.quantity)
-            if (!returnId || !Number.isSafeInteger(quantity) || quantity <= 0) {
-              throw new Error('A recorded return item has an invalid return ID or quantity.')
+        for (let index = 0; index < returnIds.length; index += 100) {
+          const batch = returnIds.slice(index, index + 100)
+          for (let from = 0; ; from += 1000) {
+            const result = await supabase.from('order_return_items')
+              .select('return_id,quantity')
+              .in('return_id', batch)
+              .order('id', { ascending: true })
+              .range(from, from + 999)
+            if (result.error) throw new Error(`Could not load returned items: ${describeCashierError(result.error)}`)
+            const page = result.data ?? []
+            for (const value of page) {
+              const row = value as unknown as Record<string, unknown>
+              const returnId = typeof row.return_id === 'string' ? row.return_id : ''
+              const quantity = Number(row.quantity)
+              if (!returnId || !Number.isSafeInteger(quantity) || quantity <= 0) {
+                throw new Error('A recorded return item has an invalid return ID or quantity.')
+              }
+              const current = itemCounts.get(returnId) ?? { itemCount: 0, quantity: 0 }
+              itemCounts.set(returnId, { itemCount: current.itemCount + 1, quantity: current.quantity + quantity })
             }
-            const current = itemCounts.get(returnId) ?? { itemCount: 0, quantity: 0 }
-            itemCounts.set(returnId, { itemCount: current.itemCount + 1, quantity: current.quantity + quantity })
+            if (page.length < 1000) break
           }
         }
 
@@ -454,7 +472,11 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
         returns: returnIdsByOrder.get(order.id) ?? [],
       }))
       const returnedTotal = returnedTotalCents / 100
-      const report = { period, start, end, orders, returnedTotal, printedAt: new Date() }
+      const cancelledTotal = orders.reduce((sum, order) =>
+        ['cancelled', 'canceled', 'void', 'voided'].includes(String(order.status ?? '').toLowerCase())
+          ? sum + Math.round(Number(order.total_amount || 0) * 100)
+          : sum, 0) / 100
+      const report = { period, start, end, orders, returnedTotal, cancelledTotal, printedAt: new Date() }
       setSalesReport(report)
       if (!orders.length) toast.info('لا توجد مبيعات في الفترة المحددة', { position: 'top-center' })
       else window.setTimeout(() => window.print(), 120)
@@ -483,10 +505,28 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
 function SalesReportView({ report, onClose }: { report: SalesReport; onClose: () => void }) {
   const printReport = () => window.print()
   const period = reportPeriods.find(item => item.id === report.period)?.label ?? ''
-  const grossSalesCents = report.orders.reduce((sum, order) => sum + Math.round(Number(order.total_amount || 0) * 100), 0)
+  const cancelledStatuses = ['cancelled', 'canceled', 'void', 'voided']
+  const isCancelledOrder = (order: SalesReportOrder) => cancelledStatuses.includes(String(order.status ?? '').toLowerCase())
+  const grossSalesCents = report.orders.reduce((sum, order) =>
+    !isCancelledOrder(order) || order.returns.length
+      ? sum + Math.round(Number(order.total_amount || 0) * 100)
+      : sum, 0)
   const grossSales = grossSalesCents / 100
-  const netSales = (grossSalesCents - Math.round(report.returnedTotal * 100)) / 100
-  const paymentTotals = report.orders.reduce<Record<string, { count: number; total: number }>>((result, order) => {
+  const netSalesCents = report.orders.reduce((sum, order) => {
+    if (isCancelledOrder(order)) return sum
+    const orderReturnsCents = order.returns.reduce((returns, item) => returns + Math.round(item.refundAmount * 100), 0)
+    return sum + Math.max(0, Math.round(Number(order.total_amount || 0) * 100) - orderReturnsCents)
+  }, 0)
+  const netSales = netSalesCents / 100
+  const reportStatusLabel = (order: SalesReportOrder) => {
+    const status = String(order.status ?? '').toLowerCase()
+    if (order.returns.length && isCancelledOrder(order)) return 'ملغي / مرتجع بالكامل'
+    if (order.returns.length || status === 'partially returned') return 'مرتجع جزئياً'
+    if (status === 'cancelled' || status === 'canceled') return 'ملغي'
+    if (status === 'void' || status === 'voided') return 'ملغي / غير نشط'
+    return order.status || '—'
+  }
+  const paymentTotals = report.orders.filter(order => !isCancelledOrder(order) || order.returns.length).reduce<Record<string, { count: number; total: number }>>((result, order) => {
     const method = paymentLabel(order.payment_method || 'غير محدد')
     result[method] = result[method] || { count: 0, total: 0 }
     result[method].count++
@@ -519,9 +559,10 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
         </div>
         <div className="sales-report-summary">
           <div><small>عدد الطلبات</small><strong>{report.orders.length}</strong></div>
-          <div><small>إجمالي المبيعات</small><strong>{money(grossSales)}</strong></div>
+          <div><small>إجمالي المبيعات المسجلة</small><strong>{money(grossSales)}</strong></div>
           <div><small>إجمالي المرتجعات</small><strong>{money(report.returnedTotal)}</strong></div>
-          <div><small>صافي المبيعات بعد المرتجع</small><strong>{money(netSales)}</strong></div>
+          <div><small>الملغي / غير النشط</small><strong>{money(report.cancelledTotal)}</strong></div>
+          <div><small>صافي المبيعات النشطة بعد المرتجعات</small><strong>{money(netSales)}</strong></div>
         </div>
         <h2>طرق الدفع</h2>
         <table className="sales-report-payment-table">
@@ -530,7 +571,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
         </table>
         <h2>الطلبات المشمولة</h2>
         <table className="sales-report-orders-table">
-          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th><th>المرتجعات</th></tr></thead>
+          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th><th>الحالة</th><th>المرتجعات</th></tr></thead>
           <tbody>
             {report.orders.length ? report.orders.map(order => (
               <tr key={order.id}>
@@ -538,6 +579,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
                 <td data-label="التاريخ والوقت">{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
                 <td data-label="طريقة الدفع">{paymentLabel(order.payment_method)}</td>
                 <td data-label="الإجمالي">{money(Number(order.total_amount || 0))}</td>
+                <td data-label="الحالة">{reportStatusLabel(order)}</td>
                 <td data-label="المرتجعات">
                   {order.returns.length
                     ? <div className="sales-report-return-list">{order.returns.map(item => (
@@ -550,7 +592,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
                     : '—'}
                 </td>
               </tr>
-            )) : <tr><td data-label="الحالة" colSpan={5}>لا توجد مبيعات في هذه الفترة</td></tr>}
+            )) : <tr><td data-label="الحالة" colSpan={6}>لا توجد مبيعات في هذه الفترة</td></tr>}
           </tbody>
         </table>
         <footer>تقرير مُنشأ من نظام الكاشير — Taj Menna</footer>
@@ -577,7 +619,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
   const [busy, setBusy] = useState(false)
   const [attemptLocked, setAttemptLocked] = useState(false)
   const [error, setError] = useState('')
-  const [outcome, setOutcome] = useState<{ returnNumber: string; restockErrors: string[] } | null>(null)
+  const [outcome, setOutcome] = useState<{ returnNumber: string; orderStatus: string; restockErrors: string[] } | null>(null)
   const [scanCameraOpen, setScanCameraOpen] = useState(false)
   const [scanCameraStream, setScanCameraStream] = useState<MediaStream | null>(null)
   const [scanCameraError, setScanCameraError] = useState('')
@@ -816,6 +858,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           refundMethod,
           reason: reason.trim() || null,
           restock,
+          fullyReturned: latestLines.every(line => (quantities[line.id] ?? 0) === line.remainingQuantity),
           items: returnItems,
         }
         setAttemptLocked(true)
@@ -914,6 +957,19 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       }
       itemsSaved = true
 
+      const returnStatus = attempt.fullyReturned ? 'Cancelled' : 'Partially Returned'
+      if (attempt.fullyReturned) {
+        const { data: updatedOrder, error: orderStatusError } = await supabase.from('orders')
+          .update({ status: 'Cancelled' })
+          .eq('id', attempt.orderId)
+          .select('id,status')
+          .maybeSingle()
+        if (orderStatusError) throw new Error(`The return is saved, but the order status could not be updated: ${describeCashierError(orderStatusError)}`)
+        if (!updatedOrder || updatedOrder.status !== 'Cancelled') {
+          throw new Error('The return is saved, but the full-return cancellation could not be confirmed.')
+        }
+      }
+
       const restockErrors: string[] = []
       if (attempt.restock) {
         const restockByProduct = new Map<number, { quantity: number; name: string }>()
@@ -935,7 +991,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           }
         }
       }
-      setOutcome({ returnNumber: attempt.returnNumber, restockErrors })
+      setOutcome({ returnNumber: attempt.returnNumber, orderStatus: returnStatus, restockErrors })
       if (restockErrors.length) {
         toast.error(`Return ${attempt.returnNumber} is saved, but some inventory could not be restocked. Do not submit the return again.`, { position: 'top-center' })
       } else {
@@ -1047,7 +1103,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
         {error && <p className="cashier-return-error" role="alert">{error}</p>}
         {outcome && (
           <div className={`cashier-return-result${outcome.restockErrors.length ? ' has-errors' : ''}`} role={outcome.restockErrors.length ? 'alert' : 'status'}>
-            <strong>تم تسجيل المرتجع {outcome.returnNumber}</strong>
+            <strong>{outcome.orderStatus === 'Cancelled' ? 'تم إرجاع الطلب بالكامل وإلغاؤه' : 'تم تسجيل مرتجع جزئي'} · {outcome.returnNumber}</strong>
             {outcome.restockErrors.length > 0 && <p>تعذر تأكيد إعادة بعض الأصناف للمخزون. لا تسجل المرتجع مرة أخرى؛ اطلب مراجعة المخزون من المسؤول.</p>}
             {outcome.restockErrors.map(item => <small key={item}>{item}</small>)}
           </div>
@@ -1203,6 +1259,7 @@ function ReceiptBarcode({ value }: { value: string }) {
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
   const [posProducts, setPosProducts] = useState(products)
+  const productPropStocksRef = useRef(new Map(products.map(product => [product.id, product.stock])))
   const [returnsOpen, setReturnsOpen] = useState(false)
   const [pendingStock, setPendingStock] = useState<PendingStockReconciliation | null>(null)
   const [stockRefreshLoading, setStockRefreshLoading] = useState(false)
@@ -1229,7 +1286,16 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     setCart(current => current.map(line => line.id === id ? { ...line, stock } : line))
   }
   useEffect(() => {
-    setPosProducts(products)
+    const previousStocks = productPropStocksRef.current
+    productPropStocksRef.current = new Map(products.map(product => [product.id, product.stock]))
+    setPosProducts(current => {
+      const currentById = new Map(current.map(product => [product.id, product]))
+      return products.map(product => {
+        const existing = currentById.get(product.id)
+        const stockChangedUpstream = previousStocks.has(product.id) && previousStocks.get(product.id) !== product.stock
+        return { ...product, stock: !existing || stockChangedUpstream ? product.stock : existing.stock }
+      })
+    })
   }, [products])
   useEffect(() => {
     try {

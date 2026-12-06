@@ -212,7 +212,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 }
 
 type CartItem = Product & { originalPrice: number; quantity: number; selectedColor: string; selected_color: string }
-type Order = { id: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
+type Order = { id: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; returnedAmount?: number; orderSource?: string | null; receiptNumber?: string | null; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
 type OrderItemProduct = { title?: string; category?: string }
 type OrderItemRow = { product_id?: number | string | null; quantity: number; unit_price: number; color?: string | null; image_url?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
@@ -641,20 +641,15 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     ? 'storefront-products'
     : null
 
-  const { data: storefrontProductData, error: storefrontProductsError } = useSWR<Product[]>(
+  const { data: storefrontProductData, error: storefrontProductsError, mutate: mutateStorefrontProducts } = useSWR<Product[]>(
     storefrontProductsKey,
     async () => {
-      try {
-        const { data, error } = await loadStorefrontProductRows()
-        if (error) {
-          console.warn('[v0] Storefront products load failed:', describeError(error))
-          return []
-        }
-        return (data ?? []).map((product: ProductRow) => mapStorefrontProductRow(product))
-      } catch (error) {
-        console.warn('[v0] Storefront products fetch failed:', describeError(error))
-        return []
+      const { data, error } = await loadStorefrontProductRows()
+      if (error) {
+        console.warn('[v0] Storefront products load failed:', describeError(error))
+        throw error
       }
+      return (data ?? []).map((product: ProductRow) => mapStorefrontProductRow(product))
     },
     { dedupingInterval: 300_000, revalidateOnFocus: false, revalidateOnReconnect: false },
   )
@@ -662,6 +657,23 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   useEffect(() => {
     if (storefrontProductData) setProducts(storefrontProductData)
   }, [storefrontProductData])
+
+  useEffect(() => {
+    if (!storefrontProductsError) return
+    console.error('[Taj Menna] Storefront inventory refresh failed:', describeError(storefrontProductsError))
+    toast.warning('Product stock could not be refreshed. Availability will be verified again at checkout.')
+  }, [storefrontProductsError])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client || !storefrontProductsKey) return
+    const channel = client.channel('storefront-products-stock-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+        void mutateStorefrontProducts()
+      })
+      .subscribe()
+    return () => { void client.removeChannel(channel) }
+  }, [storefrontProductsKey, mutateStorefrontProducts])
 
   const refreshCart = useCallback(async () => {
     if (cartRefreshing.current) return
@@ -848,29 +860,111 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       }
     }
     const productRows = productResult.data ?? []
+    if (!productResult.error && productResult.data) {
+      setProducts(productRows.map((p: ProductRow) => { const imageUrls = getProductImageUrls(p); return { id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: typeof p.category === 'string' ? p.category : '', price: Number(p.price), offer_active: p.offer_active === true, discount_percent: Number(p.discount_percent ?? 0), rating: 4.8, image: imageUrls[0] ?? '', image_url: imageUrls[0], imageUrls, stock: Number(p.stock ?? 0), barcode: typeof p.barcode === 'string' && p.barcode.trim() ? p.barcode.trim() : generatedProductBarcode(p.id), colors: parseColors(p.colors), is_new: p.is_new === true, published: typeof p.is_published === 'boolean' ? p.is_published : true, createdAt: new Date(p.created_at).getTime() } }))
+    }
     const availableCouriers: Array<{ id: string; name: string; email?: string; is_active: boolean }> = (couriersResult.data ?? []).filter((courier: { is_active?: boolean }) => courier.is_active === true).map((courier: { id: string | number; full_name?: string | null; email?: string | null; is_active: boolean }) => ({ id: String(courier.id), name: courier.full_name || courier.email || String(courier.id), email: courier.email ?? undefined, is_active: courier.is_active }))
     setCouriers(availableCouriers)
     const courierNames = new Map(availableCouriers.map((courier) => [courier.id, courier.name]))
     const orderItems = orderItemsResult.data ?? []
-    const orderRows = (orderResult.data ?? []).map((order: any) => ({
+    const rawOrderRows = (orderResult.data ?? []).map((order: any) => ({
       ...order,
       order_items: orderItems.filter((item: any) => item.order_id === order.id),
+    }))
+    const returnedCentsByOrder = new Map<string, number>()
+    if (!orderResult.error && rawOrderRows.length) {
+      const orderIds = rawOrderRows.map((order: any) => String(order.id))
+      for (let index = 0; index < orderIds.length; index += 100) {
+        const batch = orderIds.slice(index, index + 100)
+        for (let from = 0; ; from += 1000) {
+          const result = await supabase.from('order_returns')
+            .select('order_id,refund_amount')
+            .in('order_id', batch)
+            .order('id', { ascending: true })
+            .range(from, from + 999)
+          if (result.error) {
+            console.error('[Taj Menna] Could not load recorded return totals:', result.error)
+            flash('Could not load return totals. Admin sales figures were not refreshed.', 'error')
+            return
+          }
+          const returnRows = result.data ?? []
+          for (const row of returnRows) {
+            const orderId = typeof row.order_id === 'string' ? row.order_id : ''
+            const refundAmount = Number(row.refund_amount)
+            if (!orderId || !Number.isFinite(refundAmount) || refundAmount < 0) {
+              console.error('[Taj Menna] A recorded return has invalid order or refund data:', row)
+              flash('Invalid return data prevented Admin sales figures from refreshing.', 'error')
+              return
+            }
+            const refundCents = Math.round(refundAmount * 100)
+            returnedCentsByOrder.set(orderId, (returnedCentsByOrder.get(orderId) ?? 0) + refundCents)
+          }
+          if (returnRows.length < 1000) break
+        }
+      }
+    }
+    const orderRows = rawOrderRows.map((order: any) => ({
+      ...order,
+      returnedAmount: (returnedCentsByOrder.get(String(order.id)) ?? 0) / 100,
     }))
     const uniqueCustomers = new Set(orderRows.filter((row: any) => isValidBuyerOrderStatus(row.status)).map((row: any) => buyerIdentifier({ phone: row.customer_phone, userId: row.user_id, email: row.customer_email })).filter(Boolean)).size
 
     setMetrics({
-      revenue: orderResult.error ? 0 : orderRows.reduce((sum: number, row: any) => sum + Number(row.total_amount ?? 0), 0),
+      revenue: orderResult.error ? 0 : orderRows.reduce((sum: number, row: any) => {
+        if (!isValidBuyerOrderStatus(row.status)) return sum
+        const gross = Number(row.final_total ?? row.total_amount ?? 0)
+        return sum + Math.max(0, Math.round((gross - row.returnedAmount) * 100) / 100)
+      }, 0),
       orders: orderResult.error ? 0 : orderRows.length,
       products: publishedCount.error ? 0 : publishedCount.count ?? 0,
       customers: orderResult.error ? 0 : uniqueCustomers,
     })
-    if (!productResult.error && productResult.data) {
-      setProducts(productRows.map((p: ProductRow) => { const imageUrls = getProductImageUrls(p); return { id: Number(p.id), name: getProductName(p), description: typeof p.description === 'string' ? p.description : '', category: typeof p.category === 'string' ? p.category : '', price: Number(p.price), offer_active: p.offer_active === true, discount_percent: Number(p.discount_percent ?? 0), rating: 4.8, image: imageUrls[0] ?? '', image_url: imageUrls[0], imageUrls, stock: Number(p.stock ?? 0), barcode: typeof p.barcode === 'string' && p.barcode.trim() ? p.barcode.trim() : generatedProductBarcode(p.id), colors: parseColors(p.colors), is_new: p.is_new === true, published: typeof p.is_published === 'boolean' ? p.is_published : true, createdAt: new Date(p.created_at).getTime() } }))
-    }
-
     if (!orderResult.error && orderResult.data) {
-      setOrders(orderRows.map((o: any) => ({ id: o.order_number, customer: o.customer_name, email: o.customer_email, phone: o.customer_phone, userId: o.user_id ?? null, subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)), shippingFee: Number(o.shipping_fee ?? 0), discountAmount: Number(o.discount_amount ?? 0), couponCode: o.coupon_code ?? null, total: Number(o.final_total ?? o.total_amount ?? 0), date: new Date(o.created_at).toLocaleString(), status: o.status, address: o.delivery_address, locationUrl: o.location_url ?? null, city: [o.city, o.governorate].filter(Boolean).join(', '), notes: o.notes, payment: o.payment_method, paymentReceiptUrl: o.payment_receipt_url ?? null, courierId: o.courier_id ?? null, courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null, items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`), itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''), itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null) })))
-      setAnalyticsData({ orders: orderRows.map((o: any) => ({ orderNumber: o.order_number, total: Number(o.total_amount ?? 0), status: o.status ?? 'Pending', createdAt: o.created_at, city: o.city ?? null, governorate: o.governorate ?? null })), items: orderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({ product: getOrderItemProduct(item.products)?.title ?? 'Product', category: getOrderItemProduct(item.products)?.category ?? 'Other', color: item.color ?? undefined, quantity: Number(item.quantity), revenue: Number(item.unit_price) * Number(item.quantity) }))) })
+      setOrders(orderRows.map((o: any) => ({
+        id: o.order_number,
+        customer: o.customer_name,
+        email: o.customer_email,
+        phone: o.customer_phone,
+        userId: o.user_id ?? null,
+        subtotal: Number(o.subtotal_amount ?? Number(o.total_amount) - Number(o.shipping_fee ?? 0)),
+        shippingFee: Number(o.shipping_fee ?? 0),
+        discountAmount: Number(o.discount_amount ?? 0),
+        couponCode: o.coupon_code ?? null,
+        total: Math.max(0, Number(o.final_total ?? o.total_amount ?? 0) - o.returnedAmount),
+        returnedAmount: o.returnedAmount,
+        orderSource: o.order_source ?? null,
+        receiptNumber: o.receipt_number ?? null,
+        date: new Date(o.created_at).toLocaleString(),
+        status: o.status,
+        address: o.delivery_address,
+        locationUrl: o.location_url ?? null,
+        city: [o.city, o.governorate].filter(Boolean).join(', '),
+        notes: o.notes,
+        payment: o.payment_method,
+        paymentReceiptUrl: o.payment_receipt_url ?? null,
+        courierId: o.courier_id ?? null,
+        courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null,
+        items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`),
+        itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''),
+        itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null),
+      })))
+      setAnalyticsData({
+        orders: orderRows.map((o: any) => ({
+          orderNumber: o.order_number,
+          total: Math.max(0, Number(o.final_total ?? o.total_amount ?? 0) - o.returnedAmount),
+          status: o.status ?? 'Pending',
+          createdAt: o.created_at,
+          city: o.city ?? null,
+          governorate: o.governorate ?? null,
+        })),
+        items: orderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({
+          product: getOrderItemProduct(item.products)?.title ?? 'Product',
+          category: getOrderItemProduct(item.products)?.category ?? 'Other',
+          color: item.color ?? undefined,
+          quantity: Number(item.quantity),
+          revenue: Number(item.unit_price) * Number(item.quantity),
+        }))),
+      })
     }
   }
 
@@ -886,6 +980,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     }
     const channel = client.channel('admin-overview-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, scheduleAdminRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_returns' }, scheduleAdminRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, scheduleAdminRefresh)
       .subscribe()
     return () => {
@@ -2061,7 +2156,7 @@ function StorefrontSearch({ placeholder, onSearch }: { placeholder: string; onSe
   return <div className="search-wrap"><Search size={16}/><input aria-label="Search collection" dir="auto" placeholder={placeholder} value={value} onChange={event => setValue(event.target.value)} /></div>
 }
 
-const ORDER_STATUS_LABELS: Record<string, string> = { Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', Cancelled: 'ملغي' }
+const ORDER_STATUS_LABELS: Record<string, string> = { Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', 'Partially Returned': 'مرتجع جزئياً', Cancelled: 'ملغي' }
 function normalizeSearchText(value: string) {
   return value
     .normalize('NFKC')

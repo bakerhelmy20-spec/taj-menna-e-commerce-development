@@ -138,19 +138,20 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
 
   return (
     <>
-      <div className="cashier-report-launcher" dir="rtl">
-        <button className="dark-button" type="button" onClick={() => setPeriodOpen(true)} disabled={reportLoading} aria-busy={reportLoading}>
-          {reportLoading ? <LoaderCircle className="receipt-upload-spinner" size={16} /> : <Printer size={16} />}
-          {reportLoading ? 'جارٍ تحميل التقرير…' : 'طباعة تقرير المبيعات'}
-        </button>
-      </div>
-      <CashierPOSCore user={user} products={products} onSignOut={onSignOut} />
+      <CashierPOSCore
+        user={user}
+        products={products}
+        onSignOut={onSignOut}
+        onOpenReport={() => setPeriodOpen(true)}
+        reportLoading={reportLoading}
+      />
       {periodOpen && <SalesReportModal onClose={() => setPeriodOpen(false)} onSelect={period => void printSalesReport(period)} />}
       {salesReport && <SalesReportView report={salesReport} onClose={() => setSalesReport(null)} />}
     </>
   )
 }
 function SalesReportView({ report, onClose }: { report: SalesReport; onClose: () => void }) {
+  const printReport = () => window.print()
   const period = reportPeriods.find(item => item.id === report.period)?.label ?? ''
   const total = report.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
   const paymentTotals = report.orders.reduce<Record<string, { count: number; total: number }>>((result, order) => {
@@ -176,7 +177,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
             <p>تقرير المبيعات — {period}</p>
           </div>
           <div className="sales-report-actions">
-            <button className="light-button" type="button" onClick={() => window.print()} disabled={!report.orders.length}><Printer size={16} /> طباعة التقرير</button>
+            <button className="light-button" type="button" onClick={printReport}><Printer size={16} /> طباعة التقرير</button>
             <button className="light-button sales-report-close" type="button" onClick={onClose}>إغلاق</button>
           </div>
         </header>
@@ -290,7 +291,7 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
   return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><div className="barcode-camera-preview">{stream ? <><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview" onCanPlay={() => setPreviewReady(true)} onLoadedData={() => setPreviewReady(true)}/>{!previewReady && <div className="barcode-camera-placeholder" aria-live="polite">Starting camera… / جارٍ تشغيل الكاميرا…</div>}</> : <div className="barcode-camera-placeholder" aria-live="polite">{error ? 'Camera unavailable / الكاميرا غير متاحة' : 'Requesting camera access… / جارٍ طلب إذن الكاميرا…'}</div>}</div>{error && <p className="form-error" role="alert">{error}</p>}{scanError && <p className="form-error" role="alert">{scanError}</p>}{error && <button type="button" className="dark-button barcode-camera-retry" onClick={onRetry}>Try Again / Retry Camera — أعد المحاولة</button>}<p>Hold a Code128 barcode steady inside the camera frame. / ثبّت الباركود داخل إطار الكاميرا.</p></section></div>
 }
 
-function CashierPOSCore({ user, products, onSignOut: signOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
+function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
   const [query, setQuery] = useState(''); const [category, setCategory] = useState('All'); const [cart, setCart] = useState<CartLine[]>([]); const [payment, setPayment] = useState('Cash'); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [receipt, setReceipt] = useState<Receipt | null>(null); const [scannerCode, setScannerCode] = useState(''); const [scannerFeedback, setScannerFeedback] = useState(''); const [cameraOpen, setCameraOpen] = useState(false); const [cameraStream, setCameraStream] = useState<MediaStream | null>(null); const [cameraError, setCameraError] = useState(''); const [proofFile, setProofFile] = useState<File | null>(null); const [proofPreview, setProofPreview] = useState(''); const [proofUrl, setProofUrl] = useState(''); const [proofUploading, setProofUploading] = useState(false); const [proofError, setProofError] = useState(''); const proofInputRef = useRef<HTMLInputElement>(null); const cameraRequestRef = useRef(0); const cameraOpenRef = useRef(false); const scanInputRef = useRef<HTMLInputElement>(null)
   const draftKey = `tajmenna-pos-draft:${user.id}`
   const draftHydratedRef = useRef(false)
@@ -459,5 +460,88 @@ function CashierPOSCore({ user, products, onSignOut: signOut }: { user: StaffUse
       </div>
     </section>
   )
-  return <section className="cashier-pos"><header><div><span className="eyebrow">TAJ MENNA / CASHIER</span><h1>Point of sale</h1><p>{user.email}</p></div><button className="store-link" onClick={onSignOut}>Sign out</button></header><div className="cashier-toolbar"><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label><form className="cashier-barcode-scanner" onSubmit={submitScan}><label><span>Scan barcode</span><input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/></label><button type="submit" className="dark-button">Add</button><button type="button" className="light-button" onClick={openCamera}>Camera</button>{scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}</form><div className="cashier-categories">{categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}</div></div><div className="cashier-grid"> <div className="cashier-products">{visible.map(product => <button className="cashier-product" key={product.id} onClick={() => add(product)}><img src={product.image_url || product.image} alt=""/><span>{product.name}</span><strong>{product.price.toLocaleString('en-EG')} EGP</strong><small>{product.stock} available</small></button>)}</div><aside className="cashier-cart"><h2><ShoppingCart size={18}/> Cart</h2>{cart.length ? cart.map(line => <div className="cashier-cart-line" key={line.id}><div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div><div><button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button><b>{line.quantity}</b><button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button><button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button></div></div>) : <p className="cashier-empty">Tap a product to begin.</p>}<textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/><select value={payment} onChange={event => setPayment(event.target.value)}><option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option></select>{payment !== 'Cash' && <div className="cashier-proof"><label htmlFor="cashier-proof-file">Payment proof <span aria-hidden="true">*</span></label><div className="cashier-proof-actions"><label className="light-button" htmlFor="cashier-proof-file"><ImagePlus size={15}/> Gallery / Camera</label><input ref={proofInputRef} id="cashier-proof-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => void handleProofFile(event.target.files?.[0])}/>{proofFile && <button type="button" className="light-button" onClick={removeProof}><X size={14}/> Remove / replace</button>}</div>{proofUploading && <small className="receipt-upload-status"><LoaderCircle size={14} className="receipt-upload-spinner"/> Uploading proof to ImgBB…</small>}{proofError && <small className="receipt-upload-error" role="alert">{proofError}</small>}{proofPreview && <img className="cashier-proof-preview" src={proofPreview} alt="Payment proof preview"/>}</div>}<div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>{error && <p className="form-error" role="alert">{error}</p>}<button className="dark-button full" disabled={!cart.length || busy || (payment !== 'Cash' && (!proofUrl || proofUploading))} onClick={() => void complete()}>{busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/></button></aside></div>{cameraOpen && <BarcodeCamera stream={cameraStream} error={cameraError} onRetry={requestCamera} onScan={barcode => { scanBarcode(barcode); closeCamera() }} onClose={closeCamera}/>}</section>
+  return (
+    <section className="cashier-pos">
+      <header>
+        <div>
+          <span className="eyebrow">TAJ MENNA / CASHIER</span>
+          <h1>Point of sale</h1>
+          <p>{user.email}</p>
+        </div>
+        <button className="store-link" onClick={onSignOut}>Sign out</button>
+      </header>
+      <div className="cashier-toolbar">
+        <label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label>
+        <form className="cashier-barcode-scanner" onSubmit={submitScan}>
+          <label>
+            <span>Scan barcode</span>
+            <input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/>
+          </label>
+          <button type="submit" className="dark-button">Add</button>
+          <button type="button" className="light-button" onClick={openCamera}>Camera</button>
+          {scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}
+        </form>
+        <div className="cashier-categories">
+          {categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}
+        </div>
+      </div>
+      <div className="cashier-grid">
+        <div className="cashier-products">
+          {visible.map(product => (
+            <button className="cashier-product" key={product.id} onClick={() => add(product)}>
+              <img src={product.image_url || product.image} alt=""/>
+              <span>{product.name}</span>
+              <strong>{product.price.toLocaleString('en-EG')} EGP</strong>
+              <small>{product.stock} available</small>
+            </button>
+          ))}
+        </div>
+        <div className="cashier-cart-column">
+          <aside className="cashier-cart">
+            <h2><ShoppingCart size={18}/> Cart</h2>
+            {cart.length ? cart.map(line => (
+              <div className="cashier-cart-line" key={line.id}>
+                <div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div>
+                <div>
+                  <button onClick={() => change(line.id, line.quantity - 1)} aria-label="Decrease quantity">−</button>
+                  <b>{line.quantity}</b>
+                  <button onClick={() => change(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button>
+                  <button onClick={() => change(line.id, 0)} aria-label="Remove item"><X size={14}/></button>
+                </div>
+              </div>
+            )) : <p className="cashier-empty">Tap a product to begin.</p>}
+            <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2}/>
+            <select value={payment} onChange={event => setPayment(event.target.value)}>
+              <option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option>
+            </select>
+            {payment !== 'Cash' && (
+              <div className="cashier-proof">
+                <label htmlFor="cashier-proof-file">Payment proof <span aria-hidden="true">*</span></label>
+                <div className="cashier-proof-actions">
+                  <label className="light-button" htmlFor="cashier-proof-file"><ImagePlus size={15}/> Gallery / Camera</label>
+                  <input ref={proofInputRef} id="cashier-proof-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={event => void handleProofFile(event.target.files?.[0])}/>
+                  {proofFile && <button type="button" className="light-button" onClick={removeProof}><X size={14}/> Remove / replace</button>}
+                </div>
+                {proofUploading && <small className="receipt-upload-status"><LoaderCircle size={14} className="receipt-upload-spinner"/> Uploading proof to ImgBB…</small>}
+                {proofError && <small className="receipt-upload-error" role="alert">{proofError}</small>}
+                {proofPreview && <img className="cashier-proof-preview" src={proofPreview} alt="Payment proof preview"/>}
+              </div>
+            )}
+            <div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button className="dark-button full" disabled={!cart.length || busy || (payment !== 'Cash' && (!proofUrl || proofUploading))} onClick={() => void complete()}>
+              {busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/>
+            </button>
+          </aside>
+          <div className="cashier-report-launcher print:hidden" dir="rtl">
+            <button className="dark-button" type="button" onClick={onOpenReport} disabled={reportLoading} aria-busy={reportLoading}>
+              {reportLoading ? <LoaderCircle className="receipt-upload-spinner" size={16}/> : <Printer size={16}/>}
+              {reportLoading ? 'جارٍ تحميل التقرير…' : 'طباعة تقرير المبيعات'}
+            </button>
+          </div>
+        </div>
+      </div>
+      {cameraOpen && <BarcodeCamera stream={cameraStream} error={cameraError} onRetry={requestCamera} onScan={barcode => { scanBarcode(barcode); closeCamera() }} onClose={closeCamera}/>}
+    </section>
+  )
 }

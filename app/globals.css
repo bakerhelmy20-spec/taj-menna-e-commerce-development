@@ -3,8 +3,10 @@
 
 @import 'shadcn/tailwind.css';
 
-.cashier-report-launcher{display:flex;justify-content:flex-start;max-width:1280px;margin:0 auto;padding:24px clamp(1rem,3vw,2.5rem) 0;background:var(--cream)}
+.cashier-cart-column{display:grid;align-content:start;gap:.75rem;min-width:0}
+.cashier-report-launcher{display:flex;justify-content:flex-start;width:100%;margin:0;padding:0;background:transparent}
 .cashier-report-launcher>button,.sales-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px}
+.cashier-report-launcher>button{width:100%}
 .cashier-report-launcher>button:disabled{opacity:.7;cursor:wait}
 .sales-report-overlay{position:fixed!important;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px;background:rgba(26,20,17,.58)}
 .sales-report-period-modal{position:relative;width:min(460px,100%);padding:30px;border:1px solid var(--line);border-radius:12px;background:#fffdfa;color:var(--ink);box-shadow:0 20px 70px rgba(20,15,12,.24)}
@@ -34,16 +36,22 @@
 .sales-report-print th{background:#f4eee8;font-weight:600}
 .sales-report-print tbody tr{break-inside:avoid}
 .sales-report-print>footer{margin-top:22px;padding-top:10px;border-top:1px solid #ded5ce;color:#75685f;font-size:11px;text-align:center}
-@media(max-width:600px){.cashier-report-launcher{padding-top:16px}.sales-report-period-modal{padding:26px 20px}.sales-report-print{padding:20px 14px}.sales-report-print>header{gap:10px}.sales-report-print h1{font-size:21px}.sales-report-actions{flex-direction:column}.sales-report-summary strong{font-size:16px}.sales-report-print table{font-size:10px}.sales-report-print th,.sales-report-print td{padding:6px 5px}}
+@media(max-width:600px){.sales-report-period-modal{padding:26px 20px}.sales-report-print{padding:20px 14px}.sales-report-print>header{gap:10px}.sales-report-print h1{font-size:21px}.sales-report-actions{flex-direction:column}.sales-report-summary strong{font-size:16px}.sales-report-print table{font-size:10px}.sales-report-print th,.sales-report-print td{padding:6px 5px}}
 @media print{
+  .cashier-report-launcher{display:none!important}
   body[data-cashier-sales-report],body[data-cashier-sales-report] *{visibility:hidden!important}
   body[data-cashier-sales-report] .sales-report-result-overlay,
   body[data-cashier-sales-report] .sales-report-result-overlay *{visibility:visible!important}
-  body[data-cashier-sales-report] .sales-report-result-overlay{position:fixed!important;inset:0!important;z-index:99999!important;display:block!important;overflow:visible!important;padding:0!important;background:#fff!important}
-  body[data-cashier-sales-report] .sales-report-print{position:static!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;box-shadow:none!important;background:#fff!important;color:#000!important}
+  body[data-cashier-sales-report] .sales-report-result-overlay{position:static!important;inset:auto!important;z-index:auto!important;display:block!important;width:100%!important;min-height:0!important;overflow:visible!important;padding:0!important;background:#fff!important}
+  body[data-cashier-sales-report] .sales-report-print{position:static!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;box-shadow:none!important;background:#fff!important;color:#000!important;direction:rtl!important;text-align:right!important;font-size:10pt!important;line-height:1.5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body[data-cashier-sales-report] .sales-report-print>header{display:flex!important;margin:0 0 8mm!important;padding-bottom:4mm!important;border-color:#000!important}
   body[data-cashier-sales-report] .sales-report-print .sales-report-close,
   body[data-cashier-sales-report] .sales-report-actions{display:none!important}
+  body[data-cashier-sales-report] .sales-report-print>header,
+  body[data-cashier-sales-report] .sales-report-summary,
+  body[data-cashier-sales-report] .sales-report-print>h2{break-inside:avoid}
+  body[data-cashier-sales-report] .sales-report-print table{width:100%;break-inside:auto}
+  body[data-cashier-sales-report] .sales-report-print thead{display:table-header-group}
   body[data-cashier-sales-report] .sales-report-print th{background:#eee!important}
   body[data-cashier-sales-report] .sales-report-print th,
   body[data-cashier-sales-report] .sales-report-print td{border-color:#888!important;color:#000!important}

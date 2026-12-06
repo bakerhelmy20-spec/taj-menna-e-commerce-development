@@ -55,6 +55,7 @@
 .cashier-return-error,.cashier-return-result{margin:0;padding:11px 12px;border:1px solid #e8c2b9;border-radius:6px;background:#fff6f3;color:#8f392d;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .cashier-return-result{display:grid;gap:5px;border-color:#cddfcf;background:#f4faf4;color:#2e6135}
 .cashier-return-result.has-errors{border-color:#e8c2b9;background:#fff6f3;color:#8f392d}
+.cashier-return-result.has-warnings{border-color:#e6d39d;background:#fff9e8;color:#73551b}
 .cashier-return-result p{margin:0}
 .cashier-return-result small{overflow-wrap:anywhere}
 .cashier-return-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding-top:12px;border:0;border-top:1px solid var(--line);background:transparent;box-shadow:none}

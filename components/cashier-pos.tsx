@@ -299,10 +299,11 @@ async function loadReturnableOrderLines(orderId: string): Promise<ReturnableOrde
 
 async function incrementReturnedProductStock(productId: number, quantity: number) {
   if (!supabase) throw new Error('The database connection is unavailable.')
-  const { error } = await supabase.rpc('increment_product_stock', {
+  const { data: rpcData, error } = await supabase.rpc('increment_product_stock', {
     p_product_id: productId,
     p_quantity: quantity,
   })
+  console.info('[cashier-pos] increment_product_stock response:', { productId, quantity, data: rpcData, error })
   if (error) throw new Error(describeCashierError(error))
 
   const { data, error: stockReadError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
@@ -600,7 +601,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
   const [busy, setBusy] = useState(false)
   const [attemptLocked, setAttemptLocked] = useState(false)
   const [error, setError] = useState('')
-  const [outcome, setOutcome] = useState<{ returnNumber: string; orderStatus: string; restockErrors: string[] } | null>(null)
+  const [outcome, setOutcome] = useState<{ returnNumber: string; orderStatus: string; restockErrors: string[]; restockWarnings: string[] } | null>(null)
   const [scanCameraOpen, setScanCameraOpen] = useState(false)
   const [scanCameraStream, setScanCameraStream] = useState<MediaStream | null>(null)
   const [scanCameraError, setScanCameraError] = useState('')
@@ -952,6 +953,17 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       }
 
       const restockErrors: string[] = []
+      const restockWarnings: string[] = []
+      console.info(`[cashier-pos] Return ${attempt.returnNumber} restock branch decision:`, {
+        entered: attempt.restock,
+        restock: attempt.restock,
+        items: attempt.items.map(item => ({
+          product_id: item.product_id,
+          numericProductId: Number(item.product_id),
+          quantity: item.quantity,
+          restock: attempt.restock,
+        })),
+      })
       if (attempt.restock) {
         for (const item of attempt.items) {
           const productId = Number(item.product_id)
@@ -959,23 +971,59 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           const productName = Number.isSafeInteger(productId) && productId > 0
             ? productNames.get(productId) ?? `Product ${productId}`
             : 'Returned item'
+          console.info(`[cashier-pos] Return ${attempt.returnNumber} restock item evaluation:`, {
+            product_id: item.product_id,
+            numericProductId: productId,
+            quantity: item.quantity,
+            restock: attempt.restock,
+          })
           if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(quantity) || quantity <= 0) {
-            restockErrors.push(`${productName}: invalid product ID or return quantity; inventory was not updated.`)
+            const reasons = []
+            if (!Number.isSafeInteger(productId) || productId <= 0) reasons.push('missing or invalid product ID')
+            if (!Number.isSafeInteger(quantity) || quantity <= 0) reasons.push('quantity is missing, invalid, or not greater than zero')
+            const warning = `${productName}: skipped because ${reasons.join(' and ')}; inventory was not updated.`
+            console.warn(`[cashier-pos] Return ${attempt.returnNumber} restock item skipped:`, { product_id: item.product_id, numericProductId: productId, quantity: item.quantity, restock: attempt.restock, reason: warning })
+            restockWarnings.push(warning)
             continue
           }
           try {
             const stock = await incrementReturnedProductStock(productId, quantity)
+            const localStockBefore = products.find(product => product.id === productId)?.stock
             onStockUpdated(productId, stock)
+            console.info(`[cashier-pos] Return ${attempt.returnNumber} local POS stock update:`, {
+              product_id: item.product_id,
+              numericProductId: productId,
+              before: localStockBefore,
+              after: stock,
+            })
           } catch (restockFailure) {
             const detail = describeCashierError(restockFailure)
             console.error(`[cashier-pos] Return ${attempt.returnNumber} stock update failed for product ${productId}:`, restockFailure)
             restockErrors.push(`${productName}: ${detail}`)
           }
         }
+      } else {
+        for (const item of attempt.items) {
+          const productId = Number(item.product_id)
+          const productName = Number.isSafeInteger(productId) && productId > 0
+            ? productNames.get(productId) ?? `Product ${productId}`
+            : 'Returned item'
+          const warning = `${productName}: skipped because restock is disabled; inventory was not updated.`
+          console.warn(`[cashier-pos] Return ${attempt.returnNumber} restock item skipped:`, {
+            product_id: item.product_id,
+            numericProductId: productId,
+            quantity: item.quantity,
+            restock: attempt.restock,
+            reason: warning,
+          })
+          restockWarnings.push(warning)
+        }
       }
-      setOutcome({ returnNumber: attempt.returnNumber, orderStatus: returnStatus, restockErrors })
+      setOutcome({ returnNumber: attempt.returnNumber, orderStatus: returnStatus, restockErrors, restockWarnings })
       if (restockErrors.length) {
         toast.error(`Return ${attempt.returnNumber} is saved, but some inventory could not be restocked. Do not submit the return again.`, { position: 'top-center' })
+      } else if (restockWarnings.length) {
+        toast.warning(`Return ${attempt.returnNumber} is saved, but inventory was not updated for some items.`, { position: 'top-center' })
       } else {
         toast.success(`Return ${attempt.returnNumber} recorded successfully.`, { position: 'top-center' })
       }
@@ -1084,10 +1132,12 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
 
         {error && <p className="cashier-return-error" role="alert">{error}</p>}
         {outcome && (
-          <div className={`cashier-return-result${outcome.restockErrors.length ? ' has-errors' : ''}`} role={outcome.restockErrors.length ? 'alert' : 'status'}>
+          <div className={`cashier-return-result${outcome.restockErrors.length ? ' has-errors' : outcome.restockWarnings.length ? ' has-warnings' : ''}`} role={outcome.restockErrors.length || outcome.restockWarnings.length ? 'alert' : 'status'}>
             <strong>{outcome.orderStatus === 'Cancelled' ? 'تم إرجاع الطلب بالكامل وإلغاؤه' : 'تم تسجيل مرتجع جزئي'} · {outcome.returnNumber}</strong>
             {outcome.restockErrors.length > 0 && <p>تعذر تأكيد إعادة بعض الأصناف للمخزون. لا تسجل المرتجع مرة أخرى؛ اطلب مراجعة المخزون من المسؤول.</p>}
             {outcome.restockErrors.map(item => <small key={item}>{item}</small>)}
+            {outcome.restockWarnings.length > 0 && <p>Inventory was not updated for these items:</p>}
+            {outcome.restockWarnings.map(item => <small key={item}>{item}</small>)}
           </div>
         )}
         <footer className="cashier-return-footer">

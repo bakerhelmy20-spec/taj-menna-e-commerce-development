@@ -19,7 +19,7 @@ type SalesReportOrder = { id: string; order_number: string | null; receipt_numbe
 type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; printedAt: Date }
 type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
 type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
-type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number; quantity: number; unit_price: number; subtotal: number }
+type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number | null; quantity: number; unit_price: number; subtotal: number }
 type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; items: ReturnItemPayload[] }
 const productScannerFormats = ['code_128']
 const receiptScannerFormats = ['code_128', 'qr_code']
@@ -150,6 +150,35 @@ const isMissingOrderItemColorColumn = (failure: unknown) =>
   /column|schema cache|does not exist|could not find/i.test(describeCashierError(failure))
 const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+
+function validateReturnItemPayload(items: ReturnItemPayload[]) {
+  for (const [index, item] of items.entries()) {
+    const row = `order_return_items[${index}]`
+    if (!isUuid(item.id)) throw new Error(`${row}.id must be a UUID.`)
+    if (!isUuid(item.return_id)) throw new Error(`${row}.return_id must be a UUID.`)
+    if (!Number.isSafeInteger(item.product_id) || item.product_id <= 0) throw new Error(`${row}.product_id must be a positive bigint-compatible integer.`)
+    if (item.order_item_id !== null && (!Number.isSafeInteger(item.order_item_id) || item.order_item_id <= 0)) {
+      throw new Error(`${row}.order_item_id must be a positive bigint-compatible integer or null.`)
+    }
+    if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error(`${row}.quantity must be a positive integer.`)
+    if (!Number.isFinite(item.unit_price) || item.unit_price < 0) throw new Error(`${row}.unit_price must be a non-negative number.`)
+    if (!Number.isFinite(item.subtotal) || item.subtotal < 0) throw new Error(`${row}.subtotal must be a non-negative number.`)
+  }
+}
+
+function describeReturnItemInsertError(failure: unknown, items: ReturnItemPayload[]) {
+  const detail = describeCashierError(failure)
+  const uuidValue = detail.match(/invalid input syntax for type uuid:\s*["']([^"']+)["']/i)?.[1]
+  const matchingFields = uuidValue
+    ? items.flatMap((item, index) => Object.entries(item)
+      .filter(([, value]) => value !== null && String(value) === uuidValue)
+      .map(([field]) => `order_return_items[${index}].${field}`))
+    : []
+  const matchContext = matchingFields.length
+    ? ` The rejected UUID value ${JSON.stringify(uuidValue)} matches payload field(s): ${matchingFields.join(', ')}.`
+    : ''
+  return `${detail}. order_return_items payload field values: ${JSON.stringify(items)}.${matchContext}`
+}
 
 async function resolveReturnOrderUuid(orderNumber: string): Promise<string> {
   if (!supabase) throw new Error('The database connection is unavailable.')
@@ -696,6 +725,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             subtotal,
           }
         })
+        validateReturnItemPayload(returnItems)
         attemptRef.current = {
           id: attemptId,
           returnNumber,
@@ -771,7 +801,9 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           const row = rowsById.get(item.id)
           return row &&
             Number(row.product_id) === item.product_id &&
-            Number(row.order_item_id) === item.order_item_id &&
+            (item.order_item_id === null
+              ? row.order_item_id === null
+              : Number(row.order_item_id) === item.order_item_id) &&
             Number(row.quantity) === item.quantity &&
             Math.round(Number(row.unit_price) * 100) === Math.round(item.unit_price * 100) &&
             Math.round(Number(row.subtotal) * 100) === Math.round(item.subtotal * 100)
@@ -779,19 +811,24 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       }
       let { data: savedItems, error: savedItemsReadError } = await readReturnItems()
       if (savedItemsReadError) throw new Error(`Could not verify return line items: ${describeCashierError(savedItemsReadError)}`)
+      let insertItemsFailure: unknown = null
       if (!(savedItems ?? []).length) {
         const { error: insertItemsError } = await supabase.from('order_return_items').insert(attempt.items)
         if (insertItemsError) {
+          insertItemsFailure = insertItemsError
           const recovered = await readReturnItems()
-          if (recovered.error) throw new Error(`Return ${attempt.returnNumber} was saved, but its items could not be confirmed: ${describeCashierError(insertItemsError)} · ${describeCashierError(recovered.error)}`)
+          if (recovered.error) throw new Error(`Return ${attempt.returnNumber} was saved, but its items could not be confirmed: ${describeReturnItemInsertError(insertItemsError, attempt.items)} · ${describeCashierError(recovered.error)}`)
           savedItems = recovered.data
-          if (!(savedItems ?? []).length) throw new Error(`Return ${attempt.returnNumber} was saved, but no item rows were confirmed: ${describeCashierError(insertItemsError)}`)
+          if (!(savedItems ?? []).length) throw new Error(`Return ${attempt.returnNumber} was saved, but no item rows were confirmed: ${describeReturnItemInsertError(insertItemsError, attempt.items)}`)
         } else {
           savedItems = attempt.items
         }
       }
       if (!matchesAttemptItems((savedItems ?? []) as Array<Record<string, unknown>>)) {
-        throw new Error(`Return ${attempt.returnNumber} has different or incomplete saved items. No stock was changed; ask an administrator to review it.`)
+        const insertFailureDetail = insertItemsFailure
+          ? ` Initial insert error: ${describeReturnItemInsertError(insertItemsFailure, attempt.items)}`
+          : ''
+        throw new Error(`Return ${attempt.returnNumber} has different or incomplete saved items.${insertFailureDetail} No stock was changed; ask an administrator to review it.`)
       }
       itemsSaved = true
 

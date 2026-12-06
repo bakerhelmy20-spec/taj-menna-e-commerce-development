@@ -230,7 +230,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
             <p>تقرير المبيعات — {period}</p>
           </div>
           <div className="sales-report-actions">
-            <button className="light-button" type="button" onClick={printReport}><Printer size={16} /> طباعة التقرير</button>
+            <button className="dark-button sales-report-print-action" type="button" onClick={printReport}><Printer size={16} /> طباعة التقرير</button>
             <button className="light-button sales-report-close" type="button" onClick={onClose}>إغلاق</button>
           </div>
         </header>

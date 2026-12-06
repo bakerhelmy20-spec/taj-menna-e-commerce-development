@@ -1595,4 +1595,344 @@ footer .brand-logo {
 .cashier-proof-actions .disabled{cursor:not-allowed;opacity:.6}
 @media(max-width:600px){.cashier-stock-reconciliation{align-items:stretch;flex-direction:column}.cashier-stock-reconciliation button{width:100%}}
 .cashier-pos{min-height:100vh;padding:clamp(1rem,3vw,2.5rem);background:var(--cream);color:var(--ink)}.cashier-pos>header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;max-width:1280px;margin:0 auto 1.5rem}.cashier-pos h1{margin:.35rem 0;font:400 clamp(2rem,4vw,3.2rem) Georgia,serif}.cashier-pos header p{margin:0;color:var(--muted);font-size:.8rem}.cashier-toolbar,.cashier-grid{max-width:1280px;margin:0 auto}.cashier-toolbar{display:grid;gap:.75rem;margin-bottom:1rem}.cashier-toolbar label{display:flex;align-items:center;gap:.6rem;min-height:3rem;padding:0 .9rem;border:1px solid var(--line);background:var(--paper)}.cashier-toolbar input{width:100%;border:0;outline:0;background:transparent;font:inherit}.cashier-categories{display:flex;gap:.5rem;overflow:auto;padding-bottom:.25rem}.cashier-categories button{padding:.55rem .8rem;border:1px solid var(--line);white-space:nowrap;color:var(--muted);font-size:.75rem}.cashier-categories button.active{background:var(--ink);border-color:var(--ink);color:#fff}.cashier-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:1rem;align-items:start}.cashier-products{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.75rem}.cashier-product{display:grid;gap:.35rem;min-width:0;padding:.65rem;border:1px solid var(--line);background:var(--paper);text-align:left;cursor:pointer}.cashier-product img{width:100%;aspect-ratio:1;object-fit:cover;background:var(--blush)}.cashier-product span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem}.cashier-product strong{font-size:.8rem}.cashier-product small{color:var(--muted);font-size:.68rem}.cashier-cart{position:sticky;top:1rem;display:grid;gap:.75rem;padding:1rem;border:1px solid var(--line);background:var(--paper)}.cashier-cart h2{display:flex;align-items:center;gap:.5rem;margin:0;font:500 1.1rem Georgia,serif}.cashier-cart-line{display:flex;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding-bottom:.65rem}.cashier-cart-line>div:first-child{display:grid;gap:.2rem;min-width:0}.cashier-cart-line strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem}.cashier-cart-line span{color:var(--muted);font-size:.7rem}.cashier-cart-line>div:last-child{display:flex;align-items:center;gap:.35rem}.cashier-cart-line button{display:grid;place-items:center;width:1.65rem;height:1.65rem;border:1px solid var(--line);font-size:.9rem}.cashier-cart textarea,.cashier-cart select{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--cream);padding:.65rem;font:inherit;font-size:.8rem}.cashier-total{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:.8rem}.cashier-empty{padding:1.5rem 0;color:var(--muted);text-align:center;font-size:.8rem}.cashier-receipt-card{width:min(100%,520px);margin:2rem auto;padding:2rem;background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px rgba(40,31,28,.08)}.cashier-receipt-brand{text-align:center;border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:1rem}.cashier-receipt-brand h2{margin:0 0 .3rem;font:500 1.5rem Georgia,serif}.cashier-receipt-brand span,.cashier-receipt-card>p,.cashier-receipt-card footer{color:var(--muted);font-size:.75rem}.cashier-receipt-line,.cashier-receipt-total{display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;font-size:.8rem}.cashier-receipt-total{margin-top:.5rem;border-top:1px solid var(--ink);font-size:1rem}.cashier-receipt-card footer{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem;text-align:center}.cashier-receipt-actions{display:flex;justify-content:center;gap:.75rem}.cashier-receipt-actions button{display:inline-flex;align-items:center;gap:.45rem}.cashier-receipt-actions .light-button{padding:13px 18px;border:1px solid var(--line)}@media(max-width:760px){.cashier-grid{grid-template-columns:1fr}.cashier-cart{position:static}.cashier-products{grid-template-columns:repeat(2,minmax(0,1fr))}.cashier-receipt-card{padding:1.25rem}.cashier-receipt-actions{flex-direction:column}.cashier-receipt-actions button{justify-content:center;width:100%}}@media print{body>*:not(.cashier-pos){display:none!important}.cashier-pos{padding:0;background:#fff}.cashier-pos>header,.cashier-receipt-actions{display:none}.cashier-receipt-card{width:100%;margin:0;border:0;box-shadow:none}}
+.cashier-receipt-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding-bottom:.75rem;margin-bottom:.5rem;border-bottom:1px dashed var(--line);font-size:.75rem}.cashier-receipt-meta>div{display:grid;gap:.2rem;min-width:0}.cashier-receipt-meta span{color:var(--muted);font-size:.68rem;text-transform:uppercase}.cashier-receipt-meta strong{font-size:.75rem;overflow-wrap:anywhere}.cashier-receipt-subtotal{display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;font-size:.8rem}.cashier-receipt-payment,.cashier-receipt-notes{font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
 .product-save-button{position:relative;display:inline-flex;justify-content:center;min-width:158px;min-height:48px;overflow:hidden}.product-save-button-content{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.product-save-spinner{animation:product-save-spin .8s linear infinite}.product-save-progress{position:absolute;right:0;bottom:0;left:0;height:2px;background:rgba(255,255,255,.2)}.product-save-progress span{display:block;height:100%;background:#f7ded1;transition:width .25s ease}@keyframes product-save-spin{to{transform:rotate(360deg)}}
+
+@page thermal-receipt-page{size:80mm auto;margin:3mm}
+@media print{
+  html[data-barcode-print],
+  body[data-barcode-print]{
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    margin:0!important;
+  }
+
+  html[data-order-receipt],
+  body[data-order-receipt]{
+    width:80mm!important;
+    min-width:0!important;
+    max-width:80mm!important;
+    margin:0!important;
+    background:#fff!important;
+  }
+
+  body[data-order-receipt] .admin-layout{
+    display:block!important;
+    width:100%!important;
+    min-height:0!important;
+    background:#fff!important;
+  }
+
+  body[data-order-receipt] .admin-layout>*:not(.admin-main),
+  body[data-order-receipt] .admin-main>*:not(.order-overlay),
+  body[data-order-receipt] [data-sonner-toaster]{
+    display:none!important;
+  }
+
+  body[data-order-receipt] .admin-main{
+    display:block!important;
+    width:100%!important;
+    max-width:none!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    background:#fff!important;
+  }
+
+  body[data-order-receipt] .order-overlay{
+    display:block!important;
+    position:static!important;
+    inset:auto!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    background:#fff!important;
+  }
+
+  body[data-order-receipt] .order-overlay,
+  body[data-order-receipt] .order-overlay *{
+    visibility:visible!important;
+  }
+
+  body[data-order-receipt] .order-overlay .thermal-receipt{
+    display:block!important;
+    position:static!important;
+    page:thermal-receipt-page!important;
+    width:100%!important;
+    max-width:80mm!important;
+    min-width:0!important;
+    max-height:none!important;
+    margin:0 auto!important;
+    padding:5mm 4mm!important;
+    box-sizing:border-box!important;
+    overflow:visible!important;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    background:#fff!important;
+    color:#000!important;
+    font:10pt/1.4 Arial,Helvetica,sans-serif!important;
+  }
+
+  body[data-order-receipt] .order-overlay .modal-close,
+  body[data-order-receipt] .order-overlay .print-actions,
+  body[data-order-receipt] .order-overlay button,
+  body[data-order-receipt] .order-overlay a,
+  body[data-order-receipt] .order-overlay img,
+  body[data-order-receipt] .order-overlay .image-lightbox{
+    display:none!important;
+  }
+
+  body[data-order-receipt] .receipt-header,
+  body[data-cashier-receipt] .receipt-header{
+    text-align:center!important;
+    padding-bottom:3mm!important;
+    border-bottom:1px dashed #666!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-order-receipt] .receipt-header strong,
+  body[data-cashier-receipt] .receipt-header strong{
+    display:block!important;
+    margin:0 0 1mm!important;
+    font:700 16pt/1.2 Arial,Helvetica,sans-serif!important;
+    letter-spacing:.02em!important;
+  }
+
+  body[data-order-receipt] .receipt-header span,
+  body[data-order-receipt] .receipt-header small,
+  body[data-cashier-receipt] .receipt-header span,
+  body[data-cashier-receipt] .receipt-header small{
+    display:block!important;
+    margin-top:1mm!important;
+    color:#222!important;
+    font:9pt/1.35 Arial,Helvetica,sans-serif!important;
+    letter-spacing:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-order-receipt] .receipt-meta,
+  body[data-cashier-receipt] .cashier-receipt-meta{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:2mm 3mm!important;
+    padding:3mm 0!important;
+    border-bottom:1px dashed #666!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-order-receipt] .receipt-meta div,
+  body[data-cashier-receipt] .cashier-receipt-meta div{
+    display:grid!important;
+    min-width:0!important;
+    gap:1mm!important;
+  }
+
+  body[data-order-receipt] .receipt-meta span,
+  body[data-cashier-receipt] .cashier-receipt-meta span{
+    color:#444!important;
+    font-size:8pt!important;
+    text-transform:uppercase;
+  }
+
+  body[data-order-receipt] .receipt-meta strong,
+  body[data-cashier-receipt] .cashier-receipt-meta strong{
+    color:#000!important;
+    font-size:9pt!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-order-receipt] .receipt-section{
+    padding:3mm 0!important;
+    border-bottom:1px dashed #999!important;
+    break-inside:auto;
+  }
+
+  body[data-order-receipt] .receipt-section h3{
+    margin:0 0 1.5mm!important;
+    color:#333!important;
+    font-size:8pt!important;
+    letter-spacing:.08em!important;
+    text-transform:uppercase!important;
+  }
+
+  body[data-order-receipt] .receipt-section p,
+  body[data-order-receipt] .receipt-item p{
+    margin:1mm 0!important;
+    color:#000!important;
+    font-size:9pt!important;
+    font-weight:400!important;
+    line-height:1.4!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-order-receipt] .receipt-items{
+    display:grid!important;
+    gap:2mm!important;
+  }
+
+  body[data-order-receipt] .receipt-item{
+    display:block!important;
+    min-width:0!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-order-receipt] .receipt-summary{
+    display:grid!important;
+    gap:1.5mm!important;
+    padding-top:3mm!important;
+  }
+
+  body[data-order-receipt] .receipt-summary>div{
+    display:flex!important;
+    justify-content:space-between!important;
+    gap:3mm!important;
+    color:#000!important;
+    font-size:9pt!important;
+  }
+
+  body[data-order-receipt] .receipt-summary strong{
+    text-align:right!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-order-receipt] .receipt-total{
+    padding:2mm 0!important;
+    border-top:1px dashed #666!important;
+    border-bottom:1px dashed #666!important;
+    font-size:11pt!important;
+  }
+
+  body[data-order-receipt] .receipt-total strong{
+    font-size:12pt!important;
+  }
+
+  body[data-order-receipt] .receipt-footer,
+  body[data-cashier-receipt] .cashier-receipt-thanks{
+    margin:4mm 0 0!important;
+    padding:3mm 0 0!important;
+    border-top:1px solid #bbb!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    color:#000!important;
+    font-size:9pt!important;
+    line-height:1.4!important;
+    text-align:center!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-order-receipt] .receipt-footer p{
+    margin:1mm 0!important;
+    font-size:9pt!important;
+    line-height:1.4!important;
+  }
+
+  body[data-cashier-receipt] .cashier-pos,
+  body[data-cashier-receipt] .cashier-receipt,
+  body[data-cashier-receipt] .cashier-receipt-card{
+    width:100%!important;
+    max-width:80mm!important;
+    min-width:0!important;
+    margin:0 auto!important;
+    box-sizing:border-box!important;
+    background:#fff!important;
+    color:#000!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-card{
+    page:thermal-receipt-page!important;
+    padding:5mm 4mm!important;
+    border:0!important;
+    box-shadow:none!important;
+    overflow:visible!important;
+    font:10pt/1.4 Arial,Helvetica,sans-serif!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line{
+    display:flex!important;
+    align-items:flex-start!important;
+    justify-content:space-between!important;
+    gap:3mm!important;
+    padding:2mm 0!important;
+    border-bottom:1px dashed #bbb!important;
+    color:#000!important;
+    font-size:9pt!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line>div{
+    display:grid!important;
+    min-width:0!important;
+    gap:1mm!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line strong{
+    color:#000!important;
+    font-size:9pt!important;
+    overflow-wrap:anywhere!important;
+    text-align:right!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line>div>strong{
+    text-align:left!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-line small,
+  body[data-cashier-receipt] .cashier-receipt-card>p{
+    color:#222!important;
+    font-size:8pt!important;
+    line-height:1.4!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-subtotal,
+  body[data-cashier-receipt] .cashier-receipt-total{
+    display:flex!important;
+    justify-content:space-between!important;
+    gap:3mm!important;
+    padding:2mm 0!important;
+    border-top:1px dashed #888!important;
+    color:#000!important;
+    font-size:9pt!important;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-total{
+    border-bottom:1px dashed #888!important;
+    font-size:11pt!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-total strong{
+    font-size:12pt!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-payment,
+  body[data-cashier-receipt] .cashier-receipt-notes{
+    margin:2mm 0!important;
+    color:#000!important;
+    font-size:9pt!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-actions,
+  body[data-cashier-receipt] .cashier-receipt>header{
+    display:none!important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-barcode{
+    width:100%!important;
+    max-width:60mm!important;
+    margin:3mm auto 0!important;
+  }
+}

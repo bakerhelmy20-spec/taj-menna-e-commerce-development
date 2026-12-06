@@ -10,7 +10,7 @@ import type { StaffUser } from '@/lib/staff-roles'
 
 type PosProduct = { id: number; name: string; category: string; price: number; stock: number; barcode: string; image_url?: string; image: string }
 type CartLine = PosProduct & { quantity: number }
-type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string }
+type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string; notes?: string }
 type PosDraft = { cart: Array<{ id: number; quantity: number }>; payment: string; notes: string; proofUrl: string }
 type PendingStockLine = Pick<CartLine, 'id' | 'name' | 'quantity' | 'stock'>
 type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] }
@@ -1709,6 +1709,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         cashierEmail: user.email ?? '',
         storeLabel: settings?.pos_store_label || 'Taj Menna',
         footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.',
+        notes: notes.trim(),
       }
       let remainingLines: PendingStockLine[] = saleLines.map(({ id: productId, name, quantity, stock }) => ({ id: productId, name, quantity, stock }))
       const initialPending = { receipt: savedReceipt, lines: remainingLines }
@@ -1749,31 +1750,36 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   }
   if (receipt) return (
     <section className="cashier-pos cashier-receipt pos-receipt-print" data-print-receipt>
-      <header>
-        <div>
-          <span className="eyebrow">TAJ MENNA / CASHIER</span>
-          <h1>{receipt.storeLabel}</h1>
-          <p>Receipt {receipt.number} · {new Date(receipt.createdAt).toLocaleString()}</p>
-          <p>Cashier: {receipt.cashierEmail || 'N/A'} · Channel: In-store sale</p>
-        </div>
-        <button className="store-link" onClick={handleSignOut}>Sign out</button>
-      </header>
       <article className="cashier-receipt-card">
-        <div className="cashier-receipt-brand"><span>In-store sale</span></div>
+        <header className="cashier-receipt-brand receipt-header">
+          <strong>{receipt.storeLabel}</strong>
+          <span>In-store sale</span>
+          <small>Receipt {receipt.number}</small>
+          <small>{new Date(receipt.createdAt).toLocaleString()}</small>
+        </header>
+        <section className="cashier-receipt-meta">
+          <div><span>Cashier</span><strong>{receipt.cashierEmail || 'N/A'}</strong></div>
+          <div><span>Channel</span><strong>In-store sale</strong></div>
+        </section>
         {receipt.lines.map(line => (
           <div className="cashier-receipt-line" key={line.id}>
             <div>
-              <span>{line.name} × {line.quantity}</span>
+              <strong>{line.name} × {line.quantity}</strong>
               <small>{line.price.toLocaleString('en-EG')} EGP each</small>
             </div>
             <strong>{(line.price * line.quantity).toLocaleString('en-EG')} EGP</strong>
           </div>
         ))}
+        <div className="cashier-receipt-subtotal">
+          <span>Subtotal</span>
+          <strong>{receipt.total.toLocaleString('en-EG')} EGP</strong>
+        </div>
         <div className="cashier-receipt-total">
           <span>Total</span>
           <strong>{receipt.total.toLocaleString('en-EG')} EGP</strong>
         </div>
-        <p>Payment: {receipt.payment}</p>
+        <p className="cashier-receipt-payment">Payment: {receipt.payment}</p>
+        {receipt.notes && <p className="cashier-receipt-notes">Notes: {receipt.notes}</p>}
         <footer className="cashier-receipt-thanks">{receipt.footer}</footer>
         <ReceiptBarcode value={receipt.number}/>
       </article>

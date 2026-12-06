@@ -2185,4 +2185,88 @@ function productSku(product: Product) { return `TM-${String(product.id).padStart
 function matchesProductSearch(product: Product, query: string) {
   return matchesSearch([product.name, product.searchTerms, product.category, product.description, productSku(product), product.id], query)
 }
-function OrderDetails({ order, products, money, isArabic, onClose }: { order: Order; products: Product[]; money: (n: number) => string; isArabic: boolean; onClose: () => void }) { const [preview, setPreview] = useState<string | null>(null); return <div className="overlay order-overlay" onClick={onClose}><article className="order-details thermal-receipt" role="dialog" aria-modal="true" aria-labelledby="order-details-title" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close order details"><X/></button><header className="receipt-header"><strong>Taj Menna</strong><span>{isArabic ? 'تاج منه' : 'Taj Menna'}</span><small>ORDER RECEIPT</small></header><section className="receipt-meta"><div><span>Order</span><strong id="order-details-title">{order.id}</strong></div><div><span>Date</span><strong>{order.date}</strong></div><div><span>Status</span><strong>{order.status}</strong></div></section><section className="receipt-section"><h3>Customer</h3><p>{order.customer}</p><p className="customer-phone-row">{order.phone}{order.email ? ` · ${order.email}` : ''}<a className="admin-whatsapp-link" href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(isArabic ? `مرحباً ${order.customer}، معك Taj Menna بخصوص طلبك ${order.id}.` : `Hello ${order.customer}, this is Taj Menna regarding order ${order.id}.`)}`} target="_blank" rel="noreferrer" aria-label="Chat with customer on WhatsApp"><MessageCircle size={15}/> WhatsApp</a></p><p>{order.city || '—'}</p><p>{order.address}</p>{getSafeExternalUrl(order.locationUrl) && <a className="admin-link" href={getSafeExternalUrl(order.locationUrl)!} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>}</section><section className="receipt-section"><h3>Payment</h3><p>{order.payment || '—'}</p>{order.paymentReceiptUrl && <div className="admin-payment-receipt"><h4>Transfer receipt</h4><button type="button" className="product-image-button" onClick={() => setPreview(order.paymentReceiptUrl!)} aria-label="View payment receipt"><img src={order.paymentReceiptUrl} alt="Customer payment transfer receipt"/><span>View receipt</span></button></div>}</section><section className="receipt-section"><h3>Items</h3><div className="receipt-items">{order.items.map((itemName, index) => { const product = products.find((candidate) => String(candidate.id) === String(order.itemProductIds[index] ?? '')); const item = { title: itemName, image_url: typeof order.itemImageUrls[index] === 'string' ? order.itemImageUrls[index] : '', product }; const imageUrl = item.image_url || item.product?.image_url || item.product?.image_url; return <div className="receipt-item" key={`${item.title}-${index}`}>{imageUrl && (<img src={imageUrl} alt={item.title || 'Product Image'} className="w-12 h-12 object-cover rounded-md" width={48} height={48} />)} <div><p>{item.title}</p><small>Qty / unit price / subtotal</small></div>{imageUrl && <button type="button" className="product-image-button" onClick={() => setPreview(imageUrl)} aria-label={isArabic ? 'عرض صورة المنتج' : 'View product image'}><Eye size={14}/>{isArabic ? 'عرض الصورة' : 'View image'}</button>}</div> })}</div></section>{order.notes && <section className="receipt-section"><h3>Notes</h3><p>{order.notes}</p></section>}<section className="receipt-summary"><div><span>Subtotal</span><strong>{money(order.subtotal ?? order.total - order.shippingFee)}</strong></div><div><span>Shipping</span><strong>{order.shippingFee ? money(order.shippingFee) : 'Free'}</strong></div>{(order.discountAmount ?? 0) > 0 && <div><span>Discount {order.couponCode ? `(${order.couponCode})` : ''}</span><strong>-{money(order.discountAmount ?? 0)}</strong></div>}<div className="receipt-total"><span>Total</span><strong>{money(order.total)}</strong></div></section><footer className="receipt-footer"><p>Thank you for shopping with Taj Menna</p><p>شكراً لتسوقكم مع تاج منه - شكراً لثقتكم</p></footer><div className="print-actions"><button className="light-button" onClick={() => window.print()}>Print Invoice</button><button className="dark-button full" onClick={onClose}>Close</button></div></article>{preview && <div className="image-lightbox" role="dialog" aria-modal="true" aria-label={preview === order.paymentReceiptUrl ? 'Payment receipt preview' : 'Product image preview'} onClick={() => setPreview(null)}><button type="button" className="image-lightbox-close" onClick={() => setPreview(null)} aria-label="Close image preview"><X size={20}/></button><img src={preview} alt={preview === order.paymentReceiptUrl ? 'Payment transfer receipt' : 'Product image preview'} className="max-w-full max-h-[80vh] object-contain" onClick={event => event.stopPropagation()}/></div>}</div> }
+function OrderDetails({ order, products, money, isArabic, onClose }: { order: Order; products: Product[]; money: (n: number) => string; isArabic: boolean; onClose: () => void }) {
+  const [preview, setPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    document.documentElement.dataset.orderReceipt = 'true'
+    document.body.dataset.orderReceipt = 'true'
+    return () => {
+      delete document.documentElement.dataset.orderReceipt
+      delete document.body.dataset.orderReceipt
+    }
+  }, [])
+
+  return (
+    <div className="overlay order-overlay" onClick={onClose}>
+      <article className="order-details thermal-receipt" role="dialog" aria-modal="true" aria-labelledby="order-details-title" onClick={event => event.stopPropagation()}>
+        <button className="modal-close" onClick={onClose} aria-label="Close order details"><X/></button>
+        <header className="receipt-header">
+          <strong>Taj Menna</strong>
+          <span>{isArabic ? 'تاج منه' : 'Taj Menna'}</span>
+          <small>ORDER RECEIPT</small>
+        </header>
+        <section className="receipt-meta">
+          <div><span>Order</span><strong id="order-details-title">{order.receiptNumber || order.id}</strong></div>
+          <div><span>Date</span><strong>{order.date}</strong></div>
+          <div><span>Status</span><strong>{order.status}</strong></div>
+          <div><span>Channel</span><strong>{order.orderSource === 'pos' ? 'In-store / POS' : 'Online'}</strong></div>
+        </section>
+        <section className="receipt-section">
+          <h3>Customer</h3>
+          <p>{order.customer}</p>
+          <p className="customer-phone-row">
+            {order.phone}{order.email ? ` · ${order.email}` : ''}
+            <a className="admin-whatsapp-link" href={`https://wa.me/${order.phone.replace(/\D/g, '').replace(/^0/, '20')}?text=${encodeURIComponent(isArabic ? `مرحباً ${order.customer}، معك Taj Menna بخصوص طلبك ${order.id}.` : `Hello ${order.customer}, this is Taj Menna regarding order ${order.id}.`)}`} target="_blank" rel="noreferrer" aria-label="Chat with customer on WhatsApp"><MessageCircle size={15}/> WhatsApp</a>
+          </p>
+          <p>{order.city || '—'}</p>
+          <p>{order.address}</p>
+          {getSafeExternalUrl(order.locationUrl) && <a className="admin-link" href={getSafeExternalUrl(order.locationUrl)!} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>}
+        </section>
+        <section className="receipt-section">
+          <h3>Payment</h3>
+          <p>{order.payment || '—'}</p>
+          {order.paymentReceiptUrl && <div className="admin-payment-receipt"><h4>Transfer receipt</h4><button type="button" className="product-image-button" onClick={() => setPreview(order.paymentReceiptUrl!)} aria-label="View payment receipt"><img src={order.paymentReceiptUrl} alt="Customer payment transfer receipt"/><span>View receipt</span></button></div>}
+        </section>
+        <section className="receipt-section">
+          <h3>Items</h3>
+          <div className="receipt-items">
+            {order.items.map((itemName, index) => {
+              const product = products.find(candidate => String(candidate.id) === String(order.itemProductIds[index] ?? ''))
+              const item = {
+                title: itemName,
+                image_url: typeof order.itemImageUrls[index] === 'string' ? order.itemImageUrls[index] : '',
+                product,
+              }
+              const imageUrl = item.image_url || item.product?.image_url
+              return (
+                <div className="receipt-item" key={`${item.title}-${index}`}>
+                  {imageUrl && <img src={imageUrl} alt={item.title || 'Product Image'} className="w-12 h-12 object-cover rounded-md" width={48} height={48}/>}
+                  <div><p>{item.title}</p></div>
+                  {imageUrl && <button type="button" className="product-image-button" onClick={() => setPreview(imageUrl)} aria-label={isArabic ? 'عرض صورة المنتج' : 'View product image'}><Eye size={14}/>{isArabic ? 'عرض الصورة' : 'View image'}</button>}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+        {order.notes && <section className="receipt-section"><h3>Notes</h3><p>{order.notes}</p></section>}
+        <section className="receipt-summary">
+          <div><span>Subtotal</span><strong>{money(order.subtotal ?? order.total - order.shippingFee)}</strong></div>
+          <div><span>Shipping</span><strong>{order.shippingFee ? money(order.shippingFee) : 'Free'}</strong></div>
+          {(order.discountAmount ?? 0) > 0 && <div><span>Discount {order.couponCode ? `(${order.couponCode})` : ''}</span><strong>-{money(order.discountAmount ?? 0)}</strong></div>}
+          {(order.returnedAmount ?? 0) > 0 && <div><span>Returned</span><strong>-{money(order.returnedAmount ?? 0)}</strong></div>}
+          <div className="receipt-total"><span>Total</span><strong>{money(order.total)}</strong></div>
+        </section>
+        <footer className="receipt-footer">
+          <p>Thank you for shopping with Taj Menna</p>
+          <p>شكراً لتسوقكم مع تاج منه - شكراً لثقتكم</p>
+        </footer>
+        <div className="print-actions">
+          <button className="light-button" onClick={() => window.print()}>Print Invoice</button>
+          <button className="dark-button full" onClick={onClose}>Close</button>
+        </div>
+      </article>
+      {preview && <div className="image-lightbox" role="dialog" aria-modal="true" aria-label={preview === order.paymentReceiptUrl ? 'Payment receipt preview' : 'Product image preview'} onClick={() => setPreview(null)}><button type="button" className="image-lightbox-close" onClick={() => setPreview(null)} aria-label="Close image preview"><X size={20}/></button><img src={preview} alt={preview === order.paymentReceiptUrl ? 'Payment transfer receipt' : 'Product image preview'} className="max-w-full max-h-[80vh] object-contain" onClick={event => event.stopPropagation()}/></div>}
+    </div>
+  )
+}

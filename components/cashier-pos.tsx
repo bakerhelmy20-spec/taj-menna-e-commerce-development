@@ -16,6 +16,24 @@ type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] 
 type ReportPeriod = 'day' | 'week' | 'month' | 'year'
 type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number }
 type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; printedAt: Date }
+type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
+type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
+type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number; quantity: number; unit_price: number; subtotal: number }
+type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; items: ReturnItemPayload[] }
+const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
+  const merchandiseTotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+  const orderSubtotal = Number(order.subtotal_amount) || merchandiseTotal
+  const shippingFee = Math.max(0, Number(order.shipping_fee) || 0)
+  const discountAmount = Math.max(0, Number(order.discount_amount) || 0)
+  const merchandiseDiscount = Math.min(orderSubtotal, Math.max(0, discountAmount - shippingFee))
+  const refundableMerchandiseTotal = Math.min(merchandiseTotal, Math.max(0, orderSubtotal - merchandiseDiscount))
+  const selectedGrossTotal = lines.reduce((sum, line) => sum + line.unitPrice * (quantities[line.id] ?? 0), 0)
+  const calculatedRefund = merchandiseTotal > 0
+    ? Math.round(selectedGrossTotal * (refundableMerchandiseTotal / merchandiseTotal) * 100) / 100
+    : 0
+  const orderTotal = Number(order.total_amount)
+  return Math.min(calculatedRefund, Number.isFinite(orderTotal) ? Math.max(0, orderTotal) : calculatedRefund)
+}
 const reportPeriods: Array<{ id: ReportPeriod; label: string; range: string }> = [
   { id: 'day', label: 'مبيعات اليوم', range: 'اليوم' },
   { id: 'week', label: 'مبيعات الأسبوع', range: 'هذا الأسبوع' },
@@ -121,6 +139,149 @@ const isPendingStockReconciliation = (value: unknown): value is PendingStockReco
       Number.isSafeInteger(stockLine.stock)
   })
 }
+const isMissingReceiptNumberColumn = (failure: unknown) =>
+  /receipt_number/i.test(describeCashierError(failure)) &&
+  /column|schema cache|does not exist|could not find/i.test(describeCashierError(failure))
+const isMissingOrderItemColorColumn = (failure: unknown) =>
+  /\bcolor\b/i.test(describeCashierError(failure)) &&
+  /column|schema cache|does not exist|could not find/i.test(describeCashierError(failure))
+
+async function loadReturnableOrderLines(orderId: string): Promise<ReturnableOrderLine[]> {
+  if (!supabase) throw new Error('The database connection is unavailable.')
+
+  let { data: itemData, error: itemError } = await supabase
+    .from('order_items')
+    .select('id,product_id,quantity,unit_price,color')
+    .eq('order_id', orderId)
+    .order('id', { ascending: true })
+  if (itemError && isMissingOrderItemColorColumn(itemError)) {
+    const legacyResult = await supabase
+      .from('order_items')
+      .select('id,product_id,quantity,unit_price')
+      .eq('order_id', orderId)
+      .order('id', { ascending: true })
+    itemData = legacyResult.data
+    itemError = legacyResult.error
+  }
+  if (itemError) throw new Error(`Could not load the saved order items: ${describeCashierError(itemError)}`)
+
+  const itemRows = (itemData ?? []) as Array<{ id: unknown; product_id: unknown; quantity: unknown; unit_price: unknown; color: unknown }>
+  const purchasedItems = itemRows.map(row => ({
+    id: Number(row.id),
+    productId: Number(row.product_id),
+    quantity: Number(row.quantity),
+    unitPrice: Number(row.unit_price),
+    color: typeof row.color === 'string' ? row.color : '',
+  }))
+  if (!purchasedItems.length) throw new Error('This order has no saved items to return.')
+  const invalidItem = purchasedItems.find(item =>
+    !Number.isSafeInteger(item.id) || item.id <= 0 ||
+    !Number.isSafeInteger(item.productId) || item.productId <= 0 ||
+    !Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
+    !Number.isFinite(item.unitPrice) || item.unitPrice < 0,
+  )
+  if (invalidItem) throw new Error('This order contains invalid item IDs, quantities, or prices; contact an administrator before recording a return.')
+
+  const { data: returnData, error: returnError } = await supabase
+    .from('order_returns')
+    .select('id,return_number')
+    .eq('order_id', orderId)
+  if (returnError) throw new Error(`Could not verify previous returns: ${describeCashierError(returnError)}`)
+
+  const returnRows = (returnData ?? []) as Array<{ id: unknown }>
+  const returnIds = returnRows.map(row => String(row.id)).filter(Boolean)
+  if (!returnIds.length) return purchasedItems.map(item => ({ ...item, remainingQuantity: item.quantity }))
+
+  const { data: returnItemData, error: returnItemError } = await supabase
+    .from('order_return_items')
+    .select('return_id,product_id,order_item_id,quantity')
+    .in('return_id', returnIds)
+  if (returnItemError) throw new Error(`Could not verify returned quantities: ${describeCashierError(returnItemError)}`)
+
+  const returnedItemRows = (returnItemData ?? []) as Array<{ return_id: unknown; product_id: unknown; order_item_id: unknown; quantity: unknown }>
+  const returnedRows = returnedItemRows.map(row => ({
+    returnId: String(row.return_id),
+    productId: Number(row.product_id),
+    orderItemId: row.order_item_id === null ? null : Number(row.order_item_id),
+    quantity: Number(row.quantity),
+  }))
+  const itemCountByReturn = new Map<string, number>()
+  for (const row of returnedRows) itemCountByReturn.set(row.returnId, (itemCountByReturn.get(row.returnId) ?? 0) + 1)
+  const incompleteReturn = returnIds.find(id => !itemCountByReturn.has(id))
+  if (incompleteReturn) throw new Error('An earlier return record has no saved line items. Do not create another return for this order; ask an administrator to review it.')
+
+  const returnedByOrderItem = new Map<number, number>()
+  const legacyReturnedByProduct = new Map<number, number>()
+  const purchasedById = new Map<number, typeof purchasedItems[number]>(purchasedItems.map(item => [item.id, item]))
+  for (const row of returnedRows) {
+    if (!Number.isSafeInteger(row.productId) || row.productId <= 0 || !Number.isSafeInteger(row.quantity) || row.quantity <= 0) {
+      throw new Error('Previous return history contains an invalid product ID or quantity; contact an administrator.')
+    }
+    if (row.orderItemId !== null && Number.isSafeInteger(row.orderItemId)) {
+      const purchasedItem = purchasedById.get(row.orderItemId)
+      if (purchasedItem && purchasedItem.productId === row.productId) {
+        returnedByOrderItem.set(row.orderItemId, (returnedByOrderItem.get(row.orderItemId) ?? 0) + row.quantity)
+        continue
+      }
+    }
+    legacyReturnedByProduct.set(row.productId, (legacyReturnedByProduct.get(row.productId) ?? 0) + row.quantity)
+  }
+
+  const remaining = purchasedItems.map(item => ({
+    ...item,
+    remainingQuantity: item.quantity - (returnedByOrderItem.get(item.id) ?? 0),
+  }))
+  if (remaining.some(item => item.remainingQuantity < 0)) {
+    throw new Error('Previous returns exceed an item’s purchased quantity. Do not record another return until the order history is reviewed.')
+  }
+  for (const [productId, returnedQuantity] of legacyReturnedByProduct) {
+    let unallocated = returnedQuantity
+    for (const item of remaining.filter(candidate => candidate.productId === productId)) {
+      const applied = Math.min(item.remainingQuantity, unallocated)
+      item.remainingQuantity -= applied
+      unallocated -= applied
+      if (!unallocated) break
+    }
+    if (unallocated > 0) throw new Error('Previous return history exceeds the purchased quantity for a product. Contact an administrator before continuing.')
+  }
+  return remaining
+}
+
+async function incrementReturnedProductStock(productId: number, quantity: number) {
+  if (!supabase) throw new Error('The database connection is unavailable.')
+  let expectedStock: number | null = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (expectedStock === null) {
+      const { data, error } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
+      if (error) throw new Error(describeCashierError(error))
+      if (!data) throw new Error('The product no longer exists or is not available to this cashier.')
+      expectedStock = Number(data.stock)
+    }
+    const nextStock = expectedStock + quantity
+    if (!Number.isSafeInteger(expectedStock) || expectedStock < 0 || !Number.isSafeInteger(nextStock)) {
+      throw new Error('The product stock value is invalid or too large to update safely.')
+    }
+    const { data: updated, error: updateError } = await supabase
+      .from('products')
+      .update({ stock: nextStock })
+      .eq('id', productId)
+      .eq('stock', expectedStock)
+      .select('stock')
+      .maybeSingle()
+    if (updateError) throw new Error(describeCashierError(updateError))
+    if (updated) return Number(updated.stock)
+
+    const { data: latest, error: latestError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
+    if (latestError) throw new Error(describeCashierError(latestError))
+    if (!latest) throw new Error('The product no longer exists or is not available to this cashier.')
+    const latestStock = Number(latest.stock)
+    if (!Number.isSafeInteger(latestStock) || latestStock < 0) throw new Error('The latest product stock value is invalid.')
+    if (latestStock === expectedStock) throw new Error('The database did not confirm the stock update. Do not resubmit this return; ask an administrator to verify inventory.')
+    expectedStock = latestStock
+  }
+  throw new Error('Product stock kept changing during the return. The return is saved, but inventory needs administrator review.')
+}
+
 function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
   return (
     <div className="overlay sales-report-overlay" onClick={onClose}>
@@ -266,6 +427,444 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
     </div>
   )
 }
+
+function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
+  user: StaffUser
+  products: PosProduct[]
+  onClose: () => void
+  onStockUpdated: (productId: number, stock: number) => void
+}) {
+  const [search, setSearch] = useState('')
+  const [orders, setOrders] = useState<ReturnOrder[]>([])
+  const [selectedOrder, setSelectedOrder] = useState<ReturnOrder | null>(null)
+  const [lines, setLines] = useState<ReturnableOrderLine[]>([])
+  const [quantities, setQuantities] = useState<Record<number, number>>({})
+  const [refundMethod, setRefundMethod] = useState<string>('Cash')
+  const [reason, setReason] = useState('')
+  const [restock, setRestock] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [attemptLocked, setAttemptLocked] = useState(false)
+  const [error, setError] = useState('')
+  const [outcome, setOutcome] = useState<{ returnNumber: string; restockErrors: string[] } | null>(null)
+  const attemptRef = useRef<ReturnAttempt | null>(null)
+  const submissionGuardRef = useRef(false)
+  const productNames = useMemo(() => new Map(products.map(product => [product.id, product.name])), [products])
+
+  const close = () => {
+    if (!busy && !submissionGuardRef.current) onClose()
+  }
+  const searchOrders = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (loading || busy || attemptLocked) return
+    const raw = search.trim()
+    const normalized = raw.replace(/^#/, '')
+    if (!normalized) {
+      setError('Enter an order or receipt number to search.')
+      return
+    }
+    if (!supabase) {
+      setError('The database connection is unavailable.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    setOrders([])
+    setSelectedOrder(null)
+    setLines([])
+    setQuantities({})
+    try {
+      const columns = 'id,order_number,receipt_number,customer_name,created_at,status,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method'
+      const legacyColumns = 'id,order_number,customer_name,created_at,status,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method'
+      const matches: ReturnOrder[] = []
+      const receiptResult = await supabase.from('orders').select(columns).eq('receipt_number', normalized).limit(10)
+      if (receiptResult.error && !isMissingReceiptNumberColumn(receiptResult.error)) {
+        throw new Error(`Could not search receipt numbers: ${describeCashierError(receiptResult.error)}`)
+      }
+      if (!receiptResult.error) {
+        for (const value of receiptResult.data ?? []) {
+          const row = value as unknown as Record<string, unknown>
+          if (typeof row.id === 'string' && typeof row.order_number === 'string') {
+            matches.push({
+              id: row.id,
+              order_number: row.order_number,
+              receipt_number: typeof row.receipt_number === 'string' ? row.receipt_number : null,
+              customer_name: typeof row.customer_name === 'string' ? row.customer_name : null,
+              created_at: String(row.created_at ?? ''),
+              status: String(row.status ?? ''),
+              subtotal_amount: Number(row.subtotal_amount ?? 0),
+              shipping_fee: Number(row.shipping_fee ?? 0),
+              discount_amount: Number(row.discount_amount ?? 0),
+              total_amount: Number(row.total_amount ?? 0),
+              payment_method: String(row.payment_method ?? ''),
+            })
+          }
+        }
+      }
+
+      const orderCandidates = [...new Set([raw, raw.startsWith('#') ? raw : `#${normalized}`])]
+      for (const candidate of orderCandidates) {
+        const result = await supabase.from('orders').select(receiptResult.error ? legacyColumns : columns).eq('order_number', candidate).limit(10)
+        if (result.error) throw new Error(`Could not search order numbers: ${describeCashierError(result.error)}`)
+        for (const value of result.data ?? []) {
+          const row = value as unknown as Record<string, unknown>
+          if (typeof row.id === 'string' && typeof row.order_number === 'string') {
+            matches.push({
+              id: row.id,
+              order_number: row.order_number,
+              receipt_number: typeof row.receipt_number === 'string' ? row.receipt_number : null,
+              customer_name: typeof row.customer_name === 'string' ? row.customer_name : null,
+              created_at: String(row.created_at ?? ''),
+              status: String(row.status ?? ''),
+              subtotal_amount: Number(row.subtotal_amount ?? 0),
+              shipping_fee: Number(row.shipping_fee ?? 0),
+              discount_amount: Number(row.discount_amount ?? 0),
+              total_amount: Number(row.total_amount ?? 0),
+              payment_method: String(row.payment_method ?? ''),
+            })
+          }
+        }
+      }
+      const uniqueMatches = [...new Map(matches.map(order => [order.id, order])).values()]
+      setOrders(uniqueMatches)
+      if (!uniqueMatches.length) setError('No saved order matches that exact order or receipt number.')
+    } catch (searchFailure) {
+      setError(`Could not search saved orders: ${describeCashierError(searchFailure)}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const selectOrder = async (order: ReturnOrder) => {
+    if (loading || busy || attemptLocked) return
+    setLoading(true)
+    setError('')
+    setSelectedOrder(order)
+    setLines([])
+    setQuantities({})
+    setOutcome(null)
+    try {
+      if (['cancelled', 'canceled', 'void', 'voided'].includes(order.status.toLowerCase())) {
+        throw new Error('Cancelled or voided orders cannot be returned.')
+      }
+      const returnableLines = await loadReturnableOrderLines(order.id)
+      setLines(returnableLines)
+      setQuantities({})
+    } catch (loadFailure) {
+      setError(describeCashierError(loadFailure))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const changeQuantity = (line: ReturnableOrderLine, value: string) => {
+    const requested = value === '' ? 0 : Number(value)
+    if (!Number.isFinite(requested)) return
+    const quantity = Math.min(line.remainingQuantity, Math.max(0, Math.trunc(requested)))
+    setQuantities(current => ({ ...current, [line.id]: quantity }))
+  }
+  const selectedLines = lines.filter(line => (quantities[line.id] ?? 0) > 0)
+  const refundAmount = selectedOrder ? calculateReturnRefund(selectedOrder, lines, quantities) : 0
+
+  const submitReturn = async () => {
+    if (loading || busy || submissionGuardRef.current || outcome) return
+    if (!supabase || !selectedOrder) {
+      setError('Select a saved order before recording a return.')
+      return
+    }
+    if (!selectedLines.length) {
+      setError('Select at least one item and quantity to return.')
+      return
+    }
+    if (!paymentMethods.some(method => method === refundMethod)) {
+      setError('Select a supported refund method.')
+      return
+    }
+    submissionGuardRef.current = true
+    if (!attemptRef.current) {
+      setBusy(true)
+      setError('')
+      try {
+        const latestLines = await loadReturnableOrderLines(selectedOrder.id)
+        const latestById = new Map(latestLines.map(line => [line.id, line]))
+        const unavailable = selectedLines.find(line => (quantities[line.id] ?? 0) > (latestById.get(line.id)?.remainingQuantity ?? 0))
+        if (unavailable) {
+          setLines(latestLines)
+          setQuantities(current => Object.fromEntries(Object.entries(current).map(([id, quantity]) => {
+            const latest = latestById.get(Number(id))
+            return [id, Math.min(quantity, latest?.remainingQuantity ?? 0)]
+          })))
+          throw new Error(`${productNames.get(unavailable.productId) ?? `Product ${unavailable.productId}`} has fewer returnable units now. Review the refreshed quantities and try again.`)
+        }
+        const calculatedRefund = calculateReturnRefund(selectedOrder, latestLines, quantities)
+        if (!Number.isFinite(calculatedRefund) || calculatedRefund > 9_999_999_999.99) {
+          throw new Error('The calculated refund exceeds the supported amount for a return record.')
+        }
+        const attemptId = crypto.randomUUID()
+        const returnNumber = `RET-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${attemptId.slice(0, 8).toUpperCase()}`
+        const returnItems = latestLines.filter(line => (quantities[line.id] ?? 0) > 0).map(line => {
+          const quantity = quantities[line.id] ?? 0
+          const subtotal = Math.round(line.unitPrice * quantity * 100) / 100
+          if (!Number.isFinite(subtotal) || subtotal > 9_999_999_999.99) {
+            throw new Error('A returned item subtotal exceeds the supported amount for this return record.')
+          }
+          return {
+            id: crypto.randomUUID(),
+            return_id: attemptId,
+            product_id: line.productId,
+            order_item_id: line.id,
+            quantity,
+            unit_price: Math.round(line.unitPrice * 100) / 100,
+            subtotal,
+          }
+        })
+        attemptRef.current = {
+          id: attemptId,
+          returnNumber,
+          orderId: selectedOrder.id,
+          refundAmount: calculatedRefund,
+          refundMethod,
+          reason: reason.trim() || null,
+          restock,
+          items: returnItems,
+        }
+        setAttemptLocked(true)
+      } catch (validationFailure) {
+        setError(`Could not confirm the latest returnable quantities: ${describeCashierError(validationFailure)}`)
+        setBusy(false)
+        submissionGuardRef.current = false
+        return
+      }
+      setBusy(false)
+    }
+
+    const attempt = attemptRef.current
+    if (!attempt) {
+      setBusy(false)
+      submissionGuardRef.current = false
+      return
+    }
+    setBusy(true)
+    setError('')
+    let headerSaved = false
+    let itemsSaved = false
+    try {
+      const readHeader = () => supabase.from('order_returns')
+        .select('id,order_id,return_number')
+        .eq('id', attempt.id)
+        .maybeSingle()
+      let { data: header, error: headerReadError } = await readHeader()
+      if (headerReadError) throw new Error(`Could not check the return record: ${describeCashierError(headerReadError)}`)
+      if (!header) {
+        const { data: insertedHeader, error: insertHeaderError } = await supabase.from('order_returns')
+          .insert({
+            id: attempt.id,
+            return_number: attempt.returnNumber,
+            order_id: attempt.orderId,
+            refund_amount: attempt.refundAmount,
+            refund_method: attempt.refundMethod,
+            reason: attempt.reason,
+            restock_items: attempt.restock,
+            created_by: user.email ?? user.id,
+          })
+          .select('id,order_id,return_number')
+          .single()
+        if (insertHeaderError) {
+          const recovered = await readHeader()
+          if (recovered.error) throw new Error(`The return record could not be confirmed after a save error: ${describeCashierError(insertHeaderError)} · ${describeCashierError(recovered.error)}`)
+          if (!recovered.data) throw new Error(`Could not save the return record: ${describeCashierError(insertHeaderError)}`)
+          header = recovered.data
+        } else {
+          header = insertedHeader
+        }
+      }
+      if (!header || header.order_id !== attempt.orderId || header.return_number !== attempt.returnNumber) {
+        throw new Error('The saved return ID belongs to a different return. Stop and ask an administrator to review it.')
+      }
+      headerSaved = true
+
+      const readReturnItems = () => supabase.from('order_return_items')
+        .select('id,product_id,order_item_id,quantity,unit_price,subtotal')
+        .eq('return_id', attempt.id)
+      const matchesAttemptItems = (rows: Array<Record<string, unknown>>) => {
+        if (rows.length !== attempt.items.length) return false
+        const rowsById = new Map(rows.map(row => [String(row.id), row]))
+        return attempt.items.every(item => {
+          const row = rowsById.get(item.id)
+          return row &&
+            Number(row.product_id) === item.product_id &&
+            Number(row.order_item_id) === item.order_item_id &&
+            Number(row.quantity) === item.quantity &&
+            Math.round(Number(row.unit_price) * 100) === Math.round(item.unit_price * 100) &&
+            Math.round(Number(row.subtotal) * 100) === Math.round(item.subtotal * 100)
+        })
+      }
+      let { data: savedItems, error: savedItemsReadError } = await readReturnItems()
+      if (savedItemsReadError) throw new Error(`Could not verify return line items: ${describeCashierError(savedItemsReadError)}`)
+      if (!(savedItems ?? []).length) {
+        const { error: insertItemsError } = await supabase.from('order_return_items').insert(attempt.items)
+        if (insertItemsError) {
+          const recovered = await readReturnItems()
+          if (recovered.error) throw new Error(`Return ${attempt.returnNumber} was saved, but its items could not be confirmed: ${describeCashierError(insertItemsError)} · ${describeCashierError(recovered.error)}`)
+          savedItems = recovered.data
+          if (!(savedItems ?? []).length) throw new Error(`Return ${attempt.returnNumber} was saved, but no item rows were confirmed: ${describeCashierError(insertItemsError)}`)
+        } else {
+          savedItems = attempt.items
+        }
+      }
+      if (!matchesAttemptItems((savedItems ?? []) as Array<Record<string, unknown>>)) {
+        throw new Error(`Return ${attempt.returnNumber} has different or incomplete saved items. No stock was changed; ask an administrator to review it.`)
+      }
+      itemsSaved = true
+
+      const restockErrors: string[] = []
+      if (attempt.restock) {
+        const restockByProduct = new Map<number, { quantity: number; name: string }>()
+        for (const item of attempt.items) {
+          const current = restockByProduct.get(item.product_id)
+          restockByProduct.set(item.product_id, {
+            quantity: (current?.quantity ?? 0) + item.quantity,
+            name: productNames.get(item.product_id) ?? `Product ${item.product_id}`,
+          })
+        }
+        for (const [productId, item] of restockByProduct) {
+          try {
+            const stock = await incrementReturnedProductStock(productId, item.quantity)
+            onStockUpdated(productId, stock)
+          } catch (restockFailure) {
+            const detail = describeCashierError(restockFailure)
+            console.error(`[cashier-pos] Return ${attempt.returnNumber} stock update failed for product ${productId}:`, restockFailure)
+            restockErrors.push(`${item.name}: ${detail}`)
+          }
+        }
+      }
+      setOutcome({ returnNumber: attempt.returnNumber, restockErrors })
+      if (restockErrors.length) {
+        toast.error(`Return ${attempt.returnNumber} is saved, but some inventory could not be restocked. Do not submit the return again.`, { position: 'top-center' })
+      } else {
+        toast.success(`Return ${attempt.returnNumber} recorded successfully.`, { position: 'top-center' })
+      }
+    } catch (saveFailure) {
+      const detail = describeCashierError(saveFailure)
+      const message = attempt
+        ? `Return ${attempt.returnNumber} could not be fully confirmed${headerSaved ? itemsSaved ? '; the return and items are saved' : '; its header may already be saved' : ''}. Retry only this same return attempt; do not start a duplicate. ${detail}`
+        : `Return could not be recorded: ${detail}`
+      console.error('[cashier-pos] Return submission failed:', saveFailure)
+      setError(message)
+      toast.error(message, { position: 'top-center' })
+    } finally {
+      setBusy(false)
+      submissionGuardRef.current = false
+    }
+  }
+
+  return (
+    <div className="overlay cashier-return-overlay" onClick={close}>
+      <section className="cashier-return-modal" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="cashier-return-title" onClick={event => event.stopPropagation()}>
+        <header className="cashier-return-header">
+          <div>
+            <span className="eyebrow">TAJ MENNA / RETURNS</span>
+            <h2 id="cashier-return-title">تسجيل مرتجع / Returns</h2>
+            <p>ابحث عن طلب محفوظ، ثم اختر الأصناف والكميات المراد إرجاعها.</p>
+          </div>
+          <button type="button" className="modal-close" onClick={close} disabled={busy} aria-label="إغلاق"><X size={18}/></button>
+        </header>
+
+        <form className="cashier-return-search" onSubmit={event => void searchOrders(event)}>
+          <label htmlFor="cashier-return-order-search">رقم الطلب أو الإيصال</label>
+          <div>
+            <input id="cashier-return-order-search" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="مثال: POS-20261206-ABC123" disabled={loading || busy || attemptLocked}/>
+            <button type="submit" className="dark-button" disabled={loading || busy || attemptLocked}>
+              {loading ? <LoaderCircle className="receipt-upload-spinner" size={16}/> : <Search size={16}/>}
+              بحث
+            </button>
+          </div>
+        </form>
+
+        {orders.length > 0 && !selectedOrder && (
+          <div className="cashier-return-order-results" aria-label="نتائج البحث">
+            {orders.map(order => (
+              <button type="button" key={order.id} onClick={() => void selectOrder(order)} disabled={loading || attemptLocked}>
+                <strong>{order.receipt_number || order.order_number}</strong>
+                <span>{order.customer_name || '—'} · {order.status || '—'}</span>
+                <small>{new Date(order.created_at).toLocaleString('ar-EG')} · {money(Number(order.total_amount || 0))}</small>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedOrder && (
+          <div className="cashier-return-order">
+            <div className="cashier-return-order-heading">
+              <div><strong>{selectedOrder.receipt_number || selectedOrder.order_number}</strong><span>{selectedOrder.customer_name || '—'} · {selectedOrder.status || '—'}</span></div>
+              {!attemptLocked && <button type="button" className="light-button" onClick={() => { setSelectedOrder(null); setLines([]); setQuantities({}); setError('') }}>اختيار طلب آخر</button>}
+            </div>
+            {lines.length > 0 && (
+              <>
+                <div className="cashier-return-line-actions">
+                  <button type="button" className="light-button" onClick={() => setQuantities(Object.fromEntries(lines.filter(line => line.remainingQuantity > 0).map(line => [line.id, line.remainingQuantity])))} disabled={loading || busy || attemptLocked}>إرجاع كل الكميات المتبقية</button>
+                  <button type="button" className="light-button" onClick={() => setQuantities({})} disabled={loading || busy || attemptLocked}>مسح التحديد</button>
+                </div>
+                <div className="cashier-return-lines">
+                  {lines.map(line => {
+                    const quantity = quantities[line.id] ?? 0
+                    const productName = productNames.get(line.productId) ?? `Product ${line.productId}`
+                    const name = line.color ? `${productName} · ${line.color}` : productName
+                    return (
+                      <div className="cashier-return-line" key={line.id}>
+                        <div><strong>{name}</strong><span>{money(line.unitPrice)} · تم إرجاع {line.quantity - line.remainingQuantity} من {line.quantity}</span></div>
+                        <label>الكمية
+                          <input type="number" min={0} max={line.remainingQuantity} step={1} value={quantity} onChange={event => changeQuantity(line, event.target.value)} disabled={loading || busy || attemptLocked || line.remainingQuantity === 0} aria-label={`كمية الإرجاع: ${name}`}/>
+                        </label>
+                      </div>
+                    )
+                  })}
+                </div>
+                {selectedLines.length > 0 && (
+                  <div className="cashier-return-fields">
+                    <label>طريقة رد المبلغ
+                      <select value={refundMethod} onChange={event => setRefundMethod(event.target.value)} disabled={loading || busy || attemptLocked}>
+                        {paymentMethods.map(method => <option key={method} value={method}>{method}</option>)}
+                      </select>
+                    </label>
+                    <label>السبب (اختياري)
+                      <textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={500} rows={2} disabled={loading || busy || attemptLocked}/>
+                    </label>
+                    <label className="cashier-return-restock">
+                      <input type="checkbox" checked={restock} onChange={event => setRestock(event.target.checked)} disabled={loading || busy || attemptLocked}/>
+                      إعادة الأصناف إلى المخزون
+                    </label>
+                    <div className="cashier-return-total"><span>إجمالي المبلغ المسترد</span><strong>{money(refundAmount)}</strong></div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {error && <p className="cashier-return-error" role="alert">{error}</p>}
+        {outcome && (
+          <div className={`cashier-return-result${outcome.restockErrors.length ? ' has-errors' : ''}`} role={outcome.restockErrors.length ? 'alert' : 'status'}>
+            <strong>تم تسجيل المرتجع {outcome.returnNumber}</strong>
+            {outcome.restockErrors.length > 0 && <p>تعذر تأكيد إعادة بعض الأصناف للمخزون. لا تسجل المرتجع مرة أخرى؛ اطلب مراجعة المخزون من المسؤول.</p>}
+            {outcome.restockErrors.map(item => <small key={item}>{item}</small>)}
+          </div>
+        )}
+        <footer className="cashier-return-footer">
+          {outcome
+            ? <button type="button" className="dark-button" onClick={close}>إغلاق</button>
+            : <>
+              <button type="button" className="dark-button" onClick={() => void submitReturn()} disabled={loading || busy || !selectedOrder || !selectedLines.length}>
+                {busy ? <LoaderCircle className="receipt-upload-spinner" size={16}/> : null}
+                {attemptLocked ? 'إعادة المحاولة الآمنة' : 'تسجيل المرتجع'}
+              </button>
+              <button type="button" className="light-button" onClick={close} disabled={busy}>إغلاق</button>
+            </>}
+        </footer>
+      </section>
+    </div>
+  )
+}
 function isImgBBReceiptUrl(value: string) { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'ibb.co' || url.hostname.endsWith('.ibb.co') || url.hostname === 'imgbb.com' || url.hostname.endsWith('.imgbb.com')) } catch { return false } }
 
 type DetectedBarcode = { rawValue: string }
@@ -346,6 +945,7 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
   const [posProducts, setPosProducts] = useState(products)
+  const [returnsOpen, setReturnsOpen] = useState(false)
   const [pendingStock, setPendingStock] = useState<PendingStockReconciliation | null>(null)
   const [stockRefreshLoading, setStockRefreshLoading] = useState(false)
   const [stockRecoveryBlocked, setStockRecoveryBlocked] = useState(false)
@@ -476,8 +1076,8 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     return () => { delete document.body.dataset.cashierReceipt }
   }, [receipt])
   useEffect(() => {
-    if (!receipt && !cameraOpen) scanInputRef.current?.focus()
-  }, [receipt, cameraOpen])
+    if (!receipt && !cameraOpen && !returnsOpen) scanInputRef.current?.focus()
+  }, [receipt, cameraOpen, returnsOpen])
   const categories = useMemo(() => ['All', ...new Set(posProducts.map(product => product.category).filter(Boolean))], [posProducts])
   const visible = posProducts.filter(product => product.stock > 0 && (category === 'All' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
   const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0)
@@ -822,8 +1422,10 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       </article>
       <div className="cashier-receipt-actions">
         <button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button>
+        <button type="button" className="light-button" onClick={() => setReturnsOpen(true)}>تسجيل مرتجع / Returns</button>
         <button className="light-button" onClick={() => setReceipt(null)}><ShoppingCart size={16}/> New sale</button>
       </div>
+      {returnsOpen && <CashierReturnsModal user={user} products={posProducts} onClose={() => setReturnsOpen(false)} onStockUpdated={updateLocalStock}/>}
     </section>
   )
   return (
@@ -834,7 +1436,10 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <h1>Point of sale</h1>
           <p>{user.email}</p>
         </div>
-        <button className="store-link" onClick={onSignOut} disabled={busy}>Sign out</button>
+        <div className="cashier-header-actions">
+          <button type="button" className="cashier-return-launcher" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>تسجيل مرتجع / Returns</button>
+          <button className="store-link" onClick={onSignOut} disabled={busy}>Sign out</button>
+        </div>
       </header>
       {pendingStock && (
         <section className="cashier-stock-reconciliation" role="alert">
@@ -926,6 +1531,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         </div>
       </div>
       {cameraOpen && <BarcodeCamera stream={cameraStream} error={cameraError} onRetry={requestCamera} onScan={barcode => { scanBarcode(barcode); closeCamera() }} onClose={closeCamera}/>}
+      {returnsOpen && <CashierReturnsModal user={user} products={posProducts} onClose={() => setReturnsOpen(false)} onStockUpdated={updateLocalStock}/>}
     </section>
   )
 }

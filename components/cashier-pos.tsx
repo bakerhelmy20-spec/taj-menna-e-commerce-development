@@ -299,37 +299,18 @@ async function loadReturnableOrderLines(orderId: string): Promise<ReturnableOrde
 
 async function incrementReturnedProductStock(productId: number, quantity: number) {
   if (!supabase) throw new Error('The database connection is unavailable.')
-  let expectedStock: number | null = null
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (expectedStock === null) {
-      const { data, error } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
-      if (error) throw new Error(describeCashierError(error))
-      if (!data) throw new Error('The product no longer exists or is not available to this cashier.')
-      expectedStock = Number(data.stock)
-    }
-    const nextStock = expectedStock + quantity
-    if (!Number.isSafeInteger(expectedStock) || expectedStock < 0 || !Number.isSafeInteger(nextStock)) {
-      throw new Error('The product stock value is invalid or too large to update safely.')
-    }
-    const { data: updated, error: updateError } = await supabase
-      .from('products')
-      .update({ stock: nextStock })
-      .eq('id', productId)
-      .eq('stock', expectedStock)
-      .select('stock')
-      .maybeSingle()
-    if (updateError) throw new Error(describeCashierError(updateError))
-    if (updated) return Number(updated.stock)
+  const { error } = await supabase.rpc('increment_product_stock', {
+    p_product_id: productId,
+    p_quantity: quantity,
+  })
+  if (error) throw new Error(describeCashierError(error))
 
-    const { data: latest, error: latestError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
-    if (latestError) throw new Error(describeCashierError(latestError))
-    if (!latest) throw new Error('The product no longer exists or is not available to this cashier.')
-    const latestStock = Number(latest.stock)
-    if (!Number.isSafeInteger(latestStock) || latestStock < 0) throw new Error('The latest product stock value is invalid.')
-    if (latestStock === expectedStock) throw new Error('The database did not confirm the stock update. Do not resubmit this return; ask an administrator to verify inventory.')
-    expectedStock = latestStock
-  }
-  throw new Error('Product stock kept changing during the return. The return is saved, but inventory needs administrator review.')
+  const { data, error: stockReadError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
+  if (stockReadError) throw new Error(describeCashierError(stockReadError))
+  if (!data) throw new Error('The product no longer exists or is not available to this cashier.')
+  const stock = Number(data.stock)
+  if (!Number.isSafeInteger(stock) || stock < 0) throw new Error('The updated product stock value is invalid.')
+  return stock
 }
 
 function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
@@ -972,22 +953,23 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
 
       const restockErrors: string[] = []
       if (attempt.restock) {
-        const restockByProduct = new Map<number, { quantity: number; name: string }>()
         for (const item of attempt.items) {
-          const current = restockByProduct.get(item.product_id)
-          restockByProduct.set(item.product_id, {
-            quantity: (current?.quantity ?? 0) + item.quantity,
-            name: productNames.get(item.product_id) ?? `Product ${item.product_id}`,
-          })
-        }
-        for (const [productId, item] of restockByProduct) {
+          const productId = Number(item.product_id)
+          const quantity = Number(item.quantity)
+          const productName = Number.isSafeInteger(productId) && productId > 0
+            ? productNames.get(productId) ?? `Product ${productId}`
+            : 'Returned item'
+          if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(quantity) || quantity <= 0) {
+            restockErrors.push(`${productName}: invalid product ID or return quantity; inventory was not updated.`)
+            continue
+          }
           try {
-            const stock = await incrementReturnedProductStock(productId, item.quantity)
+            const stock = await incrementReturnedProductStock(productId, quantity)
             onStockUpdated(productId, stock)
           } catch (restockFailure) {
             const detail = describeCashierError(restockFailure)
             console.error(`[cashier-pos] Return ${attempt.returnNumber} stock update failed for product ${productId}:`, restockFailure)
-            restockErrors.push(`${item.name}: ${detail}`)
+            restockErrors.push(`${productName}: ${detail}`)
           }
         }
       }

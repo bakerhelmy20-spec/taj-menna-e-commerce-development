@@ -1428,8 +1428,12 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   }
   useEffect(() => {
     if (!receipt) return
+    document.documentElement.dataset.cashierReceipt = 'true'
     document.body.dataset.cashierReceipt = 'true'
-    return () => { delete document.body.dataset.cashierReceipt }
+    return () => {
+      delete document.documentElement.dataset.cashierReceipt
+      delete document.body.dataset.cashierReceipt
+    }
   }, [receipt])
   useEffect(() => {
     if (!receipt && !cameraOpen && !returnsOpen) scanInputRef.current?.focus()

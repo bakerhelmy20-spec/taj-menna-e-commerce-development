@@ -1598,7 +1598,7 @@ footer .brand-logo {
 .cashier-receipt-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding-bottom:.75rem;margin-bottom:.5rem;border-bottom:1px dashed var(--line);font-size:.75rem}.cashier-receipt-meta>div{display:grid;gap:.2rem;min-width:0}.cashier-receipt-meta span{color:var(--muted);font-size:.68rem;text-transform:uppercase}.cashier-receipt-meta strong{font-size:.75rem;overflow-wrap:anywhere}.cashier-receipt-subtotal{display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;font-size:.8rem}.cashier-receipt-payment,.cashier-receipt-notes{font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
 .product-save-button{position:relative;display:inline-flex;justify-content:center;min-width:158px;min-height:48px;overflow:hidden}.product-save-button-content{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.product-save-spinner{animation:product-save-spin .8s linear infinite}.product-save-progress{position:absolute;right:0;bottom:0;left:0;height:2px;background:rgba(255,255,255,.2)}.product-save-progress span{display:block;height:100%;background:#f7ded1;transition:width .25s ease}@keyframes product-save-spin{to{transform:rotate(360deg)}}
 
-@page thermal-receipt-page{size:80mm auto;margin:3mm}
+@page thermal-receipt-page{size:auto;margin:3mm}
 @media print{
   html[data-barcode-print],
   body[data-barcode-print]{
@@ -1609,18 +1609,46 @@ footer .brand-logo {
   }
 
   html[data-order-receipt],
-  body[data-order-receipt]{
-    width:80mm!important;
+  body[data-order-receipt],
+  html[data-cashier-receipt],
+  body[data-cashier-receipt]{
+    width:auto!important;
     min-width:0!important;
-    max-width:80mm!important;
+    max-width:none!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
     margin:0!important;
+    overflow:visible!important;
+    background:#fff!important;
+  }
+
+  body[data-order-receipt]>*:not(main.app-shell){
+    display:none!important;
+  }
+
+  body[data-order-receipt]>main.app-shell{
+    display:block!important;
+    position:static!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    visibility:visible!important;
     background:#fff!important;
   }
 
   body[data-order-receipt] .admin-layout{
     display:block!important;
     width:100%!important;
+    height:auto!important;
     min-height:0!important;
+    max-height:none!important;
+    overflow:visible!important;
+    visibility:visible!important;
     background:#fff!important;
   }
 
@@ -1633,11 +1661,14 @@ footer .brand-logo {
   body[data-order-receipt] .admin-main{
     display:block!important;
     width:100%!important;
+    height:auto!important;
     max-width:none!important;
     min-height:0!important;
+    max-height:none!important;
     margin:0!important;
     padding:0!important;
     overflow:visible!important;
+    visibility:visible!important;
     background:#fff!important;
   }
 
@@ -1648,9 +1679,11 @@ footer .brand-logo {
     width:100%!important;
     height:auto!important;
     min-height:0!important;
+    max-height:none!important;
     margin:0!important;
     padding:0!important;
     overflow:visible!important;
+    visibility:visible!important;
     background:#fff!important;
   }
 

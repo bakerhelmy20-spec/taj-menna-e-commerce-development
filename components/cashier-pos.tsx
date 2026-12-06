@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
+import JsBarcode from 'jsbarcode'
+import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'
@@ -20,6 +21,8 @@ type ReturnOrder = { id: string; order_number: string; receipt_number: string | 
 type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
 type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number; quantity: number; unit_price: number; subtotal: number }
 type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; items: ReturnItemPayload[] }
+const productScannerFormats = ['code_128']
+const receiptScannerFormats = ['code_128', 'qr_code']
 const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
   const merchandiseTotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
   const orderSubtotal = Number(order.subtotal_amount) || merchandiseTotal
@@ -447,17 +450,49 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
   const [attemptLocked, setAttemptLocked] = useState(false)
   const [error, setError] = useState('')
   const [outcome, setOutcome] = useState<{ returnNumber: string; restockErrors: string[] } | null>(null)
+  const [scanCameraOpen, setScanCameraOpen] = useState(false)
+  const [scanCameraStream, setScanCameraStream] = useState<MediaStream | null>(null)
+  const [scanCameraError, setScanCameraError] = useState('')
   const attemptRef = useRef<ReturnAttempt | null>(null)
   const submissionGuardRef = useRef(false)
+  const cameraRequestRef = useRef(0)
+  const cameraOpenRef = useRef(false)
   const productNames = useMemo(() => new Map(products.map(product => [product.id, product.name])), [products])
+
+  useEffect(() => () => {
+    cameraOpenRef.current = false
+    cameraRequestRef.current++
+  }, [])
 
   const close = () => {
     if (!busy && !submissionGuardRef.current) onClose()
   }
-  const searchOrders = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+
+  const loadOrderItems = async (order: ReturnOrder) => {
+    setLoading(true)
+    setError('')
+    setSelectedOrder(order)
+    setLines([])
+    setQuantities({})
+    setOutcome(null)
+    try {
+      if (['cancelled', 'canceled', 'void', 'voided'].includes(order.status.toLowerCase())) {
+        throw new Error('Cancelled or voided orders cannot be returned.')
+      }
+      const returnableLines = await loadReturnableOrderLines(order.id)
+      setLines(returnableLines)
+      setQuantities({})
+    } catch (loadFailure) {
+      setError(describeCashierError(loadFailure))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const searchOrders = async (event?: FormEvent<HTMLFormElement>, scannedValue?: string) => {
+    event?.preventDefault()
     if (loading || busy || attemptLocked) return
-    const raw = search.trim()
+    const raw = (scannedValue ?? search).trim()
     const normalized = raw.replace(/^#/, '')
     if (!normalized) {
       setError('Enter an order or receipt number to search.')
@@ -528,6 +563,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       const uniqueMatches = [...new Map(matches.map(order => [order.id, order])).values()]
       setOrders(uniqueMatches)
       if (!uniqueMatches.length) setError('No saved order matches that exact order or receipt number.')
+      else if (scannedValue && uniqueMatches.length === 1) await loadOrderItems(uniqueMatches[0])
     } catch (searchFailure) {
       setError(`Could not search saved orders: ${describeCashierError(searchFailure)}`)
     } finally {
@@ -537,24 +573,48 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
 
   const selectOrder = async (order: ReturnOrder) => {
     if (loading || busy || attemptLocked) return
-    setLoading(true)
-    setError('')
-    setSelectedOrder(order)
-    setLines([])
-    setQuantities({})
-    setOutcome(null)
-    try {
-      if (['cancelled', 'canceled', 'void', 'voided'].includes(order.status.toLowerCase())) {
-        throw new Error('Cancelled or voided orders cannot be returned.')
-      }
-      const returnableLines = await loadReturnableOrderLines(order.id)
-      setLines(returnableLines)
-      setQuantities({})
-    } catch (loadFailure) {
-      setError(describeCashierError(loadFailure))
-    } finally {
-      setLoading(false)
+    await loadOrderItems(order)
+  }
+
+  const requestScanCamera = () => {
+    const requestId = ++cameraRequestRef.current
+    setScanCameraError('')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScanCameraError('Camera access is not available in this browser. Use a secure HTTPS connection or a hardware scanner. / الكاميرا غير متاحة في هذا المتصفح. استخدم اتصال HTTPS أو ماسحًا خارجيًا.')
+      return
     }
+    void navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(stream => {
+      if (requestId !== cameraRequestRef.current || !cameraOpenRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
+      setScanCameraStream(stream)
+    }).catch(cameraFailure => {
+      if (requestId === cameraRequestRef.current && cameraOpenRef.current) {
+        setScanCameraStream(null)
+        setScanCameraError(cameraAccessError(cameraFailure))
+      }
+    })
+  }
+
+  const openScanCamera = () => {
+    cameraOpenRef.current = true
+    setScanCameraOpen(true)
+    setScanCameraStream(null)
+    requestScanCamera()
+  }
+
+  const closeScanCamera = () => {
+    cameraOpenRef.current = false
+    cameraRequestRef.current++
+    setScanCameraOpen(false)
+    setScanCameraStream(null)
+  }
+
+  const handleScannedOrder = (orderNumber: string) => {
+    setSearch(orderNumber)
+    closeScanCamera()
+    void searchOrders(undefined, orderNumber)
   }
 
   const changeQuantity = (line: ReturnableOrderLine, value: string) => {
@@ -771,7 +831,12 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
         </header>
 
         <form className="cashier-return-search" onSubmit={event => void searchOrders(event)}>
-          <label htmlFor="cashier-return-order-search">رقم الطلب أو الإيصال</label>
+          <div className="cashier-return-search-heading">
+            <label htmlFor="cashier-return-order-search">رقم الطلب أو الإيصال</label>
+            <button type="button" className="cashier-return-search-scan" onClick={openScanCamera} disabled={loading || busy || attemptLocked}>
+              <Camera size={16}/> سكان
+            </button>
+          </div>
           <div>
             <input id="cashier-return-order-search" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="مثال: POS-20261206-ABC123" disabled={loading || busy || attemptLocked}/>
             <button type="submit" className="dark-button" disabled={loading || busy || attemptLocked}>
@@ -862,6 +927,17 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             </>}
         </footer>
       </section>
+      {scanCameraOpen && (
+        <BarcodeCamera
+          stream={scanCameraStream}
+          error={scanCameraError}
+          onRetry={requestScanCamera}
+          onScan={handleScannedOrder}
+          onClose={closeScanCamera}
+          formats={receiptScannerFormats}
+          prompt="Hold the receipt barcode or QR code steady inside the camera frame. / ثبّت باركود أو رمز QR الإيصال داخل إطار الكاميرا."
+        />
+      )}
     </div>
   )
 }
@@ -869,7 +945,10 @@ function isImgBBReceiptUrl(value: string) { try { const url = new URL(value); re
 
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorLike = { detect: (video: HTMLVideoElement) => Promise<DetectedBarcode[]> }
-type BarcodeDetectorConstructor = new (options: { formats: string[] }) => BarcodeDetectorLike
+type BarcodeDetectorConstructor = {
+  new (options: { formats: string[] }): BarcodeDetectorLike
+  getSupportedFormats?: () => Promise<string[]>
+}
 
 function cameraAccessError(error: unknown) {
   const name = error instanceof Error ? error.name : ''
@@ -886,7 +965,7 @@ function cameraAccessError(error: unknown) {
   return `Camera access failed: ${message || 'Unknown error'}. Check this site’s camera permission and retry. / تعذر فتح الكاميرا. تحقق من إذن الكاميرا لهذا الموقع ثم أعد المحاولة.`
 }
 
-function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: MediaStream | null; error: string; onRetry: () => void; onScan: (barcode: string) => void; onClose: () => void }) {
+function BarcodeCamera({ stream, error, onRetry, onScan, onClose, formats = productScannerFormats, prompt = 'Hold a Code128 barcode steady inside the camera frame. / ثبّت الباركود داخل إطار الكاميرا.' }: { stream: MediaStream | null; error: string; onRetry: () => void; onScan: (barcode: string) => void; onClose: () => void; formats?: string[]; prompt?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const onScanRef = useRef(onScan)
   const [scanError, setScanError] = useState('')
@@ -906,15 +985,17 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
     setScanError('')
     video.srcObject = stream
     const Detector = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
-    const detector = Detector ? new Detector({ formats: ['code_128'] }) : null
+    let detectors: BarcodeDetectorLike[] = []
     const detect = async () => {
-      if (stopped || !videoRef.current || !detector) return
+      if (stopped || !videoRef.current || !detectors.length) return
       try {
-        const result = await detector.detect(videoRef.current)
-        const barcode = result.find(item => item.rawValue)?.rawValue
-        if (barcode) {
-          onScanRef.current(barcode)
-          return
+        for (const detector of detectors) {
+          const result = await detector.detect(videoRef.current)
+          const barcode = result.find(item => item.rawValue)?.rawValue
+          if (barcode) {
+            onScanRef.current(barcode)
+            return
+          }
         }
       } catch {
         setScanError('Could not read a barcode from the camera. Try a hardware scanner. / تعذرت قراءة الباركود. استخدم ماسحًا خارجيًا.')
@@ -922,10 +1003,33 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
       }
       timeoutId = window.setTimeout(() => void detect(), 250)
     }
-    void video.play().then(() => {
+    void video.play().then(async () => {
       if (stopped) return
-      if (!detector) {
+      if (!Detector) {
         setScanError('Live camera preview is available, but barcode detection is not supported in this browser. Use a hardware scanner. / معاينة الكاميرا متاحة، لكن قراءة الباركود غير مدعومة في هذا المتصفح. استخدم ماسحًا خارجيًا.')
+        return
+      }
+      try {
+        let supportedFormats: string[] | undefined
+        try {
+          supportedFormats = await Detector.getSupportedFormats?.()
+        } catch {
+          supportedFormats = undefined
+        }
+        const availableFormats = supportedFormats ? formats.filter(format => supportedFormats.includes(format)) : formats
+        detectors = availableFormats.flatMap(format => {
+          try {
+            return [new Detector({ formats: [format] })]
+          } catch {
+            return []
+          }
+        })
+      } catch {
+        detectors = []
+      }
+      if (stopped) return
+      if (!detectors.length) {
+        setScanError('Barcode detection is not available for this camera. Use a hardware scanner or type the order number. / قراءة الباركود غير متاحة لهذه الكاميرا. استخدم ماسحًا خارجيًا أو أدخل رقم الطلب.')
         return
       }
       void detect()
@@ -938,9 +1042,26 @@ function BarcodeCamera({ stream, error, onRetry, onScan, onClose }: { stream: Me
       video.srcObject = null
       stream.getTracks().forEach(track => track.stop())
     }
-  }, [stream])
+  }, [stream, formats])
 
-  return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><div className="barcode-camera-preview">{stream ? <><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview" onCanPlay={() => setPreviewReady(true)} onLoadedData={() => setPreviewReady(true)}/>{!previewReady && <div className="barcode-camera-placeholder" aria-live="polite">Starting camera… / جارٍ تشغيل الكاميرا…</div>}</> : <div className="barcode-camera-placeholder" aria-live="polite">{error ? 'Camera unavailable / الكاميرا غير متاحة' : 'Requesting camera access… / جارٍ طلب إذن الكاميرا…'}</div>}</div>{error && <p className="form-error" role="alert">{error}</p>}{scanError && <p className="form-error" role="alert">{scanError}</p>}{error && <button type="button" className="dark-button barcode-camera-retry" onClick={onRetry}>Try Again / Retry Camera — أعد المحاولة</button>}<p>Hold a Code128 barcode steady inside the camera frame. / ثبّت الباركود داخل إطار الكاميرا.</p></section></div>
+  return <div className="overlay barcode-camera-overlay" onClick={onClose}><section className="barcode-camera-modal" role="dialog" aria-modal="true" aria-labelledby="barcode-camera-title" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">CASHIER SCANNER</span><h2 id="barcode-camera-title">Scan with camera</h2></div><button type="button" onClick={onClose} aria-label="Close camera scanner"><X/></button></div><div className="barcode-camera-preview">{stream ? <><video ref={videoRef} autoPlay muted playsInline aria-label="Camera barcode preview" onCanPlay={() => setPreviewReady(true)} onLoadedData={() => setPreviewReady(true)}/>{!previewReady && <div className="barcode-camera-placeholder" aria-live="polite">Starting camera… / جارٍ تشغيل الكاميرا…</div>}</> : <div className="barcode-camera-placeholder" aria-live="polite">{error ? 'Camera unavailable / الكاميرا غير متاحة' : 'Requesting camera access… / جارٍ طلب إذن الكاميرا…'}</div>}</div>{error && <p className="form-error" role="alert">{error}</p>}{scanError && <p className="form-error" role="alert">{scanError}</p>}{error && <button type="button" className="dark-button barcode-camera-retry" onClick={onRetry}>Try Again / Retry Camera — أعد المحاولة</button>}<p>{prompt}</p></section></div>
+}
+
+function ReceiptBarcode({ value }: { value: string }) {
+  const barcodeRef = useRef<SVGSVGElement>(null)
+
+  useEffect(() => {
+    if (barcodeRef.current) {
+      JsBarcode(barcodeRef.current, value, { format: 'CODE128', displayValue: false, height: 36, margin: 0, width: 1.1 })
+    }
+  }, [value])
+
+  return (
+    <div className="cashier-receipt-barcode" aria-label={`Receipt barcode ${value}`}>
+      <svg ref={barcodeRef} role="img" aria-label={`Barcode for order ${value}`}/>
+      <span>{value}</span>
+    </div>
+  )
 }
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
@@ -1419,6 +1540,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         </div>
         <p>Payment: {receipt.payment}</p>
         <footer>{receipt.footer}</footer>
+        <ReceiptBarcode value={receipt.number}/>
       </article>
       <div className="cashier-receipt-actions">
         <button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button>

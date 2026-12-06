@@ -15,8 +15,9 @@ type PosDraft = { cart: Array<{ id: number; quantity: number }>; payment: string
 type PendingStockLine = Pick<CartLine, 'id' | 'name' | 'quantity' | 'stock'>
 type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] }
 type ReportPeriod = 'day' | 'week' | 'month' | 'year'
-type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number }
-type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; printedAt: Date }
+type SalesReportReturn = { id: string; returnNumber: string; refundAmount: number; itemCount: number; quantity: number }
+type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number; returns: SalesReportReturn[] }
+type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; returnedTotal: number; printedAt: Date }
 type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
 type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
 type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number | null; quantity: number; unit_price: number; subtotal: number }
@@ -380,20 +381,86 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
         .gte('created_at', start.toISOString())
         .lt('created_at', end.toISOString())
         .order('created_at', { ascending: false })
-      if (reportError) {
-        toast.error('تعذر تحميل تقرير المبيعات', { position: 'top-center' })
-        return
-      }
+      if (reportError) throw new Error(`Could not load POS sales: ${describeCashierError(reportError)}`)
 
       const excludedStatuses = ['cancelled', 'canceled', 'void', 'voided']
-      const orders = (data ?? []).filter((order: { status: unknown }) => !excludedStatuses.includes(String(order.status ?? '').toLowerCase())) as SalesReportOrder[]
-      const report = { period, start, end, orders, printedAt: new Date() }
+      const salesOrders = (data ?? [])
+        .filter((order: { status: unknown }) => !excludedStatuses.includes(String(order.status ?? '').toLowerCase())) as Array<Omit<SalesReportOrder, 'returns'>>
+      const returnIdsByOrder = new Map<string, SalesReportReturn[]>()
+      let returnedTotalCents = 0
+
+      if (salesOrders.length) {
+        const orderIds = salesOrders.map(order => order.id)
+        const { data: returnData, error: returnError } = await supabase
+          .from('order_returns')
+          .select('id,order_id,return_number,refund_amount')
+          .in('order_id', orderIds)
+        if (returnError) throw new Error(`Could not load recorded returns: ${describeCashierError(returnError)}`)
+
+        const returnRows = (returnData ?? []).map((value: unknown) => {
+          const row = value as unknown as Record<string, unknown>
+          const id = typeof row.id === 'string' ? row.id : ''
+          const orderId = typeof row.order_id === 'string' ? row.order_id : ''
+          const rawRefundAmount = Number(row.refund_amount)
+          if (!id || !orderId || !Number.isFinite(rawRefundAmount) || rawRefundAmount < 0) {
+            throw new Error('A recorded return has an invalid ID, order link, or refund amount.')
+          }
+          const refundAmount = Math.round(rawRefundAmount * 100) / 100
+          return {
+            id,
+            orderId,
+            returnNumber: typeof row.return_number === 'string' ? row.return_number : id,
+            refundAmount,
+          }
+        })
+        const returnIds = returnRows.map((item: { id: string }) => item.id)
+        const itemCounts = new Map<string, { itemCount: number; quantity: number }>()
+
+        if (returnIds.length) {
+          const { data: returnItemData, error: returnItemError } = await supabase
+            .from('order_return_items')
+            .select('return_id,quantity')
+            .in('return_id', returnIds)
+          if (returnItemError) throw new Error(`Could not load returned items: ${describeCashierError(returnItemError)}`)
+          for (const value of returnItemData ?? []) {
+            const row = value as unknown as Record<string, unknown>
+            const returnId = typeof row.return_id === 'string' ? row.return_id : ''
+            const quantity = Number(row.quantity)
+            if (!returnId || !Number.isSafeInteger(quantity) || quantity <= 0) {
+              throw new Error('A recorded return item has an invalid return ID or quantity.')
+            }
+            const current = itemCounts.get(returnId) ?? { itemCount: 0, quantity: 0 }
+            itemCounts.set(returnId, { itemCount: current.itemCount + 1, quantity: current.quantity + quantity })
+          }
+        }
+
+        for (const row of returnRows) {
+          const current = itemCounts.get(row.id) ?? { itemCount: 0, quantity: 0 }
+          const returns = returnIdsByOrder.get(row.orderId) ?? []
+          returns.push({
+            id: row.id,
+            returnNumber: row.returnNumber,
+            refundAmount: row.refundAmount,
+            itemCount: current.itemCount,
+            quantity: current.quantity,
+          })
+          returnIdsByOrder.set(row.orderId, returns)
+          returnedTotalCents += Math.round(row.refundAmount * 100)
+        }
+      }
+
+      const orders: SalesReportOrder[] = salesOrders.map(order => ({
+        ...order,
+        returns: returnIdsByOrder.get(order.id) ?? [],
+      }))
+      const returnedTotal = returnedTotalCents / 100
+      const report = { period, start, end, orders, returnedTotal, printedAt: new Date() }
       setSalesReport(report)
       if (!orders.length) toast.info('لا توجد مبيعات في الفترة المحددة', { position: 'top-center' })
       else window.setTimeout(() => window.print(), 120)
     } catch (reportFailure) {
       console.error('[cashier-pos] Sales report fetch failed:', reportFailure)
-      toast.error('تعذر تحميل تقرير المبيعات', { position: 'top-center' })
+      toast.error(`تعذر تحميل تقرير المبيعات: ${describeCashierError(reportFailure)}`, { position: 'top-center' })
     } finally {
       setReportLoading(false)
     }
@@ -416,7 +483,9 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
 function SalesReportView({ report, onClose }: { report: SalesReport; onClose: () => void }) {
   const printReport = () => window.print()
   const period = reportPeriods.find(item => item.id === report.period)?.label ?? ''
-  const total = report.orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+  const grossSalesCents = report.orders.reduce((sum, order) => sum + Math.round(Number(order.total_amount || 0) * 100), 0)
+  const grossSales = grossSalesCents / 100
+  const netSales = (grossSalesCents - Math.round(report.returnedTotal * 100)) / 100
   const paymentTotals = report.orders.reduce<Record<string, { count: number; total: number }>>((result, order) => {
     const method = paymentLabel(order.payment_method || 'غير محدد')
     result[method] = result[method] || { count: 0, total: 0 }
@@ -450,7 +519,9 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
         </div>
         <div className="sales-report-summary">
           <div><small>عدد الطلبات</small><strong>{report.orders.length}</strong></div>
-          <div><small>صافي المبيعات</small><strong>{money(total)}</strong></div>
+          <div><small>إجمالي المبيعات</small><strong>{money(grossSales)}</strong></div>
+          <div><small>إجمالي المرتجعات</small><strong>{money(report.returnedTotal)}</strong></div>
+          <div><small>صافي المبيعات بعد المرتجع</small><strong>{money(netSales)}</strong></div>
         </div>
         <h2>طرق الدفع</h2>
         <table className="sales-report-payment-table">
@@ -459,7 +530,7 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
         </table>
         <h2>الطلبات المشمولة</h2>
         <table className="sales-report-orders-table">
-          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th></tr></thead>
+          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th><th>المرتجعات</th></tr></thead>
           <tbody>
             {report.orders.length ? report.orders.map(order => (
               <tr key={order.id}>
@@ -467,8 +538,19 @@ function SalesReportView({ report, onClose }: { report: SalesReport; onClose: ()
                 <td data-label="التاريخ والوقت">{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
                 <td data-label="طريقة الدفع">{paymentLabel(order.payment_method)}</td>
                 <td data-label="الإجمالي">{money(Number(order.total_amount || 0))}</td>
+                <td data-label="المرتجعات">
+                  {order.returns.length
+                    ? <div className="sales-report-return-list">{order.returns.map(item => (
+                      <span className="sales-report-return-badge" key={item.id}>
+                        <strong>مرتجع</strong>
+                        <small>{item.returnNumber} · {money(item.refundAmount)}</small>
+                        <small>{item.quantity} قطعة · {item.itemCount} صنف</small>
+                      </span>
+                    ))}</div>
+                    : '—'}
+                </td>
               </tr>
-            )) : <tr><td data-label="الحالة" colSpan={4}>لا توجد مبيعات في هذه الفترة</td></tr>}
+            )) : <tr><td data-label="الحالة" colSpan={5}>لا توجد مبيعات في هذه الفترة</td></tr>}
           </tbody>
         </table>
         <footer>تقرير مُنشأ من نظام الكاشير — Taj Menna</footer>

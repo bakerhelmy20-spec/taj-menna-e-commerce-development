@@ -327,6 +327,16 @@ main.app-shell .product-card .add-button{flex:0 0 auto;min-height:34px;align-ite
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  body[data-cashier-receipt] .cashier-receipt-barcode svg > rect {
+    height: 40px !important;
+    fill: #fff !important;
+  }
+
+  body[data-cashier-receipt] .cashier-receipt-barcode svg > g rect {
+    height: 40px !important;
+    fill: #000 !important;
+  }
 }
 
 .barcode-label-print-root{display:none}

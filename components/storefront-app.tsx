@@ -957,7 +957,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
           city: o.city ?? null,
           governorate: o.governorate ?? null,
         })),
-        items: orderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({
+        items: orderRows.filter((o: any) => isValidBuyerOrderStatus(o.status)).flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({
           product: getOrderItemProduct(item.products)?.title ?? 'Product',
           category: getOrderItemProduct(item.products)?.category ?? 'Other',
           color: item.color ?? undefined,

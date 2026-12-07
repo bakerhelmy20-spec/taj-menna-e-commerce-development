@@ -299,18 +299,26 @@ async function loadReturnableOrderLines(orderId: string): Promise<ReturnableOrde
 
 async function incrementReturnedProductStock(productId: number, quantity: number) {
   if (!supabase) throw new Error('The database connection is unavailable.')
+  const { data: beforeRow, error: beforeError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
+  if (beforeError) throw new Error(`Could not read stock before restocking: ${describeCashierError(beforeError)}`)
+  if (!beforeRow) throw new Error('The product no longer exists or is not available to this cashier.')
+  const stockBefore = Number(beforeRow.stock)
+  if (!Number.isSafeInteger(stockBefore) || stockBefore < 0) throw new Error('The current product stock value is invalid.')
   const { data: rpcData, error } = await supabase.rpc('increment_product_stock', {
-    p_product_id: productId,
-    p_quantity: quantity,
+    p_product_id: Number(productId),
+    p_quantity: Number(quantity),
   })
   console.info('[cashier-pos] increment_product_stock response:', { productId, quantity, data: rpcData, error })
   if (error) throw new Error(describeCashierError(error))
+  const rpcRows = Array.isArray(rpcData) ? rpcData.length : typeof rpcData === 'number' ? rpcData : null
+  if (rpcRows === 0) throw new Error('increment_product_stock reported 0 updated rows; inventory was not changed.')
 
   const { data, error: stockReadError } = await supabase.from('products').select('stock').eq('id', productId).maybeSingle()
   if (stockReadError) throw new Error(describeCashierError(stockReadError))
   if (!data) throw new Error('The product no longer exists or is not available to this cashier.')
   const stock = Number(data.stock)
   if (!Number.isSafeInteger(stock) || stock < 0) throw new Error('The updated product stock value is invalid.')
+  if (stock !== stockBefore + Number(quantity)) throw new Error(`Stock update was not exact: expected ${stockBefore + Number(quantity)} but database returned ${stock}.`)
   return stock
 }
 
@@ -879,7 +887,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             refund_amount: attempt.refundAmount,
             refund_method: attempt.refundMethod,
             reason: attempt.reason,
-            restock_items: attempt.restock,
+            restock_items: attempt.restock === true,
             created_by: user.email ?? user.id,
           })
           .select('id,order_id,return_number')
@@ -940,15 +948,15 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       itemsSaved = true
 
       const returnStatus = attempt.fullyReturned ? 'Cancelled' : 'Partially Returned'
-      if (attempt.fullyReturned) {
+      {
         const { data: updatedOrder, error: orderStatusError } = await supabase.from('orders')
-          .update({ status: 'Cancelled' })
+          .update({ status: returnStatus })
           .eq('id', attempt.orderId)
           .select('id,status')
           .maybeSingle()
         if (orderStatusError) throw new Error(`The return is saved, but the order status could not be updated: ${describeCashierError(orderStatusError)}`)
-        if (!updatedOrder || updatedOrder.status !== 'Cancelled') {
-          throw new Error('The return is saved, but the full-return cancellation could not be confirmed.')
+        if (!updatedOrder || String(updatedOrder.status).toLowerCase() !== returnStatus.toLowerCase()) {
+          throw new Error(`The return is saved, but the order status could not be confirmed as ${returnStatus}.`)
         }
       }
 

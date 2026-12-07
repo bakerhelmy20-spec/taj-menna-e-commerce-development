@@ -1968,4 +1968,11 @@ footer .brand-logo {
     max-width:60mm!important;
     margin:3mm auto 0!important;
   }
+
+  body[data-cashier-receipt] .cashier-return-launcher,
+  body[data-cashier-receipt] .cashier-report-launcher,
+  body[data-cashier-receipt] .cashier-receipt-actions,
+  body[data-cashier-receipt] [data-sonner-toaster]{
+    display:none!important;
+  }
 }

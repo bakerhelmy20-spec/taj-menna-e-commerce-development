@@ -15,13 +15,13 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const [trend, setTrend] = useState<Trend>('daily')
   const orders = data.orders
   const items = data.items
-  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(order.status.toLowerCase()))
+  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(order.status.toLowerCase().replace(/[_-]+/g, ' ')))
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? revenue / revenueOrders.length : 0
-  const itemsSold = items.reduce((sum, item) => sum + item.quantity, 0)
+  const itemsSold = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0)
 
   const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Partially Returned', 'Cancelled', 'Completed']
-    .map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase() === status.toLowerCase()).length }))
+    .map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase().replace(/[_-]+/g, ' ') === status.toLowerCase()).length }))
     .filter(item => item.value), [orders])
 
   const topProducts = useMemo(() => {

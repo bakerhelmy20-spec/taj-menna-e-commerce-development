@@ -21,7 +21,7 @@ type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: Sales
 type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
 type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
 type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number | null; quantity: number; unit_price: number; subtotal: number }
-type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; fullyReturned: boolean; items: ReturnItemPayload[] }
+type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; restocked: boolean; restockedItemIds: string[]; fullyReturned: boolean; items: ReturnItemPayload[] }
 const productScannerFormats = ['code_128']
 const receiptScannerFormats = ['code_128', 'qr_code']
 const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
@@ -848,6 +848,8 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           refundMethod,
           reason: reason.trim() || null,
           restock,
+          restocked: false,
+          restockedItemIds: [],
           fullyReturned: latestLines.every(line => (quantities[line.id] ?? 0) === line.remainingQuantity),
           items: returnItems,
         }
@@ -947,19 +949,6 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       }
       itemsSaved = true
 
-      const returnStatus = attempt.fullyReturned ? 'Cancelled' : 'Partially Returned'
-      {
-        const { data: updatedOrder, error: orderStatusError } = await supabase.from('orders')
-          .update({ status: returnStatus })
-          .eq('id', attempt.orderId)
-          .select('id,status')
-          .maybeSingle()
-        if (orderStatusError) throw new Error(`The return is saved, but the order status could not be updated: ${describeCashierError(orderStatusError)}`)
-        if (!updatedOrder || String(updatedOrder.status).toLowerCase() !== returnStatus.toLowerCase()) {
-          throw new Error(`The return is saved, but the order status could not be confirmed as ${returnStatus}.`)
-        }
-      }
-
       const restockErrors: string[] = []
       const restockWarnings: string[] = []
       console.info(`[cashier-pos] Return ${attempt.returnNumber} restock branch decision:`, {
@@ -974,6 +963,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
       })
       if (attempt.restock) {
         for (const item of attempt.items) {
+          if (attempt.restockedItemIds.includes(item.id)) continue
           const productId = Number(item.product_id)
           const quantity = Number(item.quantity)
           const productName = Number.isSafeInteger(productId) && productId > 0
@@ -996,6 +986,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
           }
           try {
             const stock = await incrementReturnedProductStock(productId, quantity)
+            attempt.restockedItemIds.push(item.id)
             const localStockBefore = products.find(product => product.id === productId)?.stock
             onStockUpdated(productId, stock)
             console.info(`[cashier-pos] Return ${attempt.returnNumber} local POS stock update:`, {
@@ -1010,6 +1001,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             restockErrors.push(`${productName}: ${detail}`)
           }
         }
+        attempt.restocked = attempt.restockedItemIds.length === attempt.items.length
       } else {
         for (const item of attempt.items) {
           const productId = Number(item.product_id)
@@ -1025,6 +1017,18 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             reason: warning,
           })
           restockWarnings.push(warning)
+        }
+      }
+      const returnStatus = attempt.fullyReturned ? 'Cancelled' : 'Partially Returned'
+      {
+        const { data: updatedOrder, error: orderStatusError } = await supabase.from('orders')
+          .update({ status: returnStatus })
+          .eq('id', attempt.orderId)
+          .select('id,status')
+          .maybeSingle()
+        if (orderStatusError) throw new Error(`The return is saved and restocking is complete, but the order status could not be updated: ${describeCashierError(orderStatusError)}`)
+        if (!updatedOrder || String(updatedOrder.status).toLowerCase() !== returnStatus.toLowerCase()) {
+          throw new Error(`The return is saved and restocking is complete, but the order status could not be confirmed as ${returnStatus}.`)
         }
       }
       setOutcome({ returnNumber: attempt.returnNumber, orderStatus: returnStatus, restockErrors, restockWarnings })

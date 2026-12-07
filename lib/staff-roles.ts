@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export type StaffRole = 'admin' | 'staff' | 'courier' | 'cashier'
+export type StaffRole = 'admin' | 'staff' | 'courier' | 'cashier' | 'employee'
 
 export type StaffUser = { id: string; email?: string; role: StaffRole }
 
@@ -9,6 +9,7 @@ const STAFF_EMAIL = 'admin@tajmenna.com'
 export const ADMIN_HOME_PATH = '/admin'
 export const COURIER_HOME_PATH = '/admin/orders'
 export const CASHIER_HOME_PATH = '/admin/pos'
+export const EMPLOYEE_HOME_PATH = '/admin/attendance'
 
 export const COURIER_ORDER_STATUSES = ['Pending', 'Shipped', 'Delivered'] as const
 
@@ -23,17 +24,18 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   analytics: 'Analytics',
   staff: 'Staff',
   settings: 'Settings',
+  attendance: 'Attendance',
 }
 
 export function isStaffRole(value: unknown): value is StaffRole {
-  return value === 'admin' || value === 'staff' || value === 'courier' || value === 'cashier'
+  return value === 'admin' || value === 'staff' || value === 'courier' || value === 'cashier' || value === 'employee'
 }
 
 export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. Please contact the administrator.'
 
 export function syncStaffRoleCookie(role: StaffRole | null) {
   if (typeof document === 'undefined') return
-  const value = role === 'courier' ? 'courier' : role === 'cashier' ? 'cashier' : ''
+  const value = role === 'courier' ? 'courier' : role === 'cashier' ? 'cashier' : role === 'employee' ? 'employee' : ''
   const secure = window.location.protocol === 'https:' ? '; Secure' : ''
   document.cookie = `tajmenna_staff_role=${value}; Path=/; SameSite=Lax${secure}${value ? '' : '; Max-Age=0'}`
 }
@@ -62,6 +64,7 @@ export async function fetchStaffRole(
     if (databaseRole === 'cashier') return roleRow.is_active === true ? 'cashier' : null
     if (roleRow.is_active !== true) return null
     if (databaseRole === 'delivery') return 'courier'
+    if (databaseRole === 'employee') return roleRow.is_active === true ? 'employee' : null
     if (isStaffRole(databaseRole)) return (roleData as { role: StaffRole }).role
   }
   const { data, error } = await client.from('profiles').select('role, email, is_active').eq('id', userId).maybeSingle()
@@ -73,6 +76,7 @@ export async function fetchStaffRole(
   const profile = data as { role?: unknown; email?: string | null; is_active?: boolean | null } | null
   if (profile?.email?.trim().toLowerCase() === STAFF_EMAIL) return 'admin'
   if (profile?.role === 'cashier') return profile.is_active === true ? 'cashier' : null
+  if (profile?.role === 'employee') return profile.is_active === true ? 'employee' : null
   const metadataRole = metadata?.role
   if (metadataRole === 'cashier') return null
   if (isStaffRole(metadataRole)) return metadataRole
@@ -82,6 +86,7 @@ export async function fetchStaffRole(
 export function staffHomePath(role: StaffRole) {
   if (role === 'courier') return COURIER_HOME_PATH
   if (role === 'cashier') return CASHIER_HOME_PATH
+  if (role === 'employee') return EMPLOYEE_HOME_PATH
   return ADMIN_HOME_PATH
 }
 

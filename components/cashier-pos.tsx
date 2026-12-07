@@ -1302,6 +1302,32 @@ function ReceiptBarcode({ value }: { value: string }) {
 }
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
+  const [staffEmployee, setStaffEmployee] = useState<any>(null)
+  const [staffShift, setStaffShift] = useState<any>(null)
+  const [staffAttendance, setStaffAttendance] = useState<any>(null)
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [staffLeaves, setStaffLeaves] = useState<any[]>([])
+  const [leaveDraft, setLeaveDraft] = useState({ leave_type: 'annual', start_date: new Date().toISOString().slice(0, 10), end_date: new Date().toISOString().slice(0, 10), reason: '' })
+  const staffDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+  const loadStaffSelf = async () => {
+    if (!supabase) return
+    const employeeResult = await supabase.from('staff_employees').select('*').eq('user_id', user.id).maybeSingle()
+    if (!employeeResult.data) return
+    setStaffEmployee(employeeResult.data)
+    if (employeeResult.data.shift_id) { const shiftResult = await supabase.from('staff_shifts').select('*').eq('id', employeeResult.data.shift_id).maybeSingle(); setStaffShift(shiftResult.data) }
+    const attendanceResult = await supabase.from('staff_attendance').select('*').eq('employee_id', employeeResult.data.id).eq('work_date', staffDate).maybeSingle(); setStaffAttendance(attendanceResult.data)
+    const leavesResult = await supabase.from('staff_leaves').select('*').eq('employee_id', employeeResult.data.id).order('created_at', { ascending: false }).limit(20); setStaffLeaves(leavesResult.data ?? [])
+  }
+  useEffect(() => { void loadStaffSelf() }, [user.id])
+  const staffCheck = async (checkout = false) => {
+    if (!supabase || !staffEmployee) return
+    const now = new Date(); const checkIn = staffAttendance?.check_in_at ? new Date(staffAttendance.check_in_at) : now
+    const worked = checkout ? Math.max(0, Math.round((now.getTime() - checkIn.getTime()) / 60000)) : 0
+    const shiftStart = staffShift ? new Date(`${staffDate}T${staffShift.start_time}`) : now
+    const late = checkout ? Number(staffAttendance?.late_minutes ?? 0) : Math.max(0, Math.round((now.getTime() - shiftStart.getTime()) / 60000) - Number(staffShift?.grace_minutes ?? 0))
+    await supabase.from('staff_attendance').upsert({ store_id: 'default', employee_id: staffEmployee.id, shift_id: staffEmployee.shift_id, work_date: staffDate, status: late > 0 ? 'late' : 'present', check_in_at: checkIn.toISOString(), check_out_at: checkout ? now.toISOString() : null, worked_minutes: worked, late_minutes: late, overtime_minutes: Math.max(0, worked - Number(staffEmployee.shift_hours_per_day ?? 8) * 60) }, { onConflict: 'employee_id,work_date' })
+    void loadStaffSelf()
+  }
   const [posProducts, setPosProducts] = useState(products)
   const productPropStocksRef = useRef(new Map(products.map(product => [product.id, product.stock])))
   const [returnsOpen, setReturnsOpen] = useState(false)
@@ -1815,10 +1841,13 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <p>{user.email}</p>
         </div>
         <div className="cashier-header-actions">
+          {staffEmployee && (!staffAttendance?.check_in_at ? <button type="button" className="cashier-return-launcher" onClick={() => void staffCheck()}>Check In / تسجيل حضور</button> : !staffAttendance.check_out_at ? <><span className="staff-status present">In {new Date(staffAttendance.check_in_at).toLocaleTimeString()}</span><button type="button" className="cashier-return-launcher" onClick={() => void staffCheck(true)}>Check Out / تسجيل انصراف</button></> : <span className="staff-status present">Checked out · {Math.floor(Number(staffAttendance.worked_minutes ?? 0) / 60)}h {Number(staffAttendance.worked_minutes ?? 0) % 60}m</span>)}
+          {staffEmployee && <button type="button" className="cashier-return-launcher" onClick={() => setLeaveOpen(true)}>Request Leave / طلب إجازة</button>}
           <button className="store-link" onClick={onSignOut} disabled={busy}>Sign out</button>
           <button type="button" className="cashier-return-launcher" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>تسجيل مرتجع / Returns</button>
         </div>
       </header>
+      {leaveOpen && <div className="overlay" onClick={() => setLeaveOpen(false)}><section className="admin-card" role="dialog" onClick={event => event.stopPropagation()}><h2>Request Leave / طلب إجازة</h2><form className="staff-form" onSubmit={async event => { event.preventDefault(); if (!supabase || !staffEmployee) return; await supabase.from('staff_leaves').insert({ store_id: 'default', employee_id: staffEmployee.id, ...leaveDraft, status: 'pending', is_paid: leaveDraft.leave_type !== 'unpaid' }); setLeaveOpen(false); void loadStaffSelf() }}><select value={leaveDraft.leave_type} onChange={event => setLeaveDraft(current => ({ ...current, leave_type: event.target.value }))}>{['annual', 'sick', 'casual', 'unpaid'].map(type => <option key={type}>{type}</option>)}</select><input type="date" value={leaveDraft.start_date} onChange={event => setLeaveDraft(current => ({ ...current, start_date: event.target.value }))}/><input type="date" value={leaveDraft.end_date} onChange={event => setLeaveDraft(current => ({ ...current, end_date: event.target.value }))}/><textarea placeholder="Reason" value={leaveDraft.reason} onChange={event => setLeaveDraft(current => ({ ...current, reason: event.target.value }))}/><button className="dark-button">Submit pending request</button></form>{staffLeaves.map(leave => <p key={leave.id}>{leave.start_date} – {leave.end_date} · {leave.status}</p>)}</section></div>}
       {pendingStock && (
         <section className="cashier-stock-reconciliation" role="alert">
           <div>

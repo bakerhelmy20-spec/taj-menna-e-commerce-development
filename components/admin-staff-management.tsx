@@ -22,6 +22,7 @@ type StaffEmployee = {
   id: string
   store_id: string
   full_name: string
+  email: string
   phone: string
   job_title: string
   branch_name: string
@@ -84,6 +85,8 @@ type PayrollAdjustment = {
 }
 
 type EmployeeDraft = {
+  email: string
+  password: string
   full_name: string
   phone: string
   job_title: string
@@ -345,7 +348,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false)
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null)
   const [employeeDraft, setEmployeeDraft] = useState<EmployeeDraft>(() => ({
-    full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
+    email: '', password: '', full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
     monthly_salary: '0', working_days_per_month: '26', shift_hours_per_day: '8',
     hired_at: localDateValue(new Date()), is_active: true,
   }))
@@ -496,7 +499,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const openNewEmployeeForm = () => {
     setEditingEmployeeId(null)
     setEmployeeDraft({
-      full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
+      email: '', password: '', full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
       monthly_salary: '0', working_days_per_month: '26', shift_hours_per_day: '8',
       hired_at: localDateValue(new Date()), is_active: true,
     })
@@ -506,7 +509,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const openEmployeeForm = (employee: StaffEmployee) => {
     setEditingEmployeeId(employee.id)
     setEmployeeDraft({
-      full_name: employee.full_name, phone: employee.phone, job_title: employee.job_title,
+      email: employee.email ?? '', password: '', full_name: employee.full_name, phone: employee.phone, job_title: employee.job_title,
       branch_name: employee.branch_name, shift_id: employee.shift_id ?? '',
       monthly_salary: String(employee.monthly_salary), working_days_per_month: String(employee.working_days_per_month),
       shift_hours_per_day: String(employee.shift_hours_per_day), hired_at: employee.hired_at,
@@ -528,6 +531,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     }
     setEmployeeSaving(true)
     const payload = {
+      email: employeeDraft.email.trim(), ...(employeeDraft.password ? { password: employeeDraft.password } : {}),
       full_name: employeeDraft.full_name.trim(),
       phone: employeeDraft.phone.trim(),
       job_title: employeeDraft.job_title.trim() || 'Sales Associate',
@@ -540,9 +544,10 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
       is_active: employeeDraft.is_active,
       updated_at: new Date().toISOString(),
     }
-    const result = editingEmployeeId
-      ? await client.from('staff_employees').update(payload).eq('store_id', STORE_ID).eq('id', editingEmployeeId).select('*').single()
-      : await client.from('staff_employees').insert({ store_id: STORE_ID, ...payload }).select('*').single()
+    const session = await client.auth.getSession()
+    const response = await fetch(editingEmployeeId ? `/api/admin/employees/${editingEmployeeId}` : '/api/admin/employees', { method: editingEmployeeId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.data.session?.access_token ?? ''}` }, body: JSON.stringify(payload) })
+    const resultBody = await response.json().catch(() => ({}))
+    const result = { data: resultBody.employee as StaffEmployee | null, error: response.ok ? null : { message: resultBody.error ?? 'Could not save employee.' } }
     setEmployeeSaving(false)
     if (result.error || !result.data) {
       console.error('[Taj Menna] Employee save failed:', result.error?.message ?? 'No employee returned')
@@ -559,8 +564,9 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
 
   const toggleEmployeeActive = async (employee: StaffEmployee) => {
     const nextActive = !employee.is_active
-    const { data, error } = await client.from('staff_employees').update({ is_active: nextActive, updated_at: new Date().toISOString() })
-      .eq('store_id', STORE_ID).eq('id', employee.id).select('*').single()
+    const session = await client.auth.getSession()
+    const response = await fetch(`/api/admin/employees/${employee.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.data.session?.access_token ?? ''}` }, body: JSON.stringify({ is_active: nextActive }) })
+    const body = await response.json().catch(() => ({})); const data = body.employee as StaffEmployee | null; const error = response.ok ? null : { message: body.error ?? 'Could not update employee status.' }
     if (error || !data) {
       console.error('[Taj Menna] Employee status update failed:', error?.message ?? 'No employee returned')
       toast.error(copy(isArabic, 'Could not update employee status.', 'تعذر تحديث حالة الموظف.'))
@@ -931,6 +937,9 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
           {employeeFormOpen && <form className="staff-form employee-form" onSubmit={submitEmployee}>
             <div className="staff-form-heading"><h4>{copy(isArabic, editingEmployeeId ? 'Edit employee' : 'New employee', editingEmployeeId ? 'تعديل موظف' : 'موظف جديد')}</h4><button type="button" className="staff-icon-button" aria-label={copy(isArabic, 'Close employee form', 'إغلاق نموذج الموظف')} onClick={() => setEmployeeFormOpen(false)}><X size={18}/></button></div>
             <div className="staff-form-grid">
+              <label>Email<input required={!editingEmployeeId} type="email" value={employeeDraft.email} onChange={event => updateEmployeeDraft('email', event.target.value)}/></label>
+              <label>Password<input required={!editingEmployeeId} minLength={8} type="password" value={employeeDraft.password} onChange={event => updateEmployeeDraft('password', event.target.value)}/></label>
+              <label>Job role<select value={employeeDraft.job_title} onChange={event => updateEmployeeDraft('job_title', event.target.value)}>{['Cashier', 'Sales Associate', 'Store Supervisor', 'Store Manager', 'Inventory Staff'].map(role => <option key={role}>{role}</option>)}</select></label>
               <label>{copy(isArabic, 'Full name', 'الاسم الكامل')}<input required maxLength={120} value={employeeDraft.full_name} onChange={event => updateEmployeeDraft('full_name', event.target.value)}/></label>
               <label>{copy(isArabic, 'Phone', 'رقم الهاتف')}<input type="tel" maxLength={40} value={employeeDraft.phone} onChange={event => updateEmployeeDraft('phone', event.target.value)}/></label>
               <label>{copy(isArabic, 'Job title', 'المسمى الوظيفي')}<input maxLength={100} value={employeeDraft.job_title} onChange={event => updateEmployeeDraft('job_title', event.target.value)}/></label>

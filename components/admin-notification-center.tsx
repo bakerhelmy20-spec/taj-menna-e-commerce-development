@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, Check, CheckCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -48,8 +48,17 @@ export function AdminNotificationCenter() {
   const [devicePushBusy, setDevicePushBusy] = useState(false)
   const [testPushBusy, setTestPushBusy] = useState(false)
   const [iosInstallRequired, setIosInstallRequired] = useState(false)
+  const [notificationPage, setNotificationPage] = useState(0)
+  const [showAllNotifications, setShowAllNotifications] = useState(false)
   const devicePushIsActive = useRef(false)
   const centerRef = useRef<HTMLDivElement>(null)
+  const notificationsPerPage = 5
+  const pageCount = Math.max(1, Math.ceil(items.length / notificationsPerPage))
+  const currentPage = Math.min(notificationPage, pageCount - 1)
+  const pageStart = currentPage * notificationsPerPage
+  const visibleItems = showAllNotifications
+    ? items
+    : items.slice(pageStart, pageStart + notificationsPerPage)
 
   useEffect(() => {
     if (!open) return
@@ -68,7 +77,7 @@ export function AdminNotificationCenter() {
   }, [open])
 
   const refresh = useCallback(async () => {
-    const { data, error } = await client.from('notifications').select('id,type,title,message,link,metadata,is_read,created_at').order('created_at', { ascending: false }).limit(20)
+    const { data, error } = await client.from('notifications').select('id,type,title,message,link,metadata,is_read,created_at').eq('is_read', false).order('created_at', { ascending: false }).limit(50)
     if (error) {
       console.error('[Taj Menna] Could not load admin notifications:', error.message)
       return
@@ -94,16 +103,20 @@ export function AdminNotificationCenter() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload: { new: AdminNotification }) => {
         const incoming = payload.new as AdminNotification
         if (!incoming?.id) return
-        setItems(current => current.some(item => item.id === incoming.id) ? current : [incoming, ...current].slice(0, 20))
-        void refreshUnreadCount()
-        toast(incoming.title, { description: incoming.message, duration: 6000 })
-        if (!devicePushIsActive.current && 'Notification' in window && window.Notification.permission === 'granted') {
-          new window.Notification(incoming.title, { body: incoming.message, icon: '/icon-192.png' })
+        if (!incoming.is_read) {
+          setItems(current => current.some(item => item.id === incoming.id) ? current : [incoming, ...current].slice(0, 50))
+          toast(incoming.title, { description: incoming.message, duration: 6000 })
+          if (!devicePushIsActive.current && 'Notification' in window && window.Notification.permission === 'granted') {
+            new window.Notification(incoming.title, { body: incoming.message, icon: '/icon-192.png' })
+          }
         }
+        void refreshUnreadCount()
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, (payload: { new: AdminNotification }) => {
         const updated = payload.new as AdminNotification
-        setItems(current => current.map(item => item.id === updated.id ? updated : item))
+        setItems(current => updated.is_read
+          ? current.filter(item => item.id !== updated.id)
+          : current.map(item => item.id === updated.id ? updated : item))
         void refreshUnreadCount()
       })
       .subscribe((status: string) => {
@@ -160,9 +173,11 @@ export function AdminNotificationCenter() {
   const markReadAndNavigate = async (item: AdminNotification) => {
     if (!item.is_read) {
       const { error } = await client.from('notifications').update({ is_read: true }).eq('id', item.id)
-      if (error) console.error('[Taj Menna] Could not mark notification as read:', error.message)
-      else {
-        setItems(current => current.map(value => value.id === item.id ? { ...value, is_read: true } : value))
+      if (error) {
+        console.error('[Taj Menna] Could not mark notification as read:', error.message)
+        toast.error('Could not mark notification as read.')
+      } else {
+        setItems(current => current.filter(value => value.id !== item.id))
         void refreshUnreadCount()
       }
     }
@@ -171,13 +186,25 @@ export function AdminNotificationCenter() {
     router.push(destination)
   }
 
+  const dismissNotification = async (id: string, event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    const { error } = await client.from('notifications').update({ is_read: true }).eq('id', id)
+    if (error) {
+      console.error('[Taj Menna] Could not dismiss notification:', error.message)
+      toast.error('Could not mark notification as read.')
+      return
+    }
+    setItems(current => current.filter(item => item.id !== id))
+    void refreshUnreadCount()
+  }
+
   const markAllRead = async () => {
     const { error } = await client.from('notifications').update({ is_read: true }).eq('is_read', false)
     if (error) {
       toast.error('Could not mark notifications as read.')
       return
     }
-    setItems(current => current.map(item => ({ ...item, is_read: true })))
+    setItems([])
     setUnreadCount(0)
   }
 
@@ -289,19 +316,32 @@ export function AdminNotificationCenter() {
         {permission === 'default' && <button type="button" className="admin-notification-permission" onClick={() => void enableBrowserNotifications()}>Enable browser notifications</button>}
         {permission === 'denied' && <p className="admin-notification-permission-note">Browser notifications are blocked. Allow them in your browser’s site settings.</p>}
         {permission === 'unsupported' && <p className="admin-notification-permission-note">Browser notifications aren’t supported here.</p>}
-        {devicePushState === 'active' && <button type="button" className="admin-notification-device-push active" aria-label="Turn off device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Updating device alerts…' : 'Device alerts active'}</button>}
-        {devicePushState === 'active' && <button type="button" className="admin-notification-device-push" disabled={testPushBusy} onClick={() => void sendTestPush()}>{testPushBusy ? 'Sending test push…' : 'Send test push'}</button>}
-        {devicePushState === 'inactive' && <button type="button" className="admin-notification-device-push" aria-label="Enable device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Enabling device alerts…' : 'Enable device push notifications'}</button>}
+        {(devicePushState === 'active' || devicePushState === 'inactive') && <div className="admin-notification-device-controls">
+          {devicePushState === 'active' && <button type="button" className="admin-notification-device-push active" aria-label="Turn off device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Updating device alerts…' : 'Device alerts active'}</button>}
+          {devicePushState === 'active' && <button type="button" className="admin-notification-device-push" disabled={testPushBusy} onClick={() => void sendTestPush()}>{testPushBusy ? 'Sending test push…' : 'Send test push'}</button>}
+          {devicePushState === 'inactive' && <button type="button" className="admin-notification-device-push" aria-label="Enable device push notifications" disabled={devicePushBusy} onClick={() => void toggleDevicePush()}>{devicePushBusy ? 'Enabling device alerts…' : 'Enable device push notifications'}</button>}
+        </div>}
         {devicePushState === 'checking' && <p className="admin-notification-permission-note">Checking device push support…</p>}
         {devicePushState === 'unconfigured' && <p className="admin-notification-permission-note">Device push notifications are not configured yet.</p>}
         {devicePushState === 'unsupported' && iosInstallRequired && <p className="admin-notification-permission-note">On iPhone, tap Share → Add to Home Screen first to enable lock-screen alerts.</p>}
         {devicePushState === 'unsupported' && !iosInstallRequired && <p className="admin-notification-permission-note">This browser does not support device push notifications.</p>}
-        <div className="admin-notification-list">
-          {items.length === 0 ? <p className="admin-notification-empty">You’re all caught up.</p> : items.map(item => <button type="button" className={`admin-notification-item${item.is_read ? '' : ' unread'}`} key={item.id} onClick={() => void markReadAndNavigate(item)}>
-            <span className="admin-notification-indicator" aria-hidden="true">{item.is_read ? <Check size={13}/> : <i/>}</span>
-            <span className="admin-notification-copy"><strong>{item.title}</strong><span>{item.message}</span><time dateTime={item.created_at}>{relativeTime(item.created_at)}</time></span>
-          </button>)}
+        <div className="admin-notification-list" key={showAllNotifications ? 'all' : currentPage}>
+          {items.length === 0 ? <p className="admin-notification-empty">You’re all caught up.</p> : visibleItems.map(item => <div className={`admin-notification-item${item.is_read ? '' : ' unread'}`} key={item.id}>
+            <button type="button" className="admin-notification-open" aria-label={`Open notification: ${item.title}`} onClick={() => void markReadAndNavigate(item)}>
+              <span className="admin-notification-indicator" aria-hidden="true">{item.is_read ? <Check size={13}/> : <i/>}</span>
+              <span className="admin-notification-copy"><strong>{item.title}</strong><span>{item.message}</span><time dateTime={item.created_at}>{relativeTime(item.created_at)}</time></span>
+            </button>
+            {!item.is_read && <button type="button" className="admin-notification-dismiss" aria-label={`Mark ${item.title} as read`} title="Mark as read" onClick={event => void dismissNotification(item.id, event)}><Check size={15} aria-hidden="true"/></button>}
+          </div>)}
         </div>
+        {items.length > notificationsPerPage && <nav className="admin-notification-pagination" aria-label="Notification pages">
+          <span aria-live="polite">{showAllNotifications ? `1-${items.length}` : `${pageStart + 1}-${Math.min(pageStart + notificationsPerPage, items.length)}`} of {items.length}</span>
+          <div>
+            <button type="button" aria-label="Previous notifications" disabled={showAllNotifications || currentPage === 0} onClick={() => setNotificationPage(currentPage - 1)}>Prev</button>
+            <button type="button" aria-label="Next notifications" disabled={showAllNotifications || currentPage >= pageCount - 1} onClick={() => setNotificationPage(currentPage + 1)}>Next</button>
+            <button type="button" aria-pressed={showAllNotifications} onClick={() => setShowAllNotifications(value => !value)}>{showAllNotifications ? 'Show pages' : 'View all'}</button>
+          </div>
+        </nav>}
       </section>}
     </div>
   )

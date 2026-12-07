@@ -21,6 +21,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   reviews: 'Reviews',
   targets: 'Growth & Sales Advisor',
   analytics: 'Analytics',
+  staff: 'Staff',
   settings: 'Settings',
 }
 

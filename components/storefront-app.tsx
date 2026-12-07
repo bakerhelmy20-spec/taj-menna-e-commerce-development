@@ -19,7 +19,7 @@ import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
 import { getSafeExternalUrl } from '@/lib/utils'
 import { PaymentBrandMarks } from '@/components/payment-brand-marks'
 import type { AnalyticsData } from '@/components/admin-analytics'
-import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, X, Eye, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
+import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, UserCheck, X, Eye, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
 import { resolveImageUrl } from '@/lib/image-url'
@@ -80,6 +80,14 @@ const AdminSettingsPanel = dynamic(
   {
     ssr: false,
     loading: () => <div className="settings-stack" role="status" aria-label="Loading settings" aria-busy="true" />,
+  },
+)
+
+const AdminStaffManagementPanel = dynamic(
+  () => import('@/components/admin-staff-management').then(({ AdminStaffManagement }) => AdminStaffManagement),
+  {
+    ssr: false,
+    loading: () => <div className="admin-card staff-loading" role="status" aria-label="Loading staff management" aria-busy="true" />,
   },
 )
 
@@ -2087,7 +2095,7 @@ function CustomerTable({ orders }: { orders: Order[] }) {
 }
 
 function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string> }) {
-  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Settings', icon: Settings }]
+  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }]
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
@@ -2106,16 +2114,16 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
     <section className="admin-layout">
       <aside className={`admin-sidebar ${mobileAdminOpen ? 'open' : ''}`}>
         <Logo />
-        <div className="admin-nav">{nav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name}</button>)}</div>
+        <div className="admin-nav">{nav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name === 'Staff' && isArabic ? 'الموظفون' : name}</button>)}</div>
         <button className="store-link" onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button>
         <button className="store-link" onClick={onSignOut}><X size={16}/> {isArabic ? 'تسجيل الخروج' : 'Sign out securely'}</button>
         <div className="admin-user"><div className="avatar">AM</div><div><strong>Admin Menna</strong><span>Store manager</span></div></div>
       </aside>
-      {mobileAdminOpen && <div className="mobile-menu-overlay admin-mobile-overlay" onClick={() => setMobileAdminOpen(false)}><aside className="mobile-menu-drawer admin-mobile-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileAdminOpen(false)} aria-label="Close admin navigation"><X/></button></div><nav className="mobile-menu-links">{nav.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => { setTab(name); setMobileAdminOpen(false) }}><Icon size={16}/>{name}</button>)}<button onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button onClick={onSignOut}><X size={16}/> Sign out securely</button></nav></aside></div>}
+      {mobileAdminOpen && <div className="mobile-menu-overlay admin-mobile-overlay" onClick={() => setMobileAdminOpen(false)}><aside className="mobile-menu-drawer admin-mobile-drawer" onClick={event => event.stopPropagation()}><div className="drawer-head"><Logo/><button onClick={() => setMobileAdminOpen(false)} aria-label="Close admin navigation"><X/></button></div><nav className="mobile-menu-links">{nav.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => { setTab(name); setMobileAdminOpen(false) }}><Icon size={16}/>{name === 'Staff' && isArabic ? 'الموظفون' : name}</button>)}<button onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button><button onClick={onSignOut}><X size={16}/> Sign out securely</button></nav></aside></div>}
       <div className="admin-main">
         <header className="admin-header">
           <button className="admin-mobile-menu-button" aria-label="Open admin navigation" aria-expanded={mobileAdminOpen} onClick={() => setMobileAdminOpen(true)}><Menu size={18}/></button>
-          <div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab}</h1></div>
+          <div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab === 'Staff' && isArabic ? 'الموظفون' : tab}</h1></div>
           <div className="admin-head-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 }}><AdminNotificationCenter/><button className="icon-button" onClick={() => setTab('Settings')} aria-label="Open settings"><Settings size={18}/></button></div>
         </header>
         <div className="quick-actions"><button onClick={onAdd}><Plus size={15}/> Quick add product</button><label><Search size={15}/><input type="search" dir="auto" aria-label={tab === 'Products' ? 'Search products' : 'Search orders'} placeholder="Search orders or products" value={searchQuery} onChange={event => handleSearchChange(event.target.value)}/>{searchQuery && <button type="button" className="row-action" onClick={() => setSearchQuery('')} aria-label="Clear search"><X size={14}/></button>}</label></div>
@@ -2136,6 +2144,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Customers' && <CustomerTable orders={orders}/>}
         {tab === 'Reviews' && <AdminReviews isArabic={isArabic}/>}
         {tab === 'Growth & Sales Advisor' && <AdminTargetsPanel isArabic={isArabic} money={money} onNavigate={setTab}/>}
+        {tab === 'Staff' && <AdminStaffManagementPanel isArabic={isArabic}/>}
         {selectedOrder && <OrderDetails order={selectedOrder} products={products} money={money} isArabic={isArabic} onClose={() => setSelectedOrder(null)}/>}
         {barcodeModalOpen && <BarcodePrintManager products={products} onEnsureBarcode={onEnsureBarcode} onClose={() => setBarcodeModalOpen(false)}/>}
       </div>

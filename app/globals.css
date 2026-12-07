@@ -2011,3 +2011,208 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
     display:none!important;
   }
 }
+
+/* Staff management */
+.staff-module{display:grid;gap:18px;min-width:0;color:var(--ink)}
+.staff-module-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:4px 2px}
+.staff-module-heading h2{margin:6px 0;font:400 clamp(25px,3vw,34px)/1.15 Georgia,serif}
+.staff-module-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.staff-heading-mark{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--rose)}
+.staff-subtabs{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:2px 0 8px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.staff-subtabs button{flex:0 0 auto;min-height:38px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.staff-subtabs button:hover{background:#f2e9e2;color:var(--ink)}
+.staff-subtabs button.active{border-color:#d6c3b4;background:var(--paper);color:var(--ink);font-weight:600}
+.staff-state{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #d6c8b7;border-radius:7px;background:#f7f1e9;color:#514235;font-size:12px}
+.staff-state.error{border-color:#e8c2b9;background:#fff6f3;color:#8f392d}
+.staff-state button{min-height:32px;padding:0 10px;border:1px solid currentColor;border-radius:5px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.staff-module .admin-card{min-width:0;padding:clamp(16px,2.4vw,26px);border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.staff-section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.staff-section-heading h3{margin:5px 0 0;font:400 clamp(20px,2.4vw,27px)/1.2 Georgia,serif}
+.staff-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.staff-toolbar button,.staff-form-actions button,.staff-row-actions button,.staff-shift-card button,.staff-payslip-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid #d7c8ba;border-radius:6px;background:#fffdfa;color:#514235;font:inherit;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
+.staff-module .dark-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:var(--ink);color:#fff;font:inherit;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
+.staff-module .dark-button:hover:not(:disabled){background:#211b17;color:#fff}
+.staff-module button:disabled{opacity:.55;cursor:not-allowed}
+.staff-row-actions .dark-button{min-height:32px;padding:0 9px;font-size:10px}
+.staff-toolbar .dark-button{min-height:38px}
+.staff-date-control{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fffdfa;color:var(--muted);font-size:11px}
+.staff-date-control svg{flex:0 0 auto;color:var(--rose)}
+.staff-date-control input{width:auto;min-width:116px;min-height:34px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px}
+.staff-date-control input[type=month]{min-width:128px}
+.staff-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.staff-kpi{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:12px 14px;border:1px solid var(--line);border-radius:7px;background:#fffdfa}
+.staff-kpi span{color:var(--muted);font-size:11px}
+.staff-kpi strong{font:500 24px/1 Georgia,serif}
+.staff-kpi.present strong{color:#4d7654}
+.staff-kpi.late strong{color:#a46a37}
+.staff-kpi.absent strong{color:#a3483f}
+.staff-kpi.on_leave strong{color:#756184}
+.staff-table-scroll{width:100%;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:7px;background:#fffdfa;overscroll-behavior:contain}
+.staff-table{width:100%;min-width:880px;border-collapse:collapse;font-size:11px;text-align:start}
+.staff-table th{padding:10px 11px;border-bottom:1px solid var(--line);background:#f7f2ec;color:var(--muted);font-size:9px;font-weight:600;letter-spacing:.07em;text-align:start;text-transform:uppercase;white-space:nowrap}
+.staff-table td{padding:11px;border-bottom:1px solid #eee7e0;vertical-align:middle}
+.staff-table tbody tr:last-child td{border-bottom:0}
+.staff-table td>strong,.staff-table td>small{display:block}
+.staff-table td>strong{font-size:11px;font-weight:600}
+.staff-table td>small{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
+.staff-muted{color:var(--muted)}
+.attendance-table{min-width:1120px}
+.attendance-table td{min-width:94px}
+.attendance-table td:first-child{min-width:150px}
+.attendance-table td:last-child{min-width:310px}
+.staff-time-input,.staff-money-input{box-sizing:border-box;width:112px;min-height:34px;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:11px}
+.staff-time-input{width:108px}
+.staff-status{display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:3px 8px;border:1px solid #e3d8cc;border-radius:999px;background:#f4eee8;color:#63564d;font-size:9px;font-weight:600;white-space:nowrap}
+.staff-status.present,.staff-status.approved{border-color:#d3e2d2;background:#eff7ee;color:#3f6944}
+.staff-status.late,.staff-status.pending{border-color:#ead6b9;background:#fff7e9;color:#8a6130}
+.staff-status.absent,.staff-status.rejected{border-color:#e8c9c4;background:#fff2ef;color:#96483f}
+.staff-status.on_leave{border-color:#ddd2e5;background:#f6f0fa;color:#6b557c}
+.staff-status.off_day,.staff-status.inactive{border-color:#e1ded9;background:#f1efec;color:#77716b}
+.staff-row-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.staff-row-actions button{min-height:30px;padding:0 8px;font-size:10px}
+.staff-row-actions button:hover,.staff-toolbar button:hover,.staff-form-actions button:hover,.staff-payslip-button:hover{border-color:#b99f88;background:#f6efe8;color:var(--ink)}
+.staff-row-actions .staff-secondary-action,.staff-form-actions .staff-secondary-action,.staff-toolbar .staff-secondary-action,.staff-payslip-button{background:#fffdfa;color:#514235}
+.staff-row-actions.compact{gap:6px}
+.staff-row-actions.compact button{min-height:30px}
+.staff-secondary-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid #d7c8ba;border-radius:6px;background:#fffdfa;color:#514235;font:inherit;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
+.staff-empty{margin:0;padding:24px 12px;color:var(--muted);font-size:12px;text-align:center}
+.staff-form{display:grid;gap:16px;margin:0 0 18px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fffdfa}
+.staff-form-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.staff-form-heading h4{margin:0;font:500 17px Georgia,serif}
+.staff-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.staff-form-grid>label{display:grid;align-content:start;gap:6px;min-width:0;color:var(--muted);font-size:10px;font-weight:600}
+.staff-form-grid input:not([type=checkbox]),.staff-form-grid select{box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+.staff-form-grid input:focus,.staff-form-grid select:focus,.staff-time-input:focus,.staff-money-input:focus{outline:2px solid rgba(169,130,112,.3);outline-offset:1px}
+.staff-switch-row{display:flex!important;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:#fff}
+.staff-switch-row input,.staff-weekdays input{accent-color:var(--rose)}
+.staff-salary-preview{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:12px 14px;border:1px solid #e5d8ca;border-radius:6px;background:#f8f3ed;color:var(--ink);font-size:11px}
+.staff-salary-preview>strong{flex:0 0 100%;font-size:11px}
+.staff-salary-preview>span{font-weight:600}
+.staff-salary-preview small{flex:0 0 100%;color:var(--muted);font-size:10px;line-height:1.5}
+.staff-form-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.staff-icon-button,.payslip-close{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:#fffdfa;color:var(--ink);cursor:pointer}
+.staff-icon-button:hover,.payslip-close:hover{border-color:#b99f88;background:#f6efe8}
+.staff-shift-grid{display:grid;gap:8px}
+.staff-shift-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fffdfa}
+.staff-shift-card>div:first-child{display:grid;gap:4px;min-width:0}
+.staff-shift-card>div:first-child strong{font-size:12px}
+.staff-shift-card>div:first-child span{font-size:11px}
+.staff-shift-card>div:first-child small{color:var(--muted);font-size:10px}
+.staff-weekdays{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0;padding:10px;border:1px solid var(--line);border-radius:6px}
+.staff-weekdays legend{padding:0 5px;color:var(--muted);font-size:10px;font-weight:600}
+.staff-weekdays label{display:inline-flex;align-items:center;gap:5px;font-size:10px}
+.leave-form{margin-bottom:20px}
+.staff-leave-list{display:grid;gap:8px}
+.staff-leave-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:7px;background:#fffdfa}
+.staff-leave-main{display:grid;gap:4px;min-width:0}
+.staff-leave-main strong{font-size:12px}
+.staff-leave-main span{font-size:11px}
+.staff-leave-main small,.staff-leave-meta>span:last-child{color:var(--muted);font-size:10px}
+.staff-leave-meta{display:grid;justify-items:start;gap:5px}
+.staff-payroll-note{margin:-7px 0 14px;color:var(--muted);font-size:11px;line-height:1.5}
+.payroll-table{min-width:1180px}
+.payroll-table td{min-width:118px}
+.payroll-table td:first-child{min-width:170px}
+.payroll-table td:nth-child(2){min-width:160px}
+.payroll-table td:nth-child(6){min-width:145px}
+.payroll-table td:nth-child(7){min-width:150px}
+.staff-net-salary{white-space:nowrap}
+.staff-payment-actions{display:grid;justify-items:start;gap:6px}
+.staff-payment-actions button{min-height:28px;padding:0 8px}
+.staff-payslip-button{min-height:34px}
+.payslip-overlay{z-index:110;align-items:center;justify-content:center;overflow:auto;padding:20px;background:rgba(35,27,23,.58)}
+.payslip-print{position:relative;width:min(760px,100%);max-height:calc(100dvh - 40px);overflow:auto;padding:clamp(20px,4vw,38px);border:1px solid var(--line);border-radius:10px;background:#fffdfa;color:var(--ink);box-shadow:0 20px 70px rgba(20,15,12,.24)}
+.payslip-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.payslip-header h2{margin:5px 0;font:400 28px Georgia,serif}
+.payslip-header p{margin:0;color:var(--muted);font-size:12px}
+.payslip-employee,.payslip-period{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.payslip-employee>div,.payslip-period>div{display:grid;gap:5px;min-width:0}
+.payslip-employee span,.payslip-period span{color:var(--muted);font-size:10px}
+.payslip-employee strong,.payslip-period strong{font-size:12px;overflow-wrap:anywhere}
+.payslip-period{grid-template-columns:repeat(5,minmax(0,1fr));padding:13px;border:1px solid var(--line);border-radius:6px;background:#faf7f3}
+.payslip-attendance,.payslip-breakdown{margin-top:20px}
+.payslip-attendance h3,.payslip-breakdown h3{margin:0 0 9px;font:500 15px Georgia,serif}
+.payslip-attendance{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.payslip-attendance h3{grid-column:1/-1}
+.payslip-attendance>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:5px}
+.payslip-attendance span{color:var(--muted);font-size:9px}
+.payslip-attendance strong{font-size:14px}
+.payslip-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #eee7e0;font-size:11px}
+.payslip-breakdown>div strong{font-weight:600;text-align:end}
+.payslip-breakdown .deduction strong{color:#8f392d}
+.payslip-breakdown .payslip-net{margin-top:8px;padding:13px 0;border-top:1px solid var(--ink);border-bottom:0;font-size:14px;font-weight:700}
+.payslip-net strong{font-size:18px}
+.payslip-signatures{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:45px}
+.payslip-signatures>div{display:grid;gap:8px;min-height:45px;border-top:1px solid #988b80}
+.payslip-signatures span{padding-top:7px;color:var(--muted);font-size:10px}
+.payslip-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+
+@media(max-width:900px){
+  .staff-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .staff-leave-row{grid-template-columns:minmax(0,1fr) auto}
+  .staff-leave-row>.staff-row-actions{grid-column:1/-1;justify-content:flex-end}
+  .payslip-period{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .staff-module{gap:13px}
+  .staff-module-heading{align-items:flex-start}
+  .staff-module-heading h2{font-size:25px}
+  .staff-module-heading p{max-width:38ch;font-size:11px}
+  .staff-heading-mark{flex-basis:40px;width:40px;height:40px}
+  .staff-subtabs{margin-inline:-4px;padding-inline:4px}
+  .staff-subtabs button{min-height:36px;padding:0 11px;font-size:10px}
+  .staff-module .admin-card{padding:15px 12px}
+  .staff-section-heading{align-items:flex-start;flex-direction:column}
+  .staff-toolbar{width:100%}
+  .staff-toolbar button{flex:1 1 auto}
+  .staff-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .staff-kpi{min-height:58px;padding:9px 10px}
+  .staff-kpi strong{font-size:21px}
+  .staff-date-control{max-width:100%;flex-wrap:wrap}
+  .staff-date-control input{min-width:120px}
+  .staff-form{padding:13px}
+  .staff-form-grid{grid-template-columns:1fr}
+  .staff-form-actions{justify-content:stretch}
+  .staff-form-actions button{flex:1 1 auto}
+  .staff-shift-card{align-items:flex-start;flex-direction:column}
+  .staff-shift-card .staff-row-actions{width:100%}
+  .staff-leave-row{grid-template-columns:1fr;gap:9px}
+  .staff-leave-row>.staff-row-actions{grid-column:auto;justify-content:flex-start}
+  .payslip-overlay{align-items:flex-start;padding:12px}
+  .payslip-print{max-height:calc(100dvh - 24px);padding:18px 14px}
+  .payslip-header h2{font-size:23px}
+  .payslip-employee{grid-template-columns:1fr 1fr}
+  .payslip-period{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .payslip-attendance{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .payslip-signatures{gap:24px}
+}
+
+@page staff-payslip-page{size:A4 portrait;margin:14mm}
+@media print{
+  body[data-staff-payslip]{width:auto!important;min-width:0!important;margin:0!important;background:#fff!important}
+  body[data-staff-payslip]>*:not(.payslip-overlay){display:none!important}
+  body[data-staff-payslip] .payslip-overlay{display:block!important;position:static!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  body[data-staff-payslip] .payslip-overlay,
+  body[data-staff-payslip] .payslip-overlay *{visibility:visible!important}
+  body[data-staff-payslip] .payslip-print{display:block!important;position:static!important;page:staff-payslip-page!important;width:100%!important;height:auto!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#000!important;font:10pt/1.45 Arial,Helvetica,sans-serif!important}
+  body[data-staff-payslip] .payslip-print *{color:#000!important}
+  body[data-staff-payslip] .payslip-header{padding-bottom:5mm!important;border-color:#444!important}
+  body[data-staff-payslip] .payslip-header h2{font-size:20pt!important}
+  body[data-staff-payslip] .payslip-header p,
+  body[data-staff-payslip] .payslip-employee span,
+  body[data-staff-payslip] .payslip-period span,
+  body[data-staff-payslip] .payslip-attendance span,
+  body[data-staff-payslip] .payslip-signatures span{font-size:8pt!important}
+  body[data-staff-payslip] .payslip-employee,
+  body[data-staff-payslip] .payslip-period,
+  body[data-staff-payslip] .payslip-attendance{break-inside:avoid}
+  body[data-staff-payslip] .payslip-period{background:#fff!important}
+  body[data-staff-payslip] .payslip-breakdown>div{padding:2.5mm 0!important;border-color:#bbb!important}
+  body[data-staff-payslip] .payslip-breakdown .payslip-net{border-top:1px solid #000!important;font-size:12pt!important}
+  body[data-staff-payslip] .payslip-breakdown .payslip-net strong{font-size:15pt!important;font-weight:700!important}
+  body[data-staff-payslip] .payslip-signatures{margin-top:18mm!important}
+  body[data-staff-payslip] .payslip-signatures>div{border-color:#555!important}
+  body[data-staff-payslip] .payslip-actions,
+  body[data-staff-payslip] .payslip-close,
+  body[data-staff-payslip] [data-sonner-toaster]{display:none!important}
+}

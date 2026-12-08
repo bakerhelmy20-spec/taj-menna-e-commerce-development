@@ -17,7 +17,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const items = data.items
   const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(order.status.toLowerCase().replace(/[_-]+/g, ' ')))
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
-  const aov = revenueOrders.length ? revenue / revenueOrders.length : 0
+  const aov = revenueOrders.length ? Math.round(revenue / revenueOrders.length) : 0
   const itemsSold = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0)
 
   const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Partially Returned', 'Cancelled', 'Completed']

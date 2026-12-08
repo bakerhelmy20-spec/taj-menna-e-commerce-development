@@ -1848,14 +1848,11 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         </div>
         <div className="cashier-header-actions">
           {staffEmployee && myOtp && <span className="staff-status present">My Code: {myOtp.slice(0, 3)} {myOtp.slice(3)} ({otpSeconds}s)</span>}
-          <button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>
-          {staffEmployee && (!staffAttendance?.check_in_at ? <button type="button" className="cashier-header-action cashier-header-action--accent" onClick={() => void staffCheck()}>Check in</button> : !staffAttendance.check_out_at ? <><span className="staff-status present">In {new Date(staffAttendance.check_in_at).toLocaleTimeString()}</span><button type="button" className="cashier-header-action cashier-header-action--accent" onClick={() => void staffCheck(true)}>Check out</button></> : <span className="staff-status present">Checked out · {Math.floor(Number(staffAttendance.worked_minutes ?? 0) / 60)}h {Number(staffAttendance.worked_minutes ?? 0) % 60}m</span>)}
           {staffEmployee && <button type="button" className="cashier-header-action" onClick={() => setLeaveOpen(true)}>Request leave</button>}
           <button type="button" className="cashier-header-action" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Returns</button>
           <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>Sign out</button>
         </div>
       </header>
-      <button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>
       {pinKioskOpen && <StaffPinKioskModal onClose={() => setPinKioskOpen(false)} />}
       {leaveOpen && <div className="overlay" onClick={() => setLeaveOpen(false)}><section className="admin-card" role="dialog" onClick={event => event.stopPropagation()}><h2>Request Leave / طلب إجازة</h2><form className="staff-form" onSubmit={async event => { event.preventDefault(); if (!supabase || !staffEmployee) return; await supabase.from('staff_leaves').insert({ store_id: 'default', employee_id: staffEmployee.id, ...leaveDraft, status: 'pending', is_paid: leaveDraft.leave_type !== 'unpaid' }); setLeaveOpen(false); void loadStaffSelf() }}><select value={leaveDraft.leave_type} onChange={event => setLeaveDraft(current => ({ ...current, leave_type: event.target.value }))}>{['annual', 'sick', 'casual', 'unpaid'].map(type => <option key={type}>{type}</option>)}</select><input type="date" value={leaveDraft.start_date} onChange={event => setLeaveDraft(current => ({ ...current, start_date: event.target.value }))}/><input type="date" value={leaveDraft.end_date} onChange={event => setLeaveDraft(current => ({ ...current, end_date: event.target.value }))}/><textarea placeholder="Reason" value={leaveDraft.reason} onChange={event => setLeaveDraft(current => ({ ...current, reason: event.target.value }))}/><button className="dark-button">Submit pending request</button></form>{staffLeaves.map(leave => <p key={leave.id}>{leave.start_date} – {leave.end_date} · {leave.status}</p>)}</section></div>}
       {pendingStock && (
@@ -1877,7 +1874,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         </section>
       )}
       <div className="cashier-toolbar">
-        <label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label>
+        <div className="cashier-kiosk-bar"><button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>{staffEmployee && myOtp && <span className="staff-status present">My Code: {myOtp.slice(0, 3)} {myOtp.slice(3)} ({otpSeconds}s)</span>}</div><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label>
         <form className="cashier-barcode-scanner" onSubmit={submitScan}>
           <label>
             <span>Scan barcode</span>

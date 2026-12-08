@@ -141,6 +141,8 @@ type PayrollSummary = {
   lateDeduction: number
   absenceDeduction: number
   overtimePay: number
+  earlyLeaveMinutes: number
+  earlyLeaveDeduction: number
   netSalary: number
 }
 
@@ -269,6 +271,11 @@ function buildPayrollSummary(
   const dailyRate = baseSalary / workingDays
   const lateMinutes = workedLogs.reduce((sum, row) => sum + Math.max(0, numberValue(row.late_minutes)), 0)
   const overtimeMinutes = workedLogs.reduce((sum, row) => sum + Math.max(0, numberValue(row.overtime_minutes)), 0)
+  const shiftMinutes = Math.max(0, numberValue(employee.shift_hours_per_day)) * 60
+  const earlyLeaveMinutes = workedLogs.reduce((sum, row) => {
+    if (!row.check_out_at || !shiftMinutes) return sum
+    return sum + Math.max(0, shiftMinutes - numberValue(row.late_minutes) - numberValue(row.worked_minutes))
+  }, 0)
   const absentDays = [...absentDates].filter(date => !unpaidLeaveDates.has(date)).length
   const bonuses = Math.max(0, numberValue(draft?.bonuses ?? adjustment?.bonuses))
   const advances = Math.max(0, numberValue(draft?.advances ?? adjustment?.advances))
@@ -276,7 +283,8 @@ function buildPayrollSummary(
   const lateDeduction = (lateMinutes / 60) * hourlyRate
   const absenceDeduction = (absentDays + unpaidLeaveDates.size) * dailyRate
   const overtimePay = (overtimeMinutes / 60) * hourlyRate
-  const netSalary = Math.max(0, baseSalary + overtimePay + bonuses - lateDeduction - absenceDeduction - advances - manualDeductions)
+  const earlyLeaveDeduction = (earlyLeaveMinutes / 60) * hourlyRate
+  const netSalary = Math.max(0, baseSalary + overtimePay + bonuses - lateDeduction - absenceDeduction - earlyLeaveDeduction - advances - manualDeductions)
 
   return {
     employee,
@@ -297,6 +305,8 @@ function buildPayrollSummary(
     lateDeduction,
     absenceDeduction,
     overtimePay,
+    earlyLeaveMinutes,
+    earlyLeaveDeduction,
     netSalary,
   }
 }

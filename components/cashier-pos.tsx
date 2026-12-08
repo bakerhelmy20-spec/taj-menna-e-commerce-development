@@ -1323,9 +1323,10 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     if (!supabase || !staffEmployee) return
     const now = new Date(); const checkIn = staffAttendance?.check_in_at ? new Date(staffAttendance.check_in_at) : now
     const worked = checkout ? Math.max(0, Math.round((now.getTime() - checkIn.getTime()) / 60000)) : 0
-    const shiftStart = staffShift ? new Date(`${staffDate}T${staffShift.start_time}`) : now
+    const shiftStart = staffShift ? new Date(`${staffDate}T${String(staffShift.start_time).slice(0, 8)}`) : now
     const late = checkout ? Number(staffAttendance?.late_minutes ?? 0) : Math.max(0, Math.round((now.getTime() - shiftStart.getTime()) / 60000) - Number(staffShift?.grace_minutes ?? 0))
-    await supabase.from('staff_attendance').upsert({ store_id: 'default', employee_id: staffEmployee.id, shift_id: staffEmployee.shift_id, work_date: staffDate, status: late > 0 ? 'late' : 'present', check_in_at: checkIn.toISOString(), check_out_at: checkout ? now.toISOString() : null, worked_minutes: worked, late_minutes: late, overtime_minutes: Math.max(0, worked - Number(staffEmployee.shift_hours_per_day ?? 8) * 60) }, { onConflict: 'employee_id,work_date' })
+    const shiftMinutes = Number(staffEmployee.shift_hours_per_day ?? staffShift?.shift_hours ?? 8) * 60
+    await supabase.from('staff_attendance').upsert({ store_id: 'default', employee_id: staffEmployee.id, shift_id: staffEmployee.shift_id, work_date: staffDate, status: late > 0 ? 'late' : 'present', check_in_at: checkIn.toISOString(), check_out_at: checkout ? now.toISOString() : null, worked_minutes: worked, late_minutes: late, overtime_minutes: Math.max(0, worked - shiftMinutes) }, { onConflict: 'employee_id,work_date' })
     void loadStaffSelf()
   }
   const [posProducts, setPosProducts] = useState(products)

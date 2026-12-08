@@ -1847,7 +1847,6 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <p>{user.email}</p>
         </div>
         <div className="cashier-header-actions">
-          {staffEmployee && myOtp && <span className="staff-status present">My Code: {myOtp.slice(0, 3)} {myOtp.slice(3)} ({otpSeconds}s)</span>}
           {staffEmployee && <button type="button" className="cashier-header-action" onClick={() => setLeaveOpen(true)}>Request leave</button>}
           <button type="button" className="cashier-header-action" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Returns</button>
           <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>Sign out</button>

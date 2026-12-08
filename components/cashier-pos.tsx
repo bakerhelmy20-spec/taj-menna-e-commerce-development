@@ -8,6 +8,7 @@ import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, Sho
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'
+import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 
 type PosProduct = { id: number; name: string; category: string; price: number; stock: number; barcode: string; image_url?: string; image: string }
 type CartLine = PosProduct & { quantity: number }
@@ -1317,6 +1318,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [staffLeaves, setStaffLeaves] = useState<any[]>([])
   const [attendanceQrOpen, setAttendanceQrOpen] = useState(false)
+  const [pinKioskOpen, setPinKioskOpen] = useState(false)
   const [leaveDraft, setLeaveDraft] = useState({ leave_type: 'annual', start_date: new Date().toISOString().slice(0, 10), end_date: new Date().toISOString().slice(0, 10), reason: '' })
   const staffDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
   const loadStaffSelf = async () => {
@@ -1859,7 +1861,9 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>Sign out</button>
         </div>
       </header>
+      <button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>
       {attendanceQrOpen && <AttendanceQrModal onClose={() => setAttendanceQrOpen(false)} />}
+      {pinKioskOpen && <StaffPinKioskModal onClose={() => setPinKioskOpen(false)} />}
       {leaveOpen && <div className="overlay" onClick={() => setLeaveOpen(false)}><section className="admin-card" role="dialog" onClick={event => event.stopPropagation()}><h2>Request Leave / طلب إجازة</h2><form className="staff-form" onSubmit={async event => { event.preventDefault(); if (!supabase || !staffEmployee) return; await supabase.from('staff_leaves').insert({ store_id: 'default', employee_id: staffEmployee.id, ...leaveDraft, status: 'pending', is_paid: leaveDraft.leave_type !== 'unpaid' }); setLeaveOpen(false); void loadStaffSelf() }}><select value={leaveDraft.leave_type} onChange={event => setLeaveDraft(current => ({ ...current, leave_type: event.target.value }))}>{['annual', 'sick', 'casual', 'unpaid'].map(type => <option key={type}>{type}</option>)}</select><input type="date" value={leaveDraft.start_date} onChange={event => setLeaveDraft(current => ({ ...current, start_date: event.target.value }))}/><input type="date" value={leaveDraft.end_date} onChange={event => setLeaveDraft(current => ({ ...current, end_date: event.target.value }))}/><textarea placeholder="Reason" value={leaveDraft.reason} onChange={event => setLeaveDraft(current => ({ ...current, reason: event.target.value }))}/><button className="dark-button">Submit pending request</button></form>{staffLeaves.map(leave => <p key={leave.id}>{leave.start_date} – {leave.end_date} · {leave.status}</p>)}</section></div>}
       {pendingStock && (
         <section className="cashier-stock-reconciliation" role="alert">

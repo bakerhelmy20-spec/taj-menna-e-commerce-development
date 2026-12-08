@@ -7,6 +7,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (existing.error || !existing.data) throw new AdminApiError(404, 'Employee not found.')
     const jobTitle = typeof body.job_title === 'string' ? body.job_title : undefined; const role = jobTitle === undefined ? undefined : jobTitle === 'Cashier' ? 'cashier' : 'employee'
     const fields = { ...body }; delete fields.email; delete fields.password; delete fields.user_id; delete fields.role
+    if ('attendance_pin' in body && !/^\d{4}$/.test(String(body.attendance_pin ?? ''))) throw new AdminApiError(400, 'Attendance PIN must be exactly 4 digits.')
     if ('is_active' in body) fields.is_active = body.is_active === true
     const { data, error } = await admin.from('staff_employees').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id).select('*').single()
     if (error || !data) throw new AdminApiError(500, error?.message ?? 'Could not update employee.')

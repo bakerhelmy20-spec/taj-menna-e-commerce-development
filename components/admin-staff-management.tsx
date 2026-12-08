@@ -917,14 +917,13 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
                 const row = attendanceByEmployee.get(employee.id)
                 const shift = employee.shift_id ? shiftById.get(employee.shift_id) : undefined
                 const status = row?.status ?? (isShiftOffDay(selectedDate, shift) ? 'off_day' : 'unmarked')
-                const timeDraft = attendanceDraftFor(employee)
                 const rowBusy = attendanceSavingId === employee.id
                 return <tr key={employee.id}>
                   <td><strong>{employee.full_name}</strong><small>{employee.job_title}</small></td>
                   <td>{shift ? <><strong>{shift.name}</strong><small>{shift.start_time.slice(0, 5)}–{shift.end_time.slice(0, 5)}</small></> : <span className="staff-muted">{copy(isArabic, 'Unassigned', 'غير محددة')}</span>}</td>
                   <td><span className={`staff-status ${status}`}>{attendanceStatusLabel(status, isArabic)}</span>{row?.late_minutes ? <small>{row.late_minutes} {copy(isArabic, 'min late', 'دقيقة تأخير')}</small> : null}</td>
-                  <td><input className="staff-time-input" type="time" value={timeDraft.checkIn} disabled={rowBusy} aria-label={`${copy(isArabic, 'Check-in for', 'وقت حضور')} ${employee.full_name}`} onChange={event => setTimeDrafts(current => ({ ...current, [employee.id]: { ...timeDraft, checkIn: event.target.value } }))}/></td>
-                  <td><input className="staff-time-input" type="time" value={timeDraft.checkOut} disabled={rowBusy} aria-label={`${copy(isArabic, 'Check-out for', 'وقت انصراف')} ${employee.full_name}`} onChange={event => setTimeDrafts(current => ({ ...current, [employee.id]: { ...timeDraft, checkOut: event.target.value } }))}/></td>
+                  <td>{row?.check_in_at ? new Date(row.check_in_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : <span className="staff-muted">—</span>}</td>
+                  <td>{row?.check_out_at ? new Date(row.check_out_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : <span className="staff-muted">—</span>}</td>
                   <td>{row ? <span>{row.worked_minutes} {copy(isArabic, 'min', 'د')}</span> : <span className="staff-muted">—</span>}</td>
                   <td><div className="staff-row-actions">
                     <button type="button" disabled={rowBusy} onClick={() => markAttendance(employee, 'present')}>{copy(isArabic, 'Mark present', 'تسجيل حضور')}</button>

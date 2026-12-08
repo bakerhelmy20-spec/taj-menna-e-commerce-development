@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JsBarcode from 'jsbarcode'
+import QRCode from 'qrcode'
 import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
@@ -1301,12 +1302,21 @@ function ReceiptBarcode({ value }: { value: string }) {
   )
 }
 
+function AttendanceQrModal({ onClose }: { onClose: () => void }) {
+  const [image, setImage] = useState(''); const [seconds, setSeconds] = useState(0); const [fallback, setFallback] = useState('')
+  const refresh = async () => { const session = await supabase?.auth.getSession(); const response = await fetch('/api/staff/qr-token', { headers: { Authorization: `Bearer ${session?.data.session?.access_token ?? ''}` } }); if (!response.ok) return; const value = await response.json() as { token: string; expiresInSeconds: number; fallbackCode: string }; setImage(await QRCode.toDataURL(value.token, { width: 280, margin: 2 })); setSeconds(value.expiresInSeconds); setFallback(value.fallbackCode) }
+  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 40000); return () => window.clearInterval(timer) }, [])
+  useEffect(() => { const timer = window.setInterval(() => setSeconds(value => Math.max(0, value - 1)), 1000); return () => window.clearInterval(timer) }, [])
+  return <div className="overlay attendance-qr-overlay" onClick={onClose}><section className="attendance-qr-modal form-modal" role="dialog" aria-modal="true" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close"><X size={18}/></button><span className="eyebrow">TAJ MENNA / ATTENDANCE</span><h2>Attendance QR</h2>{image && <img src={image} alt="Scan to record attendance"/>}<strong>Refreshes in {seconds}s</strong><p>Fallback code: <b>{fallback}</b></p><button className="dark-button" onClick={() => void refresh()}>Refresh code</button></section></div>
+}
+
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
   const [staffEmployee, setStaffEmployee] = useState<any>(null)
   const [staffShift, setStaffShift] = useState<any>(null)
   const [staffAttendance, setStaffAttendance] = useState<any>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [staffLeaves, setStaffLeaves] = useState<any[]>([])
+  const [attendanceQrOpen, setAttendanceQrOpen] = useState(false)
   const [leaveDraft, setLeaveDraft] = useState({ leave_type: 'annual', start_date: new Date().toISOString().slice(0, 10), end_date: new Date().toISOString().slice(0, 10), reason: '' })
   const staffDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
   const loadStaffSelf = async () => {
@@ -1842,12 +1852,14 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
           <p>{user.email}</p>
         </div>
         <div className="cashier-header-actions">
+          <button type="button" className="cashier-header-action" onClick={() => setAttendanceQrOpen(true)}>Attendance QR</button>
           {staffEmployee && (!staffAttendance?.check_in_at ? <button type="button" className="cashier-header-action cashier-header-action--accent" onClick={() => void staffCheck()}>Check in</button> : !staffAttendance.check_out_at ? <><span className="staff-status present">In {new Date(staffAttendance.check_in_at).toLocaleTimeString()}</span><button type="button" className="cashier-header-action cashier-header-action--accent" onClick={() => void staffCheck(true)}>Check out</button></> : <span className="staff-status present">Checked out · {Math.floor(Number(staffAttendance.worked_minutes ?? 0) / 60)}h {Number(staffAttendance.worked_minutes ?? 0) % 60}m</span>)}
           {staffEmployee && <button type="button" className="cashier-header-action" onClick={() => setLeaveOpen(true)}>Request leave</button>}
           <button type="button" className="cashier-header-action" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Returns</button>
           <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>Sign out</button>
         </div>
       </header>
+      {attendanceQrOpen && <AttendanceQrModal onClose={() => setAttendanceQrOpen(false)} />}
       {leaveOpen && <div className="overlay" onClick={() => setLeaveOpen(false)}><section className="admin-card" role="dialog" onClick={event => event.stopPropagation()}><h2>Request Leave / طلب إجازة</h2><form className="staff-form" onSubmit={async event => { event.preventDefault(); if (!supabase || !staffEmployee) return; await supabase.from('staff_leaves').insert({ store_id: 'default', employee_id: staffEmployee.id, ...leaveDraft, status: 'pending', is_paid: leaveDraft.leave_type !== 'unpaid' }); setLeaveOpen(false); void loadStaffSelf() }}><select value={leaveDraft.leave_type} onChange={event => setLeaveDraft(current => ({ ...current, leave_type: event.target.value }))}>{['annual', 'sick', 'casual', 'unpaid'].map(type => <option key={type}>{type}</option>)}</select><input type="date" value={leaveDraft.start_date} onChange={event => setLeaveDraft(current => ({ ...current, start_date: event.target.value }))}/><input type="date" value={leaveDraft.end_date} onChange={event => setLeaveDraft(current => ({ ...current, end_date: event.target.value }))}/><textarea placeholder="Reason" value={leaveDraft.reason} onChange={event => setLeaveDraft(current => ({ ...current, reason: event.target.value }))}/><button className="dark-button">Submit pending request</button></form>{staffLeaves.map(leave => <p key={leave.id}>{leave.start_date} – {leave.end_date} · {leave.status}</p>)}</section></div>}
       {pendingStock && (
         <section className="cashier-stock-reconciliation" role="alert">

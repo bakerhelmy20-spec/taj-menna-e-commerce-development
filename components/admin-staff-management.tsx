@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom'
 import { CalendarDays, Check, Clock3, Pencil, Plus, Printer, UsersRound, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
-import QRCode from 'qrcode'
 import { createClient } from '@/lib/supabase/client'
 
 type StaffShift = {
@@ -21,7 +20,6 @@ type StaffShift = {
 }
 
 type StaffEmployee = {
-  attendance_pin: string | null
   id: string
   store_id: string
   full_name: string
@@ -88,7 +86,6 @@ type PayrollAdjustment = {
 }
 
 type EmployeeDraft = {
-  attendance_pin: string
   email: string
   password: string
   full_name: string
@@ -362,7 +359,6 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false)
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null)
   const [employeeDraft, setEmployeeDraft] = useState<EmployeeDraft>(() => ({
-    attendance_pin: '',
     email: '', password: '', full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
     monthly_salary: '0', working_days_per_month: '26', shift_hours_per_day: '8',
     hired_at: localDateValue(new Date()), is_active: true,
@@ -387,7 +383,6 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const [payrollSavingId, setPayrollSavingId] = useState<string | null>(null)
   const [activePayslip, setActivePayslip] = useState<PayrollSummary | null>(null)
   const [pinKioskOpen, setPinKioskOpen] = useState(false)
-  const setAttendanceQrOpen = setPinKioskOpen
 
   const activeEmployees = useMemo(() => employees.filter(employee => employee.is_active), [employees])
   const employeeById = useMemo(() => new Map(employees.map(employee => [employee.id, employee])), [employees])
@@ -516,7 +511,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const openNewEmployeeForm = () => {
     setEditingEmployeeId(null)
     setEmployeeDraft({
-      email: '', password: '', full_name: '', phone: '', attendance_pin: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
+      email: '', password: '', full_name: '', phone: '', job_title: 'Sales Associate', branch_name: 'Main Store', shift_id: '',
       monthly_salary: '0', working_days_per_month: '26', shift_hours_per_day: '8',
       hired_at: localDateValue(new Date()), is_active: true,
     })
@@ -526,7 +521,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const openEmployeeForm = (employee: StaffEmployee) => {
     setEditingEmployeeId(employee.id)
     setEmployeeDraft({
-      email: employee.email ?? '', password: '', full_name: employee.full_name, phone: employee.phone, attendance_pin: employee.attendance_pin ?? '', job_title: employee.job_title,
+      email: employee.email ?? '', password: '', full_name: employee.full_name, phone: employee.phone, job_title: employee.job_title,
       branch_name: employee.branch_name, shift_id: employee.shift_id ?? '',
       monthly_salary: String(employee.monthly_salary), working_days_per_month: String(employee.working_days_per_month),
       shift_hours_per_day: String(employee.shift_hours_per_day), hired_at: employee.hired_at,
@@ -559,7 +554,6 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
       shift_hours_per_day: shiftHours,
       hired_at: employeeDraft.hired_at,
       is_active: employeeDraft.is_active,
-      attendance_pin: employeeDraft.attendance_pin,
       updated_at: new Date().toISOString(),
     }
     const session = await client.auth.getSession()
@@ -906,7 +900,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
         <section className="admin-card staff-attendance-card">
           <div className="staff-section-heading">
             <div><span className="eyebrow">{copy(isArabic, 'DAILY OPERATIONS', 'العمليات اليومية')}</span><h3>{copy(isArabic, 'Daily attendance', 'الحضور والانصراف')}</h3></div>
-            <div className="staff-toolbar"><button type="button" className="dark-button" onClick={() => setAttendanceQrOpen(true)}>Attendance QR / كود الحضور</button><label className="staff-date-control"><CalendarDays size={16}/><span>{copy(isArabic, 'Work date', 'تاريخ العمل')}</span><input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} aria-label={copy(isArabic, 'Attendance date', 'تاريخ الحضور')}/></label></div>
+            <div className="staff-toolbar"><button type="button" className="dark-button" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button><label className="staff-date-control"><CalendarDays size={16}/><span>{copy(isArabic, 'Work date', 'تاريخ العمل')}</span><input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} aria-label={copy(isArabic, 'Attendance date', 'تاريخ الحضور')}/></label></div>
           </div>
           <div className="staff-kpi-grid">
             {([
@@ -959,7 +953,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
               <label>Password<input required={!editingEmployeeId} minLength={8} type="password" value={employeeDraft.password} onChange={event => updateEmployeeDraft('password', event.target.value)}/></label>
               <label>Job role<select value={employeeDraft.job_title} onChange={event => updateEmployeeDraft('job_title', event.target.value)}>{['Cashier', 'Sales Associate', 'Store Supervisor', 'Store Manager', 'Inventory Staff'].map(role => <option key={role}>{role}</option>)}</select></label>
               <label>{copy(isArabic, 'Full name', 'الاسم الكامل')}<input required maxLength={120} value={employeeDraft.full_name} onChange={event => updateEmployeeDraft('full_name', event.target.value)}/></label>
-              <label>{copy(isArabic, 'Phone', 'رقم الهاتف')}<input type="tel" maxLength={40} value={employeeDraft.phone} onChange={event => updateEmployeeDraft('phone', event.target.value)}/></label><label>Attendance PIN<input inputMode="numeric" maxLength={4} pattern="[0-9]{4}" value={employeeDraft.attendance_pin} onChange={event => updateEmployeeDraft('attendance_pin', event.target.value.replace(/\D/g, '').slice(0, 4))}/><small>Leave blank to generate one automatically.</small></label>
+              <label>{copy(isArabic, 'Phone', 'رقم الهاتف')}<input type="tel" maxLength={40} value={employeeDraft.phone} onChange={event => updateEmployeeDraft('phone', event.target.value)}/></label>
               <label>{copy(isArabic, 'Job title', 'المسمى الوظيفي')}<input maxLength={100} value={employeeDraft.job_title} onChange={event => updateEmployeeDraft('job_title', event.target.value)}/></label>
               <label>{copy(isArabic, 'Branch name', 'اسم الفرع')}<input maxLength={120} value={employeeDraft.branch_name} onChange={event => updateEmployeeDraft('branch_name', event.target.value)}/></label>
               <label>{copy(isArabic, 'Assigned shift', 'الوردية المحددة')}<select value={employeeDraft.shift_id} onChange={event => updateEmployeeDraft('shift_id', event.target.value)}><option value="">{copy(isArabic, 'No shift assigned', 'بدون وردية')}</option>{shifts.filter(shift => shift.is_active).map(shift => <option value={shift.id} key={shift.id}>{shift.name} ({shift.start_time.slice(0, 5)}–{shift.end_time.slice(0, 5)})</option>)}</select></label>
@@ -981,7 +975,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
                 const rate = employeeRatePreview({ monthly_salary: String(employee.monthly_salary), working_days_per_month: String(employee.working_days_per_month), shift_hours_per_day: String(employee.shift_hours_per_day) })
                 const shift = employee.shift_id ? shiftById.get(employee.shift_id) : undefined
                 return <tr key={employee.id}>
-                <td><strong>{employee.full_name}</strong><small>{employee.job_title} · {employee.phone || copy(isArabic, 'No phone', 'بدون هاتف')}</small><span className="employee-status-badge">PIN: {employee.attendance_pin || '—'}</span></td>
+                <td><strong>{employee.full_name}</strong><small>{employee.job_title} · {employee.phone || copy(isArabic, 'No phone', 'بدون هاتف')}</small><span className="employee-status-badge">Dynamic 1-min OTP</span></td>
                   <td><strong>{employee.branch_name}</strong><small>{shift?.name ?? copy(isArabic, 'No shift', 'بدون وردية')}</small></td>
                   <td><strong>{money(numberValue(employee.monthly_salary))}</strong><small>{money(rate.daily)} / {copy(isArabic, 'day', 'يوم')} · {money(rate.hourly)} / {copy(isArabic, 'hour', 'ساعة')}</small></td>
                   <td>{employee.hired_at}</td>
@@ -1088,10 +1082,3 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   )
 }
 
-function AdminAttendanceQrModal({ client, onClose }: { client: ReturnType<typeof createClient>; onClose: () => void }) {
-  const [image, setImage] = useState(''); const [seconds, setSeconds] = useState(0); const [fallback, setFallback] = useState('')
-  const refresh = async () => { const session = await client.auth.getSession(); const response = await fetch('/api/staff/qr-token', { headers: { Authorization: `Bearer ${session.data.session?.access_token ?? ''}` } }); if (!response.ok) return; const value = await response.json() as { token: string; expiresInSeconds: number; fallbackCode: string }; setImage(await QRCode.toDataURL(value.token, { width: 280, margin: 2 })); setSeconds(value.expiresInSeconds); setFallback(value.fallbackCode) }
-  useEffect(() => { void refresh() }, [])
-  useEffect(() => { if (seconds <= 0) return; const timer = window.setTimeout(() => setSeconds(value => value - 1), 1000); return () => window.clearTimeout(timer) }, [seconds])
-  return <div className="overlay attendance-qr-overlay" onClick={onClose}><section className="attendance-qr-modal form-modal" role="dialog" aria-modal="true" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close"><X size={18}/></button><span className="eyebrow">TAJ MENNA / ATTENDANCE</span><h2>Attendance QR</h2>{image && <img src={image} alt="Scan to record attendance"/>}<strong>Refreshes in {seconds}s</strong><p>6-character store code: <b>{fallback}</b></p><button className="dark-button" onClick={() => void refresh()}>Refresh code</button></section></div>
-}

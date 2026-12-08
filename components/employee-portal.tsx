@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type { StaffUser } from '@/lib/staff-roles'

@@ -9,7 +9,7 @@ export function middleware(request: NextRequest) {
   if (role === 'cashier' && pathname !== '/admin/pos') {
     return NextResponse.redirect(new URL('/admin/pos', request.url))
   }
-  if (role === 'employee' && pathname !== '/admin/attendance') return NextResponse.redirect(new URL('/admin/attendance', request.url))
+  if (role === 'employee' && pathname.startsWith('/admin') && pathname !== '/admin/attendance') return NextResponse.redirect(new URL('/admin/attendance', request.url))
 
   const isAdminSection = pathname === '/admin' || /^\/admin\/(overview|products|orders|customers|coupons|reviews|targets|analytics|staff|settings|pos|attendance)$/.test(pathname)
   if (!isAdminSection) return NextResponse.next()

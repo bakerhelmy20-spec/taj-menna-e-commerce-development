@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { createPortal } from 'react-dom'
 import { CalendarDays, Check, Clock3, Pencil, Plus, Printer, UsersRound, X } from 'lucide-react'
 import { toast } from 'sonner'
+import QRCode from 'qrcode'
 import { createClient } from '@/lib/supabase/client'
 
 type StaffShift = {
@@ -381,6 +382,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const [leaveReviewingId, setLeaveReviewingId] = useState<string | null>(null)
   const [payrollSavingId, setPayrollSavingId] = useState<string | null>(null)
   const [activePayslip, setActivePayslip] = useState<PayrollSummary | null>(null)
+  const [attendanceQrOpen, setAttendanceQrOpen] = useState(false)
 
   const activeEmployees = useMemo(() => employees.filter(employee => employee.is_active), [employees])
   const employeeById = useMemo(() => new Map(employees.map(employee => [employee.id, employee])), [employees])
@@ -898,7 +900,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
         <section className="admin-card staff-attendance-card">
           <div className="staff-section-heading">
             <div><span className="eyebrow">{copy(isArabic, 'DAILY OPERATIONS', 'العمليات اليومية')}</span><h3>{copy(isArabic, 'Daily attendance', 'الحضور والانصراف')}</h3></div>
-            <label className="staff-date-control"><CalendarDays size={16}/><span>{copy(isArabic, 'Work date', 'تاريخ العمل')}</span><input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} aria-label={copy(isArabic, 'Attendance date', 'تاريخ الحضور')}/></label>
+            <div className="staff-toolbar"><button type="button" className="dark-button" onClick={() => setAttendanceQrOpen(true)}>Attendance QR / كود الحضور</button><label className="staff-date-control"><CalendarDays size={16}/><span>{copy(isArabic, 'Work date', 'تاريخ العمل')}</span><input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} aria-label={copy(isArabic, 'Attendance date', 'تاريخ الحضور')}/></label></div>
           </div>
           <div className="staff-kpi-grid">
             {([
@@ -1075,6 +1077,15 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
         </div>,
         document.body,
       )}
+      {attendanceQrOpen && <AdminAttendanceQrModal client={client} onClose={() => setAttendanceQrOpen(false)} />}
     </div>
   )
+}
+
+function AdminAttendanceQrModal({ client, onClose }: { client: ReturnType<typeof createClient>; onClose: () => void }) {
+  const [image, setImage] = useState(''); const [seconds, setSeconds] = useState(0); const [fallback, setFallback] = useState('')
+  const refresh = async () => { const session = await client.auth.getSession(); const response = await fetch('/api/staff/qr-token', { headers: { Authorization: `Bearer ${session.data.session?.access_token ?? ''}` } }); if (!response.ok) return; const value = await response.json() as { token: string; expiresInSeconds: number; fallbackCode: string }; setImage(await QRCode.toDataURL(value.token, { width: 280, margin: 2 })); setSeconds(value.expiresInSeconds); setFallback(value.fallbackCode) }
+  useEffect(() => { void refresh() }, [])
+  useEffect(() => { if (seconds <= 0) return; const timer = window.setTimeout(() => setSeconds(value => value - 1), 1000); return () => window.clearTimeout(timer) }, [seconds])
+  return <div className="overlay attendance-qr-overlay" onClick={onClose}><section className="attendance-qr-modal form-modal" role="dialog" aria-modal="true" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={onClose} aria-label="Close"><X size={18}/></button><span className="eyebrow">TAJ MENNA / ATTENDANCE</span><h2>Attendance QR</h2>{image && <img src={image} alt="Scan to record attendance"/>}<strong>Refreshes in {seconds}s</strong><p>6-character store code: <b>{fallback}</b></p><button className="dark-button" onClick={() => void refresh()}>Refresh code</button></section></div>
 }

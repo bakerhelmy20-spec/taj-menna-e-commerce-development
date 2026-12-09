@@ -383,6 +383,14 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const [payrollSavingId, setPayrollSavingId] = useState<string | null>(null)
   const [activePayslip, setActivePayslip] = useState<PayrollSummary | null>(null)
   const [pinKioskOpen, setPinKioskOpen] = useState(false)
+  const [kioskDraft, setKioskDraft] = useState({ email: '', password: '', label: '' })
+  const [kioskSaving, setKioskSaving] = useState(false)
+  const [kioskMessage, setKioskMessage] = useState('')
+
+  const createKioskAccount = async (event: FormEvent) => {
+    event.preventDefault(); setKioskSaving(true); setKioskMessage('')
+    try { const session = await client.auth.getSession(); const response = await fetch('/api/admin/kiosk', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.data.session?.access_token ?? ''}` }, body: JSON.stringify(kioskDraft) }); const data = await response.json(); if (!response.ok) throw new Error(data.error ?? 'Could not create kiosk account.'); setKioskMessage(`Kiosk account created: ${data.email}`); setKioskDraft({ email: '', password: '', label: '' }) } catch (error) { setKioskMessage(error instanceof Error ? error.message : 'Could not create kiosk account.') } finally { setKioskSaving(false) }
+  }
 
   const activeEmployees = useMemo(() => employees.filter(employee => employee.is_active), [employees])
   const employeeById = useMemo(() => new Map(employees.map(employee => [employee.id, employee])), [employees])
@@ -897,6 +905,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
       </div>}
 
       {activeTab === 'attendance' && <>
+        <form className="admin-card staff-form" onSubmit={createKioskAccount}><div className="staff-section-heading"><div><span className="eyebrow">STORE KIOSK</span><h3>Store Kiosk Account / حساب جهاز الحضور</h3></div><a className="staff-secondary-action" href="/kiosk" target="_blank" rel="noreferrer">Open / فتح</a></div><div className="staff-form-grid"><label>Email<input required type="email" value={kioskDraft.email} onChange={event => setKioskDraft({ ...kioskDraft, email: event.target.value })}/></label><label>Password<input required minLength={8} type="password" value={kioskDraft.password} onChange={event => setKioskDraft({ ...kioskDraft, password: event.target.value })}/></label><label>Label<input value={kioskDraft.label} onChange={event => setKioskDraft({ ...kioskDraft, label: event.target.value })}/></label></div><div className="staff-form-actions"><button className="dark-button" disabled={kioskSaving}>{kioskSaving ? 'Creating…' : 'Create kiosk account'}</button>{kioskMessage && <span>{kioskMessage}</span>}</div></form>
         <section className="admin-card staff-attendance-card">
           <div className="staff-section-heading">
             <div><span className="eyebrow">{copy(isArabic, 'DAILY OPERATIONS', 'العمليات اليومية')}</span><h3>{copy(isArabic, 'Daily attendance', 'الحضور والانصراف')}</h3></div>

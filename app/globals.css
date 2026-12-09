@@ -1598,7 +1598,7 @@ footer .brand-logo {
 .cashier-proof-actions .disabled{cursor:not-allowed;opacity:.6}
 
 /* Storefront hero and header polish. */
-.storefront-hero-chrome{position:absolute;inset:0 0 auto;z-index:30;color:#fff}
+.storefront-hero-chrome{position:absolute;top:31px;right:0;left:0;bottom:auto;z-index:30;color:#fff}
 .storefront-hero-chrome.is-cart-open{display:none}
 .top-note.top-note--shipping{position:relative;display:flex;align-items:center;min-height:31px;padding-inline:0;border-bottom:1px solid rgba(255,255,255,.08);background:#2b2520;color:#f8f3ee;text-shadow:none;-webkit-font-smoothing:antialiased}
 .storefront-hero-chrome .top-note--shipping>.free-shipping-progress{flex:1 1 auto;min-width:0}
@@ -1607,7 +1607,7 @@ footer .brand-logo {
 .storefront-hero-chrome .free-shipping-progress-track{background:rgba(255,255,255,.2)}
 .storefront-hero-chrome .free-shipping-progress-fill{background:#dcb7a7}
 .storefront-hero-chrome .top-note-payment{flex:0 0 auto;color:#f8f3ee}
-.storefront-hero-chrome .site-header{position:relative;top:auto;left:auto;right:auto;border-bottom:0;background:linear-gradient(to bottom,rgba(24,18,15,.42),transparent);color:#fff}
+.storefront-hero-chrome .site-header{position:relative;top:auto;left:auto;right:auto;padding-top:8px;border-bottom:0;background:linear-gradient(to bottom,rgba(24,18,15,.42),transparent);color:#fff}
 .storefront-hero-chrome .site-header .logo{flex-shrink:0}
 .storefront-hero-chrome .site-header .brand-logo{width:60px;height:60px;padding:0}
 .storefront-hero-chrome .site-header .brand-name{color:#fff;text-shadow:0 1px 8px rgba(24,18,15,.38)}
@@ -1643,6 +1643,7 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
 
 @media(max-width:800px){
   .storefront-hero-chrome .top-note--shipping{padding-inline:4%}
+  .storefront-hero-chrome .site-header{padding-top:10px}
   .storefront-hero-chrome .site-header .brand-logo{width:44px;height:44px}
   .storefront-hero-chrome .site-header .logo{gap:7px}
   .storefront-hero-chrome .site-header .brand-name{font-size:14px;letter-spacing:.16em}

@@ -191,7 +191,7 @@ function isImgBBReceiptUrl(value: string) {
     return false
   }
 }
-const ADMIN_ORDER_ITEMS_COLUMNS = 'order_id,product_id,quantity,unit_price,color,image_url,products(title,category)'
+const ADMIN_ORDER_ITEMS_COLUMNS = 'id,order_id,product_id,quantity,unit_price,color,image_url,products(title,category)'
 const HERO_IMAGE_URL = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg'
 
 function validateProductImageFile(file: File): string | null {
@@ -223,7 +223,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 type CartItem = Product & { originalPrice: number; quantity: number; selectedColor: string; selected_color: string }
 type Order = { id: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; returnedAmount?: number; orderSource?: string | null; receiptNumber?: string | null; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
 type OrderItemProduct = { title?: string; category?: string }
-type OrderItemRow = { product_id?: number | string | null; quantity: number; unit_price: number; color?: string | null; image_url?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
+type OrderItemRow = { id?: number | string | null; product_id?: number | string | null; quantity: number; unit_price: number; color?: string | null; image_url?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
 
 function getProductOffer(product: Pick<Product, 'price' | 'offer_active' | 'discount_percent'>) {
@@ -881,13 +881,14 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       order_items: orderItems.filter((item: any) => item.order_id === order.id),
     }))
     const returnedCentsByOrder = new Map<string, number>()
+    const returnedQuantityByOrderItem = new Map<string, number>()
     if (!orderResult.error && rawOrderRows.length) {
       const orderIds = rawOrderRows.map((order: any) => String(order.id))
       for (let index = 0; index < orderIds.length; index += 100) {
         const batch = orderIds.slice(index, index + 100)
         for (let from = 0; ; from += 1000) {
           const result = await supabase.from('order_returns')
-            .select('order_id,refund_amount')
+            .select('id,order_id,refund_amount')
             .in('order_id', batch)
             .order('id', { ascending: true })
             .range(from, from + 999)
@@ -908,6 +909,25 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
             const refundCents = Math.round(refundAmount * 100)
             returnedCentsByOrder.set(orderId, (returnedCentsByOrder.get(orderId) ?? 0) + refundCents)
           }
+          const returnIds = returnRows.map((row: any) => typeof row.id === 'string' ? row.id : '').filter(Boolean)
+          if (returnIds.length) {
+            const returnItemsResult = await supabase.from('order_return_items').select('return_id,order_item_id,quantity').in('return_id', returnIds)
+            if (returnItemsResult.error) {
+              console.error('[Taj Menna] Could not load returned item quantities:', returnItemsResult.error)
+              flash('Could not load returned item quantities. Admin sales figures were not refreshed.', 'error')
+              return
+            }
+            for (const row of returnItemsResult.data ?? []) {
+              const orderItemId = typeof row.order_item_id === 'string' || typeof row.order_item_id === 'number' ? String(row.order_item_id) : ''
+              const quantity = Number(row.quantity)
+              if (!orderItemId || !Number.isFinite(quantity) || quantity < 0) {
+                console.error('[Taj Menna] A recorded return item has invalid order item or quantity data:', row)
+                flash('Invalid returned item data prevented Admin sales figures from refreshing.', 'error')
+                return
+              }
+              returnedQuantityByOrderItem.set(orderItemId, (returnedQuantityByOrderItem.get(orderItemId) ?? 0) + quantity)
+            }
+          }
           if (returnRows.length < 1000) break
         }
       }
@@ -915,6 +935,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     const orderRows = rawOrderRows.map((order: any) => ({
       ...order,
       returnedAmount: (returnedCentsByOrder.get(String(order.id)) ?? 0) / 100,
+      netTotal: Math.max(0, Math.round((Number(order.final_total ?? order.total_amount ?? 0) - (returnedCentsByOrder.get(String(order.id)) ?? 0) / 100) * 100) / 100),
     }))
     const uniqueCustomers = new Set(orderRows.filter((row: any) => isValidBuyerOrderStatus(row.status)).map((row: any) => buyerIdentifier({ phone: row.customer_phone, userId: row.user_id, email: row.customer_email })).filter(Boolean)).size
 
@@ -957,22 +978,26 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''),
         itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null),
       })))
+      const analyticsOrderRows = orderRows.filter((o: any) => isValidBuyerOrderStatus(o.status) && o.netTotal > 0)
       setAnalyticsData({
         orders: orderRows.map((o: any) => ({
           orderNumber: o.order_number,
-          total: Math.max(0, Number(o.final_total ?? o.total_amount ?? 0) - o.returnedAmount),
+          total: o.netTotal,
           status: o.status ?? 'Pending',
           createdAt: o.created_at,
           city: o.city ?? null,
           governorate: o.governorate ?? null,
         })),
-        items: orderRows.filter((o: any) => isValidBuyerOrderStatus(o.status)).flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => ({
+        items: analyticsOrderRows.flatMap((o: any) => (o.order_items ?? []).map((item: OrderItemRow) => {
+          const quantity = Math.max(0, Number(item.quantity) - (item.id == null ? 0 : returnedQuantityByOrderItem.get(String(item.id)) ?? 0))
+          return {
           product: getOrderItemProduct(item.products)?.title ?? 'Product',
           category: getOrderItemProduct(item.products)?.category ?? 'Other',
           color: item.color ?? undefined,
-          quantity: Number(item.quantity),
-          revenue: Number(item.unit_price) * Number(item.quantity),
-        }))),
+          quantity,
+          revenue: Number(item.unit_price) * quantity,
+          }
+        }).filter((item: { quantity: number }) => item.quantity > 0)),
       })
     }
   }
@@ -989,7 +1014,9 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     }
     const channel = client.channel('admin-overview-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, scheduleAdminRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, scheduleAdminRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'order_returns' }, scheduleAdminRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_return_items' }, scheduleAdminRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, scheduleAdminRefresh)
       .subscribe()
     return () => {

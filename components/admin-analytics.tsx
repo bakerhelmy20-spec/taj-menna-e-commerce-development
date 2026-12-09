@@ -10,19 +10,33 @@ export type AnalyticsData = { orders: AnalyticsOrder[]; items: AnalyticsItem[] }
 type Trend = 'daily' | 'weekly' | 'monthly'
 
 const colors = ['#a98270', '#b59a72', '#6f6259', '#d4c3ac', '#8d7568', '#c5aa8d']
+const normalizeStatus = (status: string) => status.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+const knownStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Partially Returned', 'Cancelled', 'Completed', 'Confirmed', 'Paid', 'Returned']
+const displayStatus = (status: string) => knownStatuses.find(candidate => normalizeStatus(candidate) === status) ?? status.replace(/\b\w/g, letter => letter.toUpperCase())
+
+function cairoDateKey(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date)
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
 
 export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData; money: (value: number) => string; isArabic: boolean }) {
   const [trend, setTrend] = useState<Trend>('daily')
   const orders = data.orders
   const items = data.items
-  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(order.status.toLowerCase().replace(/[_-]+/g, ' ')))
+  const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(normalizeStatus(order.status)) && order.total > 0)
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? Math.round(revenue / revenueOrders.length) : 0
   const itemsSold = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0)
 
-  const statusData = useMemo(() => ['Pending', 'Processing', 'Shipped', 'Delivered', 'Partially Returned', 'Cancelled', 'Completed']
-    .map(status => ({ name: status, value: orders.filter(order => order.status.toLowerCase().replace(/[_-]+/g, ' ') === status.toLowerCase()).length }))
-    .filter(item => item.value), [orders])
+  const statusData = useMemo(() => {
+    const counts = new Map<string, number>()
+    orders.forEach(order => {
+      const name = displayStatus(normalizeStatus(order.status))
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    })
+    return [...counts.entries()].map(([name, value]) => ({ name, value }))
+  }, [orders])
 
   const topProducts = useMemo(() => {
     const map = new Map<string, { product: string; category: string; quantity: number; revenue: number }>()
@@ -38,24 +52,23 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const trendData = useMemo(() => {
     const grouped = new Map<number, number>()
     revenueOrders.forEach(order => {
-      const date = new Date(order.createdAt)
-      if (trend === 'weekly') date.setDate(date.getDate() - date.getDay())
-      if (trend === 'monthly') date.setDate(1)
-      date.setHours(0, 0, 0, 0)
+      const date = new Date(`${cairoDateKey(new Date(order.createdAt))}T12:00:00Z`)
+      if (trend === 'weekly') date.setUTCDate(date.getUTCDate() - date.getUTCDay())
+      if (trend === 'monthly') date.setUTCDate(1)
       const timestamp = date.getTime()
       grouped.set(timestamp, (grouped.get(timestamp) ?? 0) + order.total)
     })
     return [...grouped.entries()]
       .sort(([first], [second]) => first - second)
       .map(([timestamp, value]) => ({
-        date: new Date(timestamp).toLocaleDateString(undefined, trend === 'monthly' ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' }),
+        date: new Date(timestamp).toLocaleDateString(isArabic ? 'ar-EG' : 'en-EG', { timeZone: 'Africa/Cairo', ...(trend === 'monthly' ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' }) }),
         revenue: value,
       }))
-  }, [revenueOrders, trend])
+  }, [revenueOrders, trend, isArabic])
 
   const topLocations = useMemo(() => {
     const counts = new Map<string, number>()
-    orders.forEach(order => {
+    orders.filter(order => !['cancelled', 'canceled'].includes(normalizeStatus(order.status))).forEach(order => {
       const location = [order.governorate?.trim(), order.city?.trim()].filter(Boolean).join(' · ') || (isArabic ? 'غير محدد' : 'Unspecified')
       counts.set(location, (counts.get(location) ?? 0) + 1)
     })
@@ -69,7 +82,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
     ? { title: 'التحليلات', revenue: 'إجمالي المبيعات', orders: 'إجمالي الطلبات', aov: 'متوسط قيمة الطلب', itemsSold: 'إجمالي القطع المباعة', products: 'الأكثر مبيعاً', trend: 'اتجاه المبيعات', status: 'حالة الطلبات', quantity: 'الكمية', sales: 'المبيعات', noData: 'لا توجد بيانات للفترة المحددة', locations: 'أكثر المحافظات / المدن', orderCount: 'طلب', unitsLabel: 'قطعة', revenueLabel: 'الإيرادات' }
     : { title: 'Analytics', revenue: 'Total revenue', orders: 'Total orders', aov: 'Average order value', itemsSold: 'Items sold', products: 'Top-selling products', trend: 'Revenue trend', status: 'Order status', quantity: 'Units sold', sales: 'Revenue', noData: 'No data for this period', locations: 'Top governorates / cities', orderCount: 'orders', unitsLabel: 'units', revenueLabel: 'revenue' }
   const statusLabel = (status: string) => isArabic
-    ? ({ Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', 'Partially Returned': 'مرتجع جزئياً', Cancelled: 'ملغي', Completed: 'مكتمل' }[status] ?? status)
+    ? ({ Pending: 'قيد الانتظار', Processing: 'قيد التجهيز', Shipped: 'تم الشحن', Delivered: 'تم التوصيل', 'Partially Returned': 'مرتجع جزئياً', Cancelled: 'ملغي', Completed: 'مكتمل', Confirmed: 'مؤكد', Paid: 'مدفوع', Returned: 'مرتجع' }[status] ?? status)
     : status
 
   return (

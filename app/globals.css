@@ -134,6 +134,11 @@
   .sales-report-orders-table td:nth-child(4){white-space:nowrap}
   .sales-report-print td[colspan]::before{display:none}
 }
+
+@media (min-width:761px){
+  .values .value-grid{grid-template-columns:repeat(2,minmax(220px,320px));justify-content:center}
+  .new-collection .showcase-viewport .showcase-slide{max-height:500px}
+}
 @media(max-width:760px){
   .sales-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cashier-header-actions{flex-wrap:nowrap;justify-content:flex-end}

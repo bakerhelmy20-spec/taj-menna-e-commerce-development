@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { WhatsAppButton } from '@/components/whatsapp-button'
 import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
 import { supabase } from '@/lib/supabase'
@@ -24,6 +25,7 @@ function Logo() {
 }
 
 export function Footer() {
+  const pathname = usePathname()
   const { isArabic } = useLanguage()
   const whatsappMessage = isArabic ? 'مرحباً، أريد الاستفسار عن منتجاتكم' : 'Hello, I have a question about your products.'
   const [contact, setContact] = useState<StoreContactSettings>(defaultStoreContactSettings)
@@ -39,6 +41,7 @@ export function Footer() {
       setWhatsappNumber(sanitizeWhatsappNumber(data?.whatsapp_number))
     })
   }, [])
+  if (pathname?.startsWith('/kiosk') || pathname?.startsWith('/admin')) return null
   const labels = isArabic ? { tagline: 'ثقة هادئة. جمالك كما هو.', care: 'خدمة العملاء', faqs: 'الأسئلة الشائعة', delivery: 'التوصيل والاسترجاع', links: 'التسوق والروابط', collection: 'تشكيلتنا', story: 'قصتنا', instagram: 'Taj Menna على إنستغرام', copyright: '© 2026 Taj Menna. جميع الحقوق محفوظة.' } : { tagline: 'Quietly confident. Beautifully you.', care: 'Customer care', faqs: 'FAQs', delivery: 'Delivery & returns', links: 'Shop & links', collection: 'Shop collection', story: 'Our story', instagram: 'Taj Menna on Instagram', copyright: '© 2026 Taj Menna. All rights reserved.' }
   return (
     <footer dir={isArabic ? 'rtl' : 'ltr'}>

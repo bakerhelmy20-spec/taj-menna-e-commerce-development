@@ -1409,8 +1409,8 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
   return <main className="app-shell">
     {adminUser?.role === 'employee' && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
     {!isAdminRoute && view !== 'admin' && <>
-    <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
     <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>
+    <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
     <header className="site-header">
       <Logo/>
       <nav className="main-nav">

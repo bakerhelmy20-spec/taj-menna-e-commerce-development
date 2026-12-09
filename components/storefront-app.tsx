@@ -1023,6 +1023,18 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingFeeFor = (_city: string, amount: number) => amount >= FREE_SHIPPING_THRESHOLD ? 0 : shippingCost
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
+  const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal))
+  const announcementItems = [
+    subtotal <= 0
+      ? (isArabic ? 'شحن مجاني للطلبات فوق 1,500 جنيه' : 'Free shipping on orders over 1,500 EGP')
+      : subtotal < FREE_SHIPPING_THRESHOLD
+        ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
+        : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping'),
+    isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',
+    isArabic ? 'تشكيلة الخريف الجديدة · 2026' : 'The Autumn Edit · 2026',
+    isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates',
+  ]
+  const announcementGroup = (hidden = false) => <div className="announcement-marquee-group" aria-hidden={hidden || undefined}>{announcementItems.map((item, index) => <span className="announcement-marquee-item" key={`${hidden ? 'copy' : 'base'}-${index}`}>{item}<span className="announcement-marquee-dot" aria-hidden="true">•</span></span>)}</div>
   const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
     const options = { duration: 2800 }
     if (type === 'error') toast.error(message, options)
@@ -1398,7 +1410,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
     {adminUser?.role === 'employee' && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
     {!isAdminRoute && view !== 'admin' && <>
     <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
-    <div className="top-note top-note--shipping w-full px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs"><FreeShippingProgress amount={subtotal} isArabic={isArabic} compact/><span className="top-note-payment">{isArabic ? 'ادفعي بأمان عند الاستلام' : 'Pay securely on delivery'}</span></div>
+    <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>
     <header className="site-header">
       <Logo/>
       <nav className="main-nav">

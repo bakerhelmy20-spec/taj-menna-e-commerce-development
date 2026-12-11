@@ -25,6 +25,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   analytics: 'Analytics',
   staff: 'Staff',
   settings: 'Settings',
+  guide: 'User Guide',
   attendance: 'Attendance',
 }
 

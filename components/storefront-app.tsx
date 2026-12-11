@@ -14,6 +14,7 @@ import { FREE_SHIPPING_THRESHOLD, FreeShippingProgress } from '@/components/free
 import { WhatsAppButton } from '@/components/whatsapp-button'
 import { EmployeePortal } from '@/components/employee-portal'
 import { AdminNotificationCenter } from '@/components/admin-notification-center'
+import { AdminUserGuidePanel, SectionGuideModal } from '@/components/admin-user-guide'
 import { AdminReviews, ProductReviews, RatingSummary, useReviewStats } from '@/components/product-reviews'
 import { BarcodePrintManager } from '@/components/barcode-print-manager'
 import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
@@ -22,6 +23,7 @@ import { PaymentBrandMarks } from '@/components/payment-brand-marks'
 import type { AnalyticsData } from '@/components/admin-analytics'
 import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, UserCheck, X, Eye, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { BookOpen } from 'lucide-react'
 import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
 import { resolveImageUrl } from '@/lib/image-url'
 import { buyerIdentifier, isValidBuyerOrderStatus } from '@/lib/customer-identity'
@@ -2136,11 +2138,12 @@ function CustomerTable({ orders }: { orders: Order[] }) {
 }
 
 function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string> }) {
-  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }]
+  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }]
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const normalizedSearch = normalizeSearchText(searchQuery)
   const isSearching = normalizedSearch.length > 0
   const noResultsMessage = isArabic ? 'لا توجد نتائج تطابق بحثك' : 'No results match your search.'
@@ -2168,6 +2171,8 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
           <div className="admin-head-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 }}><AdminNotificationCenter/><button className="icon-button" onClick={() => setTab('Settings')} aria-label="Open settings"><Settings size={18}/></button></div>
         </header>
         <div className="quick-actions"><button onClick={onAdd}><Plus size={15}/> Quick add product</button><label><Search size={15}/><input type="search" dir="auto" aria-label={tab === 'Products' ? 'Search products' : 'Search orders'} placeholder="Search orders or products" value={searchQuery} onChange={event => handleSearchChange(event.target.value)}/>{searchQuery && <button type="button" className="row-action" onClick={() => setSearchQuery('')} aria-label="Clear search"><X size={14}/></button>}</label></div>
+        {tab !== 'User Guide' && <button className="admin-guide-button" onClick={() => setGuideOpen(true)} aria-label="Section guide / إرشادات القسم" title="Section guide / إرشادات القسم">!</button>}
+        {tab === 'User Guide' && <AdminUserGuidePanel isArabic={isArabic} onNavigate={setTab}/>} 
         {tab === 'Overview' && <>
           <div className="metric-grid"><Metric label="Total revenue" value={money(metrics.revenue)} icon={CreditCard}/><Metric label="Total orders" value={String(metrics.orders)} icon={ShoppingBag}/><Metric label="Products in stock" value={String(metrics.products)} icon={Package}/><Metric label="Active customers" value={String(metrics.customers)} icon={Users}/></div>
           <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Latest orders</h2></div><button className="text-button" onClick={() => setTab('Orders')}>View all <ArrowRight size={14}/></button></div><OrdersManager orders={filteredOrders.slice(0, 4)} couriers={couriers} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isArabic={isArabic} emptyMessage={isSearching ? noResultsMessage : undefined}/></div>
@@ -2187,7 +2192,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Growth & Sales Advisor' && <AdminTargetsPanel isArabic={isArabic} money={money} onNavigate={setTab}/>}
         {tab === 'Staff' && <AdminStaffManagementPanel isArabic={isArabic}/>}
         {selectedOrder && <OrderDetails order={selectedOrder} products={products} money={money} isArabic={isArabic} onClose={() => setSelectedOrder(null)}/>}
-        {barcodeModalOpen && <BarcodePrintManager products={products} onEnsureBarcode={onEnsureBarcode} onClose={() => setBarcodeModalOpen(false)}/>}
+        {barcodeModalOpen && <BarcodePrintManager products={products} onEnsureBarcode={onEnsureBarcode} onClose={() => setBarcodeModalOpen(false)}/>} {guideOpen && <SectionGuideModal tab={tab} isArabic={isArabic} onClose={() => setGuideOpen(false)} onOpenFullGuide={() => { setGuideOpen(false); setTab('User Guide') }}/>} 
       </div>
     </section>
   )

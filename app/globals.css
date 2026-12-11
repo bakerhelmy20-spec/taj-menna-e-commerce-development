@@ -1658,8 +1658,8 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
   main.app-shell>.hero .hero-copy{width:100%;max-width:550px;padding:0}
 }
 @media(max-width:600px){
-  header.site-header > .logo > .brand-name{display:none}
-  header.site-header > .logo{min-width:auto}
+  header.site-header > .logo > .brand-name{display:inline-block;font-size:13px;letter-spacing:.12em;white-space:nowrap}
+  header.site-header > .logo{min-width:auto;gap:8px}
   .storefront-mobile-menu-drawer .brand-name{display:inline}
 }
 @media(max-width:600px){.cashier-stock-reconciliation{align-items:stretch;flex-direction:column}.cashier-stock-reconciliation button{width:100%}}

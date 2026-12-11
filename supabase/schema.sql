@@ -380,3 +380,18 @@ create policy "Users read own active role" on public.user_roles for select to au
 drop policy if exists "Admins manage user roles" on public.user_roles;
 create policy "Admins manage user roles" on public.user_roles for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')) with check (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
 grant select, insert, update, delete on public.user_roles to authenticated;
+-- Missing columns referenced by orders, courier view, payment settings, and HR payroll
+alter table public.orders add column if not exists location_url text;
+alter table public.orders add column if not exists payment_receipt_url text;
+alter table public.orders add column if not exists courier_id uuid references auth.users(id) on delete set null;
+create index if not exists orders_courier_id_idx on public.orders(courier_id);
+
+alter table public.order_items add column if not exists image_url text not null default '';
+
+alter table public.store_settings add column if not exists wallet_number text not null default '';
+alter table public.store_settings add column if not exists wallet_name text not null default '';
+alter table public.store_settings add column if not exists instapay_account text not null default '';
+alter table public.store_settings add column if not exists instapay_name text not null default '';
+
+alter table public.staff_shifts add column if not exists weekly_off_days text[] not null default array['Friday']::text[];
+alter table public.staff_employees add column if not exists hired_at date not null default current_date;

@@ -29,6 +29,16 @@ const nextConfig = {
         hostname: 'hebbkx1anhila5yf.public.blob.vercel-storage.com',
         search: '',
       },
+      {
+        protocol: 'https',
+        hostname: 'i.ibb.co',
+        search: '',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.supabase.co',
+        search: '',
+      },
     ],
   },
   async headers() {

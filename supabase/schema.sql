@@ -159,6 +159,19 @@ create table if not exists public.store_settings (
   updated_at timestamptz not null default now()
 );
 alter table public.store_settings add column if not exists shipping_cost numeric(12,2) not null default 85 check (shipping_cost >= 0);
+alter table public.store_settings add column if not exists brand_name text not null default 'Taj Menna';
+alter table public.store_settings add column if not exists brand_name_ar text not null default 'تاج منة';
+alter table public.store_settings add column if not exists logo_url text not null default '/taj-menna-logo.png';
+alter table public.store_settings add column if not exists accent_color text not null default '#a98270';
+alter table public.store_settings add column if not exists announcement_enabled boolean not null default true;
+alter table public.store_settings add column if not exists announcement_text_en text not null default 'The Autumn Edit · 2027';
+alter table public.store_settings add column if not exists announcement_text_ar text not null default 'تشكيلة الخريف الجديدة · 2027';
+alter table public.store_settings add column if not exists hero_eyebrow text not null default 'THE AUTUMN EDIT · 2027';
+alter table public.store_settings add column if not exists hero_title_en text not null default 'Elevate your modest elegance.';
+alter table public.store_settings add column if not exists hero_title_ar text not null default 'ارتقي بأناقتك.';
+alter table public.store_settings add column if not exists hero_subtitle_en text not null default 'Thoughtfully crafted scarves for the woman who finds beauty in every detail.';
+alter table public.store_settings add column if not exists hero_subtitle_ar text not null default 'أوشحة مصممة بعناية للمرأة التي ترى الجمال في كل تفصيلة.';
+alter table public.store_settings add column if not exists hero_image_url text not null default '';
 alter table public.store_settings enable row level security;
 drop policy if exists "Public can read store settings" on public.store_settings;
 create policy "Public can read store settings" on public.store_settings for select to anon, authenticated using (true);

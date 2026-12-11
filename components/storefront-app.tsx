@@ -288,7 +288,7 @@ function OptimizedContentImage({ src, alt, loading = 'lazy', decoding = 'async',
   return <Image src={src} alt={alt} width={1200} height={1200} sizes={imageSizes} loading={loading} decoding={decoding} crossOrigin="anonymous" className={className} onClick={onClick} onError={() => setImageFailed(true)} quality={75} />
   }
 
-function Logo() { return <div className="logo"><Image className="brand-logo" src="/taj-menna-logo.png" alt="Taj Menna" width={768} height={768} sizes="56px" loading="eager" unoptimized /><span className="brand-name">TAJ MENNA</span></div> }
+function Logo({ settings = defaultStoreContactSettings, isArabic = false }: { settings?: StoreContactSettings; isArabic?: boolean }) { const name = isArabic ? settings.brand_name_ar || settings.brand_name : settings.brand_name; return <div className="logo"><Image className="brand-logo" src={settings.logo_url || '/taj-menna-logo.png'} alt={name || 'Taj Menna'} width={768} height={768} sizes="56px" loading="eager" unoptimized /><span className="brand-name">{name || 'Taj Menna'}</span></div> }
 function describeError(error: unknown) {
   if (error instanceof Error) return error.message
   if (error && typeof error === 'object') {
@@ -459,7 +459,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     supabase ? 'storefront-public-settings' : null,
     async () => {
       const { data, error } = await supabase!.from('store_settings')
-        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,wallet_number,wallet_name,instapay_account,instapay_name')
+        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,wallet_number,wallet_name,instapay_account,instapay_name,brand_name,brand_name_ar,logo_url,accent_color,announcement_enabled,announcement_text_en,announcement_text_ar,hero_eyebrow,hero_title_en,hero_title_ar,hero_subtitle_en,hero_subtitle_ar,hero_image_url')
         .eq('id', 1)
         .maybeSingle()
       if (error) {
@@ -509,16 +509,25 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         instagram_url: String(publicStoreSettings.instagram_url ?? current.instagram_url),
         facebook_url: String(publicStoreSettings.facebook_url ?? current.facebook_url),
         tiktok_url: String(publicStoreSettings.tiktok_url ?? current.tiktok_url),
+        brand_name: String(publicStoreSettings.brand_name || current.brand_name),
+        brand_name_ar: String(publicStoreSettings.brand_name_ar || current.brand_name_ar),
+        logo_url: String(publicStoreSettings.logo_url || current.logo_url),
+        accent_color: String(publicStoreSettings.accent_color || current.accent_color),
+        announcement_enabled: publicStoreSettings.announcement_enabled !== false,
+        announcement_text_en: String(publicStoreSettings.announcement_text_en || current.announcement_text_en),
+        announcement_text_ar: String(publicStoreSettings.announcement_text_ar || current.announcement_text_ar),
+        hero_eyebrow: String(publicStoreSettings.hero_eyebrow || current.hero_eyebrow),
+        hero_title_en: String(publicStoreSettings.hero_title_en || current.hero_title_en),
+        hero_title_ar: String(publicStoreSettings.hero_title_ar || current.hero_title_ar),
+        hero_subtitle_en: String(publicStoreSettings.hero_subtitle_en || current.hero_subtitle_en),
+        hero_subtitle_ar: String(publicStoreSettings.hero_subtitle_ar || current.hero_subtitle_ar),
+        hero_image_url: String(publicStoreSettings.hero_image_url || current.hero_image_url),
       }
-      return updatedSettings.shipping_cost === current.shipping_cost
-        && updatedSettings.whatsapp_number === current.whatsapp_number
-        && updatedSettings.instagram_url === current.instagram_url
-        && updatedSettings.facebook_url === current.facebook_url
-        && updatedSettings.tiktok_url === current.tiktok_url
-        ? current
-        : updatedSettings
+      return updatedSettings
     })
   }, [publicStoreSettings])
+
+  useEffect(() => { document.documentElement.style.setProperty('--rose', storeSettings.accent_color || '#a98270') }, [storeSettings.accent_color])
 
   useEffect(() => {
     wishlistIdsRef.current = wishlistIds
@@ -637,6 +646,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         facebook_url: detail.facebook_url ?? current.facebook_url,
         tiktok_url: detail.tiktok_url ?? current.tiktok_url,
         shipping_cost: typeof detail.shipping_cost === 'number' ? detail.shipping_cost : current.shipping_cost,
+        ...detail,
       }))
       void mutatePublicStoreSettings(current => ({ ...(current ?? {}), ...detail }), { revalidate: false })
     }
@@ -1060,7 +1070,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
         : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping'),
     isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',
-    isArabic ? 'تشكيلة الخريف الجديدة · 2027' : 'The Autumn Edit · 2027',
+    isArabic ? storeSettings.announcement_text_ar : storeSettings.announcement_text_en,
     isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates',
   ]
   const announcementGroup = (hidden = false) => <div className="announcement-marquee-group" aria-hidden={hidden || undefined}>{announcementItems.map((item, index) => <span className="announcement-marquee-item" key={`${hidden ? 'copy' : 'base'}-${index}`}>{item}<span className="announcement-marquee-dot" aria-hidden="true">•</span></span>)}</div>
@@ -1438,10 +1448,10 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
   return <main className="app-shell">
     {adminUser?.role === 'employee' && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
     {!isAdminRoute && view !== 'admin' && <>
-    <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>
+    {storeSettings.announcement_enabled && <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>}
     <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
     <header className="site-header">
-      <Logo/>
+        <Logo settings={storeSettings} isArabic={isArabic}/>
       <nav className="main-nav">
         <button className={view === 'store' ? 'active' : ''} onClick={() => setView('store')}>{ui.shop}</button>
         <a href="/our-story">{ui.story}</a>
@@ -1462,7 +1472,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
     </header></div>
     {mobileMenuOpen && <div className="mobile-menu-overlay storefront-mobile-menu-overlay bg-black/40" onClick={closeMobileMenu}>
       <aside className="mobile-menu-drawer storefront-mobile-menu-drawer" role="dialog" aria-modal="true" aria-label={'Store navigation'} onClick={event => event.stopPropagation()}>
-        <div className="drawer-head"><Logo/><button type="button" onClick={closeMobileMenu} aria-label={'Close navigation menu'}><X/></button></div>
+        <div className="drawer-head"><Logo settings={storeSettings} isArabic={isArabic}/><button type="button" onClick={closeMobileMenu} aria-label={'Close navigation menu'}><X/></button></div>
         <nav className="mobile-menu-links mobile-menu-accordion-list" aria-label={'Store links'}>
           <section className="mobile-menu-accordion-group">
             <button type="button" className="mobile-menu-accordion-trigger" aria-expanded={mobileMenuSection === 'shop'} aria-controls="mobile-shop-links" onClick={() => toggleMobileMenuSection('shop')}>
@@ -1510,7 +1520,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
     </div>}
     </>}
     {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
-      <section className="hero"><Image className="hero-image" src={HERO_IMAGE_URL} alt={isArabic ? 'تاج منة — مجموعة خريف 2027' : 'Taj Menna — Autumn 2027 collection'} fill loading="eager" fetchPriority="high" sizes="100vw" quality={95} /><div className="hero-copy"><span className="eyebrow">THE AUTUMN EDIT · 2027</span><h1>{isArabic ? <>ارتقي بأناقتك.</> : <>Elevate your<br/><em>modest</em> elegance.</>}</h1><p>{t('heroBody')}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
+      <section className="hero"><Image className="hero-image" src={storeSettings.hero_image_url || HERO_IMAGE_URL} alt={isArabic ? `${storeSettings.brand_name_ar} — ${storeSettings.hero_title_ar}` : `${storeSettings.brand_name} — ${storeSettings.hero_title_en}`} fill loading="eager" fetchPriority="high" sizes="100vw" quality={95} /><div className="hero-copy"><span className="eyebrow">{storeSettings.hero_eyebrow}</span><h1>{isArabic ? storeSettings.hero_title_ar : storeSettings.hero_title_en}</h1><p>{isArabic ? storeSettings.hero_subtitle_ar : storeSettings.hero_subtitle_en}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
       <section className="new-collection" aria-labelledby="new-collection-title" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="section-heading">
           <div>

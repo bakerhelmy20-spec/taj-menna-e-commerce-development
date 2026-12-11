@@ -8,16 +8,6 @@ do $$ begin
   create type public.order_status as enum ('Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled');
 exception when duplicate_object then null; end $$;
 
-alter table if exists public.products add column if not exists description text not null default '';
-alter table if exists public.products add column if not exists colors text[] not null default '{}';
-alter table if exists public.products add column if not exists images text[] not null default '{}';
-alter table if exists public.orders add column if not exists subtotal_amount numeric(12,2) not null default 0;
-alter table if exists public.orders add column if not exists customer_email text;
-alter table if exists public.orders add column if not exists city text;
-alter table if exists public.orders add column if not exists governorate text;
-alter table if exists public.orders add column if not exists notes text;
-alter table if exists public.orders add column if not exists subtotal_amount numeric(12,2) not null default 0;
-alter table if exists public.orders add column if not exists shipping_fee numeric(12,2) not null default 0;
 do $$
 begin
   if to_regclass('public.orders') is not null and not exists (
@@ -42,8 +32,12 @@ create table if not exists public.products (
   image_urls text[] not null default '{}',
   images text[] not null default '{}',
   colors text[] not null default '{}',
+  name text,
   barcode text,
   is_published boolean not null default true,
+  is_new boolean not null default false,
+  offer_active boolean not null default false,
+  discount_percent integer not null default 0 check (discount_percent >= 0 and discount_percent <= 100),
   created_at timestamptz not null default now()
 );
 
@@ -86,6 +80,17 @@ create table if not exists public.profiles (
   role public.user_role not null default 'customer',
   created_at timestamptz not null default now()
 );
+
+alter table public.products add column if not exists name text;
+alter table public.products add column if not exists is_new boolean not null default false;
+alter table public.products add column if not exists offer_active boolean not null default false;
+alter table public.products add column if not exists discount_percent integer not null default 0;
+do $$ begin
+  if to_regclass('public.products') is not null and not exists (select 1 from pg_constraint where conrelid = 'public.products'::regclass and conname = 'products_discount_percent_check') then
+    alter table public.products add constraint products_discount_percent_check check (discount_percent >= 0 and discount_percent <= 100);
+  end if;
+end $$;
+alter table public.profiles add column if not exists is_active boolean not null default true;
 
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
@@ -264,6 +269,7 @@ using (
 do $$ begin
   alter type public.user_role add value if not exists 'courier';
   alter type public.user_role add value if not exists 'cashier';
+  alter type public.user_role add value if not exists 'kiosk';
 exception when duplicate_object then null; end $$;
 
 create table if not exists public.categories (
@@ -322,3 +328,55 @@ grant select on public.categories to anon, authenticated;
 grant select, insert, update, delete on public.categories, public.couriers to authenticated;
 create index if not exists products_category_id_idx on public.products(category_id);
 create index if not exists orders_user_id_idx on public.orders(user_id);
+
+-- Customer data, returns, targets, notifications, and staff schema used by the application.
+create table if not exists public.user_roles (user_id uuid primary key references auth.users(id) on delete cascade, email text, full_name text, role text not null default 'customer' check (role in ('admin','customer','courier','cashier','employee','kiosk','delivery')), is_active boolean not null default true, created_at timestamptz not null default now());
+alter table public.user_roles add column if not exists email text;
+alter table public.user_roles add column if not exists full_name text;
+alter table public.user_roles add column if not exists is_active boolean not null default true;
+alter table public.orders add column if not exists order_source text not null default 'online';
+alter table public.orders add column if not exists cashier_id uuid references auth.users(id);
+alter table public.orders add column if not exists cashier_email text;
+alter table public.orders add column if not exists pos_notes text;
+alter table public.orders add column if not exists receipt_number text;
+alter table public.store_settings add column if not exists pos_enabled boolean not null default true;
+alter table public.store_settings add column if not exists pos_store_label text not null default 'Taj Menna';
+alter table public.store_settings add column if not exists pos_receipt_footer text not null default 'Thank you for shopping with Taj Menna.';
+create table if not exists public.customer_addresses (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, label text not null default '', governorate text not null default '', address text not null default '', location_url text, is_default boolean not null default false, created_at timestamptz not null default now());
+create table if not exists public.wishlist_items (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, product_id bigint not null references public.products(id) on delete cascade, created_at timestamptz not null default now(), unique(user_id, product_id));
+create table if not exists public.cart_items (id bigint generated by default as identity primary key, user_id uuid not null references auth.users(id) on delete cascade, product_id bigint not null references public.products(id) on delete cascade, quantity integer not null check (quantity > 0), selected_variant text, color text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(user_id, product_id, selected_variant));
+alter table public.cart_items add column if not exists selected_variant text;
+alter table public.cart_items add column if not exists color text;
+alter table public.cart_items add column if not exists updated_at timestamptz not null default now();
+create table if not exists public.order_returns (id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders(id) on delete cascade, refund_amount numeric(12,2) not null default 0 check (refund_amount >= 0), reason text not null default '', status text not null default 'requested', created_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
+create table if not exists public.order_return_items (id uuid primary key default gen_random_uuid(), return_id uuid not null references public.order_returns(id) on delete cascade, order_item_id bigint not null references public.order_items(id) on delete cascade, quantity integer not null check (quantity > 0), created_at timestamptz not null default now(), unique(return_id, order_item_id));
+create table if not exists public.admin_targets (id uuid primary key default gen_random_uuid(), title text not null default '', target_revenue numeric(12,2) not null default 0, target_orders integer not null default 0, period_type text not null default 'monthly', start_date date not null default current_date, end_date date not null default current_date, status text not null default 'active', action_steps jsonb not null default '[]', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists public.notifications (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, type text not null, title text not null default '', message text not null default '', link text, metadata jsonb not null default '{}', is_read boolean not null default false, created_at timestamptz not null default now());
+create table if not exists public.push_subscriptions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, endpoint text not null unique, p256dh text not null, auth text not null, created_at timestamptz not null default now());
+create table if not exists public.staff_shifts (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', name text not null, start_time time not null default '09:00', end_time time not null default '17:00', shift_hours numeric(5,2) not null default 8, grace_minutes integer not null default 0, is_active boolean not null default true, created_at timestamptz not null default now());
+create table if not exists public.staff_employees (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', user_id uuid unique references auth.users(id) on delete set null, shift_id uuid references public.staff_shifts(id) on delete set null, full_name text not null, email text, phone text, job_title text not null default '', branch_name text not null default '', monthly_salary numeric(12,2) not null default 0, shift_hours_per_day numeric(5,2) not null default 8, working_days_per_month integer not null default 26, is_active boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists public.staff_attendance (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', employee_id uuid not null references public.staff_employees(id) on delete cascade, shift_id uuid references public.staff_shifts(id) on delete set null, work_date date not null, status text not null default 'present', check_in_at timestamptz, check_out_at timestamptz, worked_minutes integer not null default 0, late_minutes integer not null default 0, overtime_minutes integer not null default 0, check_in_method text, auto boolean not null default false, created_at timestamptz not null default now(), unique(employee_id, work_date));
+create table if not exists public.staff_leaves (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', employee_id uuid not null references public.staff_employees(id) on delete cascade, leave_type text not null default 'annual', start_date date not null, end_date date not null, reason text not null default '', status text not null default 'pending', is_paid boolean not null default true, reviewed_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
+create table if not exists public.staff_payroll_adjustments (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', employee_id uuid not null references public.staff_employees(id) on delete cascade, month_key text not null, bonuses numeric(12,2) not null default 0, advances numeric(12,2) not null default 0, manual_deductions numeric(12,2) not null default 0, notes text not null default '', created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(employee_id, month_key));
+
+create index if not exists customer_addresses_user_id_idx on public.customer_addresses(user_id);
+create index if not exists wishlist_items_product_id_idx on public.wishlist_items(product_id);
+create unique index if not exists cart_items_user_product_variant_idx on public.cart_items(user_id, product_id, (coalesce(selected_variant, '')));
+create index if not exists order_returns_order_id_idx on public.order_returns(order_id);
+create index if not exists notifications_user_read_idx on public.notifications(user_id, is_read);
+create index if not exists staff_attendance_store_date_idx on public.staff_attendance(store_id, work_date);
+create index if not exists staff_leaves_employee_idx on public.staff_leaves(employee_id);
+create index if not exists admin_targets_status_idx on public.admin_targets(status);
+
+alter table public.customer_addresses enable row level security; alter table public.wishlist_items enable row level security; alter table public.cart_items enable row level security; alter table public.order_returns enable row level security; alter table public.order_return_items enable row level security; alter table public.admin_targets enable row level security; alter table public.notifications enable row level security; alter table public.push_subscriptions enable row level security; alter table public.staff_shifts enable row level security; alter table public.staff_employees enable row level security; alter table public.staff_attendance enable row level security; alter table public.staff_leaves enable row level security; alter table public.staff_payroll_adjustments enable row level security;
+do $$ declare t text; begin foreach t in array array['customer_addresses','wishlist_items','cart_items','push_subscriptions'] loop execute format('drop policy if exists owner_select on public.%I', t); execute format('drop policy if exists owner_insert on public.%I', t); execute format('drop policy if exists owner_update on public.%I', t); execute format('drop policy if exists owner_delete on public.%I', t); execute format('create policy owner_select on public.%I for select to authenticated using (auth.uid() = user_id)', t); execute format('create policy owner_insert on public.%I for insert to authenticated with check (auth.uid() = user_id)', t); execute format('create policy owner_update on public.%I for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id)', t); execute format('create policy owner_delete on public.%I for delete to authenticated using (auth.uid() = user_id)', t); end loop; end $$;
+drop policy if exists "Admins manage targets" on public.admin_targets; create policy "Admins manage targets" on public.admin_targets for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')) with check (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
+drop policy if exists "Users read notifications" on public.notifications; create policy "Users read notifications" on public.notifications for select to authenticated using (auth.uid() = user_id or exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
+grant select, insert, update, delete on public.customer_addresses, public.wishlist_items, public.cart_items, public.order_returns, public.order_return_items, public.admin_targets, public.notifications, public.push_subscriptions, public.staff_shifts, public.staff_employees, public.staff_attendance, public.staff_leaves, public.staff_payroll_adjustments to authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+alter table public.user_roles enable row level security;
+drop policy if exists "Users read own active role" on public.user_roles;
+create policy "Users read own active role" on public.user_roles for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Admins manage user roles" on public.user_roles;
+create policy "Admins manage user roles" on public.user_roles for all to authenticated using (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')) with check (exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'));
+grant select, insert, update, delete on public.user_roles to authenticated;

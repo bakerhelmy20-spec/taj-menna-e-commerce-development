@@ -6,6 +6,7 @@ import { CalendarDays, Check, Clock3, Pencil, Plus, Printer, UsersRound, X } fro
 import { toast } from 'sonner'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 import { createClient } from '@/lib/supabase/client'
+import { calculateStaffPayroll } from '@/lib/staff-payroll'
 
 type StaffShift = {
   id: string
@@ -509,7 +510,8 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
 
   const payrollSummaries = useMemo(() => activeEmployees.map(employee => {
     const adjustment = adjustments.find(row => row.employee_id === employee.id) ?? null
-    return buildPayrollSummary(employee, monthKey, monthAttendance, monthLeaves, adjustment, payrollDrafts[employee.id])
+    const draft = payrollDrafts[employee.id]
+    return calculateStaffPayroll(employee, monthKey, monthAttendance.filter(row => row.employee_id === employee.id), monthLeaves.filter(row => row.employee_id === employee.id), { ...adjustment, ...draft })
   }), [activeEmployees, adjustments, monthAttendance, monthKey, monthLeaves, payrollDrafts])
 
   const updateEmployeeDraft = (key: keyof EmployeeDraft, value: string | boolean) => {

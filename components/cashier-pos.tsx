@@ -1074,7 +1074,7 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             </button>
           </div>
           <div>
-            <input id="cashier-return-order-search" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="مثال: POS-20261206-ABC123" disabled={loading || busy || attemptLocked}/>
+            <input id="cashier-return-order-search" autoFocus value={search} onChange={event => setSearch(event.target.value)} placeholder="مثال: POS-20270101-ABC123" disabled={loading || busy || attemptLocked}/>
             <button type="submit" className="dark-button" disabled={loading || busy || attemptLocked}>
               {loading ? <LoaderCircle className="receipt-upload-spinner" size={16}/> : <Search size={16}/>}
               بحث

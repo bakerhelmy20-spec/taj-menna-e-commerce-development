@@ -1,7 +1,5 @@
 'use client'
 
-export const FREE_SHIPPING_THRESHOLD = 1500
-
 type FreeShippingProgressProps = {
   amount: number
   isArabic: boolean
@@ -9,7 +7,7 @@ type FreeShippingProgressProps = {
   threshold?: number
 }
 
-export function FreeShippingProgress({ amount, isArabic, compact = false, threshold = FREE_SHIPPING_THRESHOLD }: FreeShippingProgressProps) {
+export function FreeShippingProgress({ amount, isArabic, compact = false, threshold = 0 }: FreeShippingProgressProps) {
   if (!(threshold > 0)) return null
   const currentAmount = Number.isFinite(amount) ? Math.max(amount, 0) : 0
   const progress = Math.min(100, (currentAmount / threshold) * 100)

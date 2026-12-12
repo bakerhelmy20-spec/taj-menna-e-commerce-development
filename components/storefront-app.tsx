@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { defaultStoreContactSettings, type StoreContactSettings } from '@/lib/store-settings'
 import { useDeploymentRefreshProtection } from '@/components/deployment-refresh'
 import { useLanguage } from '@/components/language-provider'
-import { FREE_SHIPPING_THRESHOLD, FreeShippingProgress } from '@/components/free-shipping-progress'
+import { FreeShippingProgress as BaseFreeShippingProgress } from '@/components/free-shipping-progress'
 import { WhatsAppButton } from '@/components/whatsapp-button'
 import { EmployeePortal } from '@/components/employee-portal'
 import { AdminNotificationCenter } from '@/components/admin-notification-center'
@@ -1069,19 +1069,21 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
   const shippingThreshold = storeSettings.free_shipping_threshold
+  const FreeShippingProgress = (props: { amount: number; isArabic: boolean; compact?: boolean }) => shippingThreshold > 0 ? <BaseFreeShippingProgress {...props} threshold={shippingThreshold} /> : null
   const shippingFeeFor = (city: string, amount: number) => shippingThreshold > 0 && amount >= shippingThreshold ? 0 : Number(storeSettings.governorate_shipping_rates?.[city] ?? shippingCost)
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
+  const formattedThreshold = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(shippingThreshold)
   const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.max(0, shippingThreshold - subtotal))
   const announcementItems = [
-    shippingThreshold <= 0 ? (isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates') : subtotal <= 0
-      ? (isArabic ? 'شحن مجاني للطلبات فوق 1,500 جنيه' : 'Free shipping on orders over 1,500 EGP')
+    shippingThreshold > 0 ? subtotal <= 0
+      ? (isArabic ? `شحن مجاني للطلبات فوق ${formattedThreshold} جنيه` : `Free shipping on orders over ${formattedThreshold} EGP`)
       : subtotal < shippingThreshold
         ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
         : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping'),
     isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',
     isArabic ? storeSettings.announcement_text_ar : storeSettings.announcement_text_en,
     isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates',
-  ]
+  ].filter((item): item is string => Boolean(item))
   const announcementGroup = (hidden = false) => <div className="announcement-marquee-group" aria-hidden={hidden || undefined}>{announcementItems.map((item, index) => <span className="announcement-marquee-item" key={`${hidden ? 'copy' : 'base'}-${index}`}>{item}<span className="announcement-marquee-dot" aria-hidden="true">•</span></span>)}</div>
   const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
     const options = { duration: 2800 }

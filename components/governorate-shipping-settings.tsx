@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 
@@ -9,5 +9,9 @@ type Props = { isArabic: boolean; shippingCost: string; freeShippingThreshold: s
 export function GovernorateShippingSettings({ isArabic, shippingCost, freeShippingThreshold, lowStockThreshold, governorateRates, onChange, onSave, saving }: Props) {
   const [ratesOpen, setRatesOpen] = useState(false)
   const resetRates = () => onChange('governorate_shipping_rates', {})
+  useEffect(() => {
+    if (!saving) return
+    window.dispatchEvent(new CustomEvent('store-settings-updated', { detail: { shipping_cost: Number(shippingCost), free_shipping_threshold: Number(freeShippingThreshold), low_stock_threshold: Number(lowStockThreshold), governorate_shipping_rates: governorateRates } }))
+  }, [saving, shippingCost, freeShippingThreshold, lowStockThreshold, governorateRates])
   return <section className="governorate-shipping-settings" dir={isArabic ? 'rtl' : 'ltr'}><div className="governorate-shipping-fields"><label><span>{isArabic ? 'تكلفة الشحن الافتراضية (جنيه)' : 'Default shipping cost (EGP)'}</span><input type="number" min="0" step="0.01" value={shippingCost} onChange={event => onChange('shipping_cost', event.target.value)} /></label><label><span>{isArabic ? 'حد الشحن المجاني (جنيه)' : 'Free shipping threshold (EGP)'}</span><input type="number" min="0" step="0.01" value={freeShippingThreshold} onChange={event => onChange('free_shipping_threshold', event.target.value)} /><small>{isArabic ? '0 = معطل' : '0 = disabled'}</small></label><label><span>{isArabic ? 'حد تنبيه المخزون المنخفض' : 'Low-stock alert threshold'}</span><input type="number" min="0" step="1" value={lowStockThreshold} onChange={event => onChange('low_stock_threshold', event.target.value)} /></label></div><div className="governorate-rates-toggle"><button type="button" className="governorate-rates-toggle-button" aria-expanded={ratesOpen} onClick={() => setRatesOpen(open => !open)}><span>{isArabic ? 'الأسعار حسب المحافظة' : 'Rates by Governorate'} <small>{Object.keys(governorateRates).length} {isArabic ? 'أسعار مخصصة' : 'custom rates'}</small></span><ChevronDown size={17} /></button><button type="button" className="light-button" onClick={resetRates}>{isArabic ? 'إعادة الكل' : 'Reset all'}</button></div>{ratesOpen && <><div className="governorate-rates-toolbar"><small>{isArabic ? 'اتركي السعر فارغاً لاستخدام تكلفة الشحن الافتراضية.' : 'Leave blank to use the default shipping cost.'}</small></div><div className="governorate-rates-grid">{EGYPTIAN_GOVERNORATES.map(governorate => <label key={governorate.name}><span>{governorate.name}<small>{governorate.arabicName}</small></span><input type="number" min="0" step="0.01" placeholder={shippingCost} value={governorateRates[governorate.name] ?? ''} onChange={event => { const next = { ...governorateRates }; if (event.target.value === '') delete next[governorate.name]; else next[governorate.name] = Number(event.target.value); onChange('governorate_shipping_rates', next) }} /></label>)}</div></>}<button type="button" className="dark-button" onClick={onSave} disabled={saving}>{saving ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...') : (isArabic ? 'حفظ إعدادات الشحن' : 'Save shipping settings')}</button></section>
 }

@@ -459,7 +459,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     supabase ? 'storefront-public-settings' : null,
     async () => {
       const { data, error } = await supabase!.from('store_settings')
-        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,wallet_number,wallet_name,instapay_account,instapay_name,brand_name,brand_name_ar,logo_url,accent_color,icon_color,heading_font,announcement_enabled,announcement_text_en,announcement_text_ar,hero_eyebrow,hero_title_en,hero_title_ar,hero_subtitle_en,hero_subtitle_ar,hero_image_url')
+        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,free_shipping_threshold,governorate_shipping_rates,low_stock_threshold,wallet_number,wallet_name,instapay_account,instapay_name,brand_name,brand_name_ar,logo_url,accent_color,icon_color,heading_font,announcement_enabled,announcement_text_en,announcement_text_ar,hero_eyebrow,hero_title_en,hero_title_ar,hero_subtitle_en,hero_subtitle_ar,hero_image_url')
         .eq('id', 1)
         .maybeSingle()
       if (error) {
@@ -505,6 +505,9 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       const updatedSettings = {
         ...current,
         shipping_cost: Number.isFinite(shippingCost) && shippingCost >= 0 ? shippingCost : current.shipping_cost,
+        free_shipping_threshold: Number(publicStoreSettings.free_shipping_threshold ?? current.free_shipping_threshold),
+        governorate_shipping_rates: (publicStoreSettings.governorate_shipping_rates ?? current.governorate_shipping_rates) as Record<string, number>,
+        low_stock_threshold: Number(publicStoreSettings.low_stock_threshold ?? current.low_stock_threshold),
         whatsapp_number: String(publicStoreSettings.whatsapp_number ?? current.whatsapp_number),
         instagram_url: String(publicStoreSettings.instagram_url ?? current.instagram_url),
         facebook_url: String(publicStoreSettings.facebook_url ?? current.facebook_url),
@@ -1062,13 +1065,14 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   }, [products])
   const cartCount = cart.reduce((n, item) => n + item.quantity, 0)
   const subtotal = cart.reduce((n, item) => n + item.price * item.quantity, 0)
-  const shippingFeeFor = (_city: string, amount: number) => amount >= FREE_SHIPPING_THRESHOLD ? 0 : shippingCost
+  const shippingThreshold = storeSettings.free_shipping_threshold
+  const shippingFeeFor = (city: string, amount: number) => shippingThreshold > 0 && amount >= shippingThreshold ? 0 : Number(storeSettings.governorate_shipping_rates?.[city] ?? shippingCost)
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
-  const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal))
+  const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.max(0, shippingThreshold - subtotal))
   const announcementItems = [
-    subtotal <= 0
+    shippingThreshold <= 0 ? (isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates') : subtotal <= 0
       ? (isArabic ? 'شحن مجاني للطلبات فوق 1,500 جنيه' : 'Free shipping on orders over 1,500 EGP')
-      : subtotal < FREE_SHIPPING_THRESHOLD
+      : subtotal < shippingThreshold
         ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
         : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping'),
     isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',

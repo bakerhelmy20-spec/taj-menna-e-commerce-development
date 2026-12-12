@@ -6,13 +6,15 @@ type FreeShippingProgressProps = {
   amount: number
   isArabic: boolean
   compact?: boolean
+  threshold?: number
 }
 
-export function FreeShippingProgress({ amount, isArabic, compact = false }: FreeShippingProgressProps) {
+export function FreeShippingProgress({ amount, isArabic, compact = false, threshold = FREE_SHIPPING_THRESHOLD }: FreeShippingProgressProps) {
+  if (!(threshold > 0)) return null
   const currentAmount = Number.isFinite(amount) ? Math.max(amount, 0) : 0
-  const progress = Math.min(100, (currentAmount / FREE_SHIPPING_THRESHOLD) * 100)
+  const progress = Math.min(100, (currentAmount / threshold) * 100)
   const percentage = Math.round(progress)
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - currentAmount)
+  const remaining = Math.max(0, threshold - currentAmount)
   const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(remaining)
   const message = remaining > 0
     ? isArabic
@@ -33,8 +35,8 @@ export function FreeShippingProgress({ amount, isArabic, compact = false }: Free
         role="progressbar"
         aria-label={isArabic ? 'تقدم الشحن المجاني' : 'Free shipping progress'}
         aria-valuemin={0}
-        aria-valuemax={FREE_SHIPPING_THRESHOLD}
-        aria-valuenow={Math.min(currentAmount, FREE_SHIPPING_THRESHOLD)}
+        aria-valuemax={threshold}
+        aria-valuenow={Math.min(currentAmount, threshold)}
         aria-valuetext={message}
       >
         <span className="free-shipping-progress-fill" style={{ transform: `scaleX(${progress / 100})` }} />

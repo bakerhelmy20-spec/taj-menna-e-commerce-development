@@ -155,6 +155,11 @@ create policy "Cashiers manage POS return items" on public.order_return_items
   with check (public.current_staff_role() = 'cashier');
 
 -- 7. Notifications (Read/Update own + Admin manage all)
+drop policy if exists "Admins read inventory logs" on public.inventory_logs;
+create policy "Admins read inventory logs" on public.inventory_logs for select to authenticated using (public.current_staff_role() = 'admin');
+drop policy if exists "Staff insert inventory logs" on public.inventory_logs;
+create policy "Staff insert inventory logs" on public.inventory_logs for insert to authenticated with check (public.current_staff_role() in ('admin','cashier'));
+grant select, insert on public.inventory_logs to authenticated;
 drop policy if exists "Users read notifications" on public.notifications;
 create policy "Users read notifications" on public.notifications
   for select to authenticated

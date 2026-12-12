@@ -6,6 +6,7 @@ import JsBarcode from 'jsbarcode'
 import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { logInventoryMovement } from '@/lib/inventory-log'
 import type { StaffUser } from '@/lib/staff-roles'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 
@@ -320,6 +321,7 @@ async function incrementReturnedProductStock(productId: number, quantity: number
   const stock = Number(data.stock)
   if (!Number.isSafeInteger(stock) || stock < 0) throw new Error('The updated product stock value is invalid.')
   if (stock !== stockBefore + Number(quantity)) throw new Error(`Stock update was not exact: expected ${stockBefore + Number(quantity)} but database returned ${stock}.`)
+  logInventoryMovement({ product_id: productId, product_title: `Product ${productId}`, change_amount: Number(quantity), stock_before: stockBefore, stock_after: stock, reason: 'return' })
   return stock
 }
 

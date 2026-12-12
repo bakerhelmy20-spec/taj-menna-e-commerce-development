@@ -47,6 +47,9 @@ function StorefrontBrandControl({ initialSettings, isArabic, onNotify }: { initi
 export function AdminSettings({ email, isArabic, onNotify, initialSettings = defaultStoreContactSettings, paymentSettings, paymentSettingsError = false }: { email?: string; isArabic: boolean; onNotify: (message: string) => void; initialSettings?: StoreContactSettings; paymentSettings?: PaymentSettings | null; paymentSettingsError?: boolean }) {
   const [contact, setContact] = useState<StoreContactSettings>(initialSettings)
   const [shippingCost, setShippingCost] = useState(String(initialSettings.shipping_cost))
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(String(initialSettings.free_shipping_threshold ?? 1500))
+  const [lowStockThreshold, setLowStockThreshold] = useState(String(initialSettings.low_stock_threshold ?? 5))
+  const [governorateRates, setGovernorateRates] = useState<Record<string, number>>(initialSettings.governorate_shipping_rates ?? {})
   const [contactSaving, setContactSaving] = useState(false)
   const [shippingSaving, setShippingSaving] = useState(false)
   const [contactError, setContactError] = useState('')
@@ -64,7 +67,10 @@ export function AdminSettings({ email, isArabic, onNotify, initialSettings = def
   }, [initialSettings.whatsapp_number, initialSettings.instagram_url, initialSettings.facebook_url, initialSettings.tiktok_url])
   useEffect(() => {
     setShippingCost(String(initialSettings.shipping_cost))
-  }, [initialSettings.shipping_cost])
+    setFreeShippingThreshold(String(initialSettings.free_shipping_threshold ?? 1500))
+    setLowStockThreshold(String(initialSettings.low_stock_threshold ?? 5))
+    setGovernorateRates(initialSettings.governorate_shipping_rates ?? {})
+  }, [initialSettings.shipping_cost, initialSettings.free_shipping_threshold, initialSettings.low_stock_threshold, initialSettings.governorate_shipping_rates])
   const saveContact = async (event: FormEvent) => { event.preventDefault(); if (!supabase) return; const parsedShippingCost = Number(shippingCost); if (!Number.isFinite(parsedShippingCost) || parsedShippingCost < 0) { setContactError(isArabic ? 'أدخلي سعراً صالحاً للشحن.' : 'Enter a valid non-negative shipping cost.'); return } setContactSaving(true); setContactError(''); const { error } = await supabase.from('store_settings').update({ whatsapp_number: contact.whatsapp_number.trim(), instagram_url: contact.instagram_url.trim(), facebook_url: contact.facebook_url.trim(), tiktok_url: contact.tiktok_url.trim(), shipping_cost: parsedShippingCost, updated_at: new Date().toISOString() }).eq('id', 1); setContactSaving(false); if (error) { if (isMissingTable(error)) { setContactError(missingTableMessage); return } if (error.code === '42501') { setContactError(isArabic ? 'ليس لديك صلاحية المسؤول لحفظ هذه الإعدادات.' : 'Your account does not have admin permission to save these settings.'); return } console.warn('[v0] Contact settings update failed:', describeError(error)); setContactError(isArabic ? 'تعذر حفظ إعدادات المتجر.' : 'Could not save store settings.'); return } const savedSettings = { ...contact, whatsapp_number: contact.whatsapp_number.trim(), instagram_url: contact.instagram_url.trim(), facebook_url: contact.facebook_url.trim(), tiktok_url: contact.tiktok_url.trim(), shipping_cost: parsedShippingCost }; setContact(savedSettings); setShippingCost(String(parsedShippingCost)); window.dispatchEvent(new CustomEvent('store-settings-updated', { detail: savedSettings })); onNotify(isArabic ? 'تم حفظ إعدادات المتجر' : 'Store settings saved') }
   const savePaymentSettings = async (event: FormEvent, method: 'wallet' | 'instapay') => {
     event.preventDefault()
@@ -115,7 +121,10 @@ export function AdminSettings({ email, isArabic, onNotify, initialSettings = def
     }
     setShippingSaving(true)
     setContactError('')
-    const { error } = await supabase.from('store_settings').update({ shipping_cost: parsedShippingCost, updated_at: new Date().toISOString() }).eq('id', 1)
+    const parsedFreeShippingThreshold = Number(freeShippingThreshold)
+    const parsedLowStockThreshold = Number(lowStockThreshold)
+    if (![parsedFreeShippingThreshold, parsedLowStockThreshold].every(value => Number.isFinite(value) && value >= 0)) { setContactError('Enter valid non-negative shipping and stock thresholds.'); return }
+    const { error } = await supabase.from('store_settings').update({ shipping_cost: parsedShippingCost, free_shipping_threshold: parsedFreeShippingThreshold, low_stock_threshold: Math.floor(parsedLowStockThreshold), governorate_shipping_rates: governorateRates, updated_at: new Date().toISOString() }).eq('id', 1)
     setShippingSaving(false)
     if (error) {
       console.warn('[v0] Shipping cost update failed:', describeError(error))
@@ -123,7 +132,7 @@ export function AdminSettings({ email, isArabic, onNotify, initialSettings = def
       return
     }
     setShippingCost(String(parsedShippingCost))
-    window.dispatchEvent(new CustomEvent('store-settings-updated', { detail: { shipping_cost: parsedShippingCost } }))
+    window.dispatchEvent(new CustomEvent('store-settings-updated', { detail: { shipping_cost: parsedShippingCost, free_shipping_threshold: parsedFreeShippingThreshold, low_stock_threshold: Math.floor(parsedLowStockThreshold), governorate_shipping_rates: governorateRates } }))
     onNotify(isArabic ? 'تم حفظ قيمة الشحن بنجاح' : 'Shipping cost saved successfully.')
   }
 

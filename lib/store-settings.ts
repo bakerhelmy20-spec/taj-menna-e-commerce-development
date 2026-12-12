@@ -4,6 +4,9 @@ export type StoreContactSettings = {
   facebook_url: string
   tiktok_url: string
   shipping_cost: number
+  free_shipping_threshold: number
+  governorate_shipping_rates: Record<string, number>
+  low_stock_threshold: number
   wallet_number?: string
   wallet_name?: string
   brand_name: string
@@ -29,6 +32,9 @@ export const defaultStoreContactSettings: StoreContactSettings = {
   facebook_url: '',
   tiktok_url: '',
   shipping_cost: 85,
+  free_shipping_threshold: 1500,
+  governorate_shipping_rates: {},
+  low_stock_threshold: 5,
   brand_name: 'Taj Menna',
   brand_name_ar: 'تاج منة',
   logo_url: '/taj-menna-logo.png',

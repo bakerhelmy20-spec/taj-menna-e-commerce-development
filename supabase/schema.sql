@@ -159,6 +159,9 @@ create table if not exists public.store_settings (
   updated_at timestamptz not null default now()
 );
 alter table public.store_settings add column if not exists shipping_cost numeric(12,2) not null default 85 check (shipping_cost >= 0);
+alter table public.store_settings add column if not exists free_shipping_threshold numeric(12,2) not null default 1500 check (free_shipping_threshold >= 0);
+alter table public.store_settings add column if not exists governorate_shipping_rates jsonb not null default '{}'::jsonb;
+alter table public.store_settings add column if not exists low_stock_threshold integer not null default 5 check (low_stock_threshold >= 0);
 alter table public.store_settings add column if not exists brand_name text not null default 'Taj Menna';
 alter table public.store_settings add column if not exists brand_name_ar text not null default 'تاج منة';
 alter table public.store_settings add column if not exists logo_url text not null default '/taj-menna-logo.png';
@@ -204,6 +207,28 @@ grant select, insert on public.reviews to anon, authenticated;
 grant update, delete on public.reviews to authenticated;
 
 insert into public.store_settings (id) values (1) on conflict (id) do nothing;
+
+create table if not exists public.inventory_logs (
+  id uuid primary key default gen_random_uuid(),
+  product_id bigint not null references public.products(id) on delete cascade,
+  product_title text not null default '',
+  change_amount integer not null,
+  stock_before integer not null,
+  stock_after integer not null,
+  reason text not null,
+  reference_id text,
+  actor_email text,
+  notes text,
+  created_at timestamptz not null default now()
+);
+create index if not exists inventory_logs_product_created_idx on public.inventory_logs(product_id, created_at desc);
+create index if not exists inventory_logs_created_idx on public.inventory_logs(created_at desc);
+alter table public.inventory_logs enable row level security;
+drop policy if exists "Admins read inventory logs" on public.inventory_logs;
+create policy "Admins read inventory logs" on public.inventory_logs for select to authenticated using (exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.role = 'admin'));
+drop policy if exists "Staff insert inventory logs" on public.inventory_logs;
+create policy "Staff insert inventory logs" on public.inventory_logs for insert to authenticated with check (public.current_staff_role() in ('admin','cashier'));
+grant select, insert on public.inventory_logs to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

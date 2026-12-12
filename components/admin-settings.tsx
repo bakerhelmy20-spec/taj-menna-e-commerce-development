@@ -46,14 +46,14 @@ function StorefrontBrandControl({ initialSettings, isArabic, onNotify }: { initi
 }
 
 export function AdminSettings(props: AdminSettingsProps) {
-  const [tab, setTab] = useState<'storefront' | 'shipping' | 'contact' | 'team'>('storefront')
+  const [activeTab, setActiveTab] = useState<'storefront' | 'shipping' | 'contact' | 'team'>('storefront')
   const tabs = [
     ['storefront', props.isArabic ? 'الواجهة والهوية' : 'Storefront & Brand'],
     ['shipping', props.isArabic ? 'الشحن والمخزون' : 'Shipping & Inventory'],
     ['contact', props.isArabic ? 'التواصل والدفع' : 'Contact & Payments'],
     ['team', props.isArabic ? 'الحسابات والأمان' : 'Team & Security'],
   ] as const
-  return <div className={`admin-settings-tabs-shell admin-settings-tab-${tab}`}><nav className="staff-tabs admin-settings-tabs" aria-label={props.isArabic ? 'أقسام الإعدادات' : 'Settings sections'}>{tabs.map(([value, label]) => <button type="button" key={value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}</button>)}</nav><AdminSettingsContent {...props}/></div>
+  return <div className={`admin-settings-tabs-shell admin-settings-tab-${activeTab}`}><nav className="staff-tabs admin-settings-tabs" aria-label={props.isArabic ? 'أقسام الإعدادات' : 'Settings sections'}>{tabs.map(([value, label]) => <button type="button" key={value} className={activeTab === value ? 'active' : ''} onClick={() => setActiveTab(value)}>{label}</button>)}</nav><AdminSettingsContent {...props}/></div>
 }
 
 type AdminSettingsProps = { email?: string; isArabic: boolean; onNotify: (message: string) => void; initialSettings?: StoreContactSettings; paymentSettings?: PaymentSettings | null; paymentSettingsError?: boolean }

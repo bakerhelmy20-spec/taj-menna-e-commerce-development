@@ -34,7 +34,7 @@ function StorefrontBrandControl({ initialSettings, isArabic, onNotify }: { initi
     event.preventDefault(); if (!supabase) return
     setSaving(true)
     const payload = { id: 1, brand_name: form.brand_name.trim(), brand_name_ar: form.brand_name_ar.trim(), logo_url: form.logo_url.trim(), accent_color: /^#[0-9a-f]{6}$/i.test(form.accent_color) ? form.accent_color : '#a98270', announcement_enabled: form.announcement_enabled, announcement_text_en: form.announcement_text_en.trim(), announcement_text_ar: form.announcement_text_ar.trim(), hero_eyebrow: form.hero_eyebrow.trim(), hero_title_en: form.hero_title_en.trim(), hero_title_ar: form.hero_title_ar.trim(), hero_subtitle_en: form.hero_subtitle_en.trim(), hero_subtitle_ar: form.hero_subtitle_ar.trim(), hero_image_url: form.hero_image_url.trim(), updated_at: new Date().toISOString() }
-    const { error } = await supabase.from('store_settings').upsert(payload, { onConflict: 'id' })
+    const { error } = await supabase.from('store_settings').upsert({ ...payload, icon_color: /^#[0-9a-f]{6}$/i.test(form.icon_color) ? form.icon_color : '#3e322b', heading_font: form.heading_font }, { onConflict: 'id' })
     setSaving(false)
     if (error) { onNotify(isArabic ? 'تعذر حفظ إعدادات هوية المتجر.' : 'Could not save storefront settings.'); return }
     setForm(current => ({ ...current, ...payload })); window.dispatchEvent(new CustomEvent('store-settings-updated', { detail: payload })); onNotify(isArabic ? 'تم حفظ إعدادات هوية المتجر.' : 'Storefront settings saved.')

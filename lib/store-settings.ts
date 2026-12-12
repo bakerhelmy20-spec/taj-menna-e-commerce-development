@@ -10,6 +10,8 @@ export type StoreContactSettings = {
   brand_name_ar: string
   logo_url: string
   accent_color: string
+  icon_color: string
+  heading_font: 'editorial' | 'classic' | 'modern' | 'cairo'
   announcement_enabled: boolean
   announcement_text_en: string
   announcement_text_ar: string
@@ -31,6 +33,8 @@ export const defaultStoreContactSettings: StoreContactSettings = {
   brand_name_ar: 'تاج منة',
   logo_url: '/taj-menna-logo.png',
   accent_color: '#a98270',
+  icon_color: '#3e322b',
+  heading_font: 'editorial',
   announcement_enabled: true,
   announcement_text_en: 'The Autumn Edit · 2027',
   announcement_text_ar: 'تشكيلة الخريف الجديدة · 2027',

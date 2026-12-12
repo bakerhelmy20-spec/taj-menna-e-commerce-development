@@ -163,6 +163,8 @@ alter table public.store_settings add column if not exists brand_name text not n
 alter table public.store_settings add column if not exists brand_name_ar text not null default 'تاج منة';
 alter table public.store_settings add column if not exists logo_url text not null default '/taj-menna-logo.png';
 alter table public.store_settings add column if not exists accent_color text not null default '#a98270';
+alter table public.store_settings add column if not exists icon_color text not null default '#3e322b';
+alter table public.store_settings add column if not exists heading_font text not null default 'editorial';
 alter table public.store_settings add column if not exists announcement_enabled boolean not null default true;
 alter table public.store_settings add column if not exists announcement_text_en text not null default 'The Autumn Edit · 2027';
 alter table public.store_settings add column if not exists announcement_text_ar text not null default 'تشكيلة الخريف الجديدة · 2027';

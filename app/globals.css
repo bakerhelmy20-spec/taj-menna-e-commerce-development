@@ -3,6 +3,15 @@
 
 @import 'shadcn/tailwind.css';
 
+:root{--icon-color:#3e322b;--heading-font:Georgia,serif}
+.icon-button,.bag-button,.mobile-menu-button,.dark-button:not(.hero .dark-button){color:var(--icon-color,var(--ink))}
+.brand-name,.hero h1,.section-heading h2{font-family:var(--heading-font,Georgia,serif)}
+html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-heading h2{font-family:var(--heading-font,'Cairo',sans-serif)}
+.storefront-brand-control,.storefront-control-grid,.storefront-control-grid label,.storefront-control-grid input,.storefront-save-button{min-width:0;max-width:100%;box-sizing:border-box}
+.storefront-image-field{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box}
+.storefront-image-actions{min-width:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;border:1px solid var(--line);padding:6px;border-radius:6px}
+.storefront-reset-button{min-height:40px}
+
 .cashier-cart-column{display:grid;align-content:start;gap:.75rem;min-width:0}
 .cashier-report-launcher{display:flex;justify-content:flex-start;width:100%;margin:0;padding:0;background:transparent}
 .cashier-report-launcher>button,.sales-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px}

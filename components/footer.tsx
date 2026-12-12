@@ -47,7 +47,8 @@ export function Footer() {
     return () => window.removeEventListener('store-settings-updated', onUpdate)
   }, [])
   if (pathname?.startsWith('/kiosk') || pathname?.startsWith('/admin')) return null
-  const labels = isArabic ? { tagline: 'ثقة هادئة. جمالك كما هو.', care: 'خدمة العملاء', faqs: 'الأسئلة الشائعة', delivery: 'التوصيل والاسترجاع', links: 'التسوق والروابط', collection: 'تشكيلتنا', story: 'قصتنا', instagram: 'Taj Menna على إنستغرام', copyright: '© 2027 Taj Menna. جميع الحقوق محفوظة.' } : { tagline: 'Quietly confident. Beautifully you.', care: 'Customer care', faqs: 'FAQs', delivery: 'Delivery & returns', links: 'Shop & links', collection: 'Shop collection', story: 'Our story', instagram: 'Taj Menna on Instagram', copyright: '© 2027 Taj Menna. All rights reserved.' }
+  const brandName = contact.brand_name || defaultStoreContactSettings.brand_name
+  const labels = isArabic ? { tagline: 'ثقة هادئة. جمالك كما هو.', care: 'خدمة العملاء', faqs: 'الأسئلة الشائعة', delivery: 'التوصيل والاسترجاع', links: 'التسوق والروابط', collection: 'تشكيلتنا', story: 'قصتنا', instagram: `${brandName} على إنستغرام`, copyright: `© 2027 ${brandName}. جميع الحقوق محفوظة.` } : { tagline: 'Quietly confident. Beautifully you.', care: 'Customer care', faqs: 'FAQs', delivery: 'Delivery & returns', links: 'Shop & links', collection: 'Shop collection', story: 'Our story', instagram: `${brandName} on Instagram`, copyright: `© 2027 ${brandName}. All rights reserved.` }
   return (
     <footer dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="footer-brand">

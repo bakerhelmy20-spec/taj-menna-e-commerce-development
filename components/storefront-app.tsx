@@ -459,7 +459,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     supabase ? 'storefront-public-settings' : null,
     async () => {
       const { data, error } = await supabase!.from('store_settings')
-        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,wallet_number,wallet_name,instapay_account,instapay_name,brand_name,brand_name_ar,logo_url,accent_color,announcement_enabled,announcement_text_en,announcement_text_ar,hero_eyebrow,hero_title_en,hero_title_ar,hero_subtitle_en,hero_subtitle_ar,hero_image_url')
+        .select('whatsapp_number,instagram_url,facebook_url,tiktok_url,shipping_cost,wallet_number,wallet_name,instapay_account,instapay_name,brand_name,brand_name_ar,logo_url,accent_color,icon_color,heading_font,announcement_enabled,announcement_text_en,announcement_text_ar,hero_eyebrow,hero_title_en,hero_title_ar,hero_subtitle_en,hero_subtitle_ar,hero_image_url')
         .eq('id', 1)
         .maybeSingle()
       if (error) {
@@ -513,6 +513,8 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         brand_name_ar: String(publicStoreSettings.brand_name_ar || current.brand_name_ar),
         logo_url: String(publicStoreSettings.logo_url || current.logo_url),
         accent_color: String(publicStoreSettings.accent_color || current.accent_color),
+        icon_color: String(publicStoreSettings.icon_color || current.icon_color),
+        heading_font: (publicStoreSettings.heading_font || current.heading_font) as StoreContactSettings['heading_font'],
         announcement_enabled: publicStoreSettings.announcement_enabled !== false,
         announcement_text_en: String(publicStoreSettings.announcement_text_en || current.announcement_text_en),
         announcement_text_ar: String(publicStoreSettings.announcement_text_ar || current.announcement_text_ar),
@@ -527,7 +529,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     })
   }, [publicStoreSettings])
 
-  useEffect(() => { document.documentElement.style.setProperty('--rose', storeSettings.accent_color || '#a98270') }, [storeSettings.accent_color])
+  useEffect(() => { const fonts = { editorial: 'Georgia, serif', classic: "'Times New Roman', serif", modern: "'Inter', Arial, sans-serif", cairo: "'Cairo', sans-serif" }; document.documentElement.style.setProperty('--rose', storeSettings.accent_color || '#a98270'); document.documentElement.style.setProperty('--icon-color', storeSettings.icon_color || '#3e322b'); document.documentElement.style.setProperty('--heading-font', fonts[storeSettings.heading_font] || fonts.editorial) }, [storeSettings.accent_color, storeSettings.icon_color, storeSettings.heading_font])
 
   useEffect(() => {
     wishlistIdsRef.current = wishlistIds
@@ -1524,7 +1526,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
       <section className="new-collection" aria-labelledby="new-collection-title" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="section-heading">
           <div>
-            <span className="eyebrow">TAJ MENNA · {isArabic ? 'وصل حديثاً' : 'JUST ARRIVED'}</span>
+            <span className="eyebrow">{storeSettings.brand_name.toUpperCase()} · {isArabic ? 'وصل حديثاً' : 'JUST ARRIVED'}</span>
             <h2 id="new-collection-title">{isArabic ? 'اكتشفي تشكيلتنا الجديدة' : 'Discover Our New Collection'}</h2>
           </div>
         </div>

@@ -1556,7 +1556,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         .select('stock')
         .maybeSingle()
       if (stockError) throw new Error(describeCashierError(stockError))
-      if (updatedProduct) return Number(updatedProduct.stock)
+      if (updatedProduct) { const stockAfter = Number(updatedProduct.stock); logInventoryMovement({ product_id: line.id, product_title: line.name, change_amount: -line.quantity, stock_before: expectedStock, stock_after: stockAfter, reason: 'pos_sale' }); return stockAfter }
 
       const { data: latestProduct, error: readError } = await supabase
         .from('products')

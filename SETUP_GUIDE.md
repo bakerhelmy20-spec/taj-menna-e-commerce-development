@@ -84,6 +84,19 @@ Review these files for product promises, delivery times, contact wording, copyri
 
 ## Step 3: API Keys and Deployment — المفاتيح والنشر على Vercel
 
+## Current storefront and admin capabilities
+
+The unified `supabase/schema.sql` and `supabase/policies.sql` setup includes the current Storefront & Brand Control and inventory features:
+
+- Storefront branding controls, including accent/icon colors and heading font selection.
+- Governorate-specific shipping rates with a configurable default shipping cost.
+- Configurable free-shipping threshold (`0` disables the promotion).
+- Configurable low-stock alert threshold.
+- `inventory_logs` for stock movement history, protected by row-level security.
+- Four Admin Settings sections: Storefront & Brand, Shipping & Inventory, Contact & Payments, and Team & Security.
+
+Apply both unified SQL files in order for a fresh deployment. Do not execute the older individual scripts in `scripts/` as a substitute for the unified schema and policy files.
+
 1. Copy `.env.example` to `.env.local` for local work, or add the same values in **Vercel → Project → Settings → Environment Variables**.
 2. Set the required Supabase URL, public key, service-role key, ImgBB key, and production `NEXT_PUBLIC_SITE_URL`.
 3. Use the Supabase service-role key only as a server-side secret. Do not prefix it with `NEXT_PUBLIC_`.

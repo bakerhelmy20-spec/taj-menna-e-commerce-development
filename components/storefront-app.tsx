@@ -1079,7 +1079,8 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       ? (isArabic ? `شحن مجاني للطلبات فوق ${formattedThreshold} جنيه` : `Free shipping on orders over ${formattedThreshold} EGP`)
       : subtotal < shippingThreshold
         ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
-        : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping'),
+        : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping')
+      : null,
     isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',
     isArabic ? storeSettings.announcement_text_ar : storeSettings.announcement_text_en,
     isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates',

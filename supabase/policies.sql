@@ -14,6 +14,11 @@ revoke all on function public.current_staff_role() from public;
 grant execute on function public.current_staff_role() to authenticated;
 
 -- 2. Profiles (Admin full read/update + User self read/update)
+drop policy if exists "Users insert own profile" on public.profiles;
+create policy "Users insert own profile" on public.profiles
+  for insert to authenticated
+  with check (auth.uid() = id);
+
 drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile" on public.profiles
   for select to authenticated

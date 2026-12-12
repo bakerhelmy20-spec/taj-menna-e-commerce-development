@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { ArrowRight, ArrowLeft } from 'lucide-react'
+import { ArrowRight, ArrowLeft, Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { safePostAuthPath } from '@/lib/customer-auth'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
@@ -34,6 +34,7 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [registrationComplete, setRegistrationComplete] = useState(false)
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -91,6 +92,12 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
               return
             }
           }
+          setRegistrationComplete(true)
+          window.setTimeout(() => {
+            router.replace(next)
+            router.refresh()
+          }, 2500)
+          return
         }
         if (!data.session) {
           setNotice('Check your inbox for a confirmation link. After confirming your email, you will return to your account.')
@@ -148,6 +155,20 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
 
   const next = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('next')
   const linkQuery = next ? `?next=${encodeURIComponent(safePostAuthPath(next))}` : ''
+
+  if (registrationComplete) {
+    return (
+      <main className="admin-login-page customer-auth-page">
+        <section className="admin-login-card customer-auth-card customer-auth-success" aria-live="polite">
+          <div className="customer-auth-success-icon"><Check aria-hidden="true" /></div>
+          <span className="eyebrow">TAJ MENNA · WELCOME</span>
+          <h1>{isArabic ? 'تم إنشاء حسابك بنجاح! أهلاً بكِ في عائلتنا' : 'Your account has been created! Welcome to our store.'}</h1>
+          <p>{isArabic ? 'شكراً لانضمامك إلينا. نجهّز حسابك الآن لتبدئي التسوق.' : 'Thank you for joining us. Your account is ready, and we are taking you to the collection.'}</p>
+          <button className="dark-button full" type="button" onClick={() => { router.replace(next); router.refresh() }}>{isArabic ? 'ابدأ التسوق' : 'Continue'} <ArrowRight aria-hidden="true" /></button>
+        </section>
+      </main>
+    )
+  }
 
   return (
     <main className="admin-login-page customer-auth-page">

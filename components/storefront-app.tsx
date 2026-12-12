@@ -31,6 +31,8 @@ import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 import { AdminLowStockCard, StockHistoryButton } from '@/components/admin-inventory-alerts'
 import { CUSTOMER_WISHLIST_STORAGE_KEY, loadCustomerWishlistIds, readGuestWishlistIds } from '@/lib/customer-wishlist'
 import previewStyles from './product-image-preview.module.css'
+import { AdminLogin as StorefrontAdminLogin } from '@/components/storefront/admin-login-modal'
+import { AdminCustomersCard } from '@/components/storefront/admin-customers-card'
 import {
   CartItemRow,
   clearCustomerCart,
@@ -1526,7 +1528,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
       </aside>
     </div>}
     </>}
-    {isAdminRoute && !adminUser && adminLoginOpen ? <AdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
+    {isAdminRoute && !adminUser && adminLoginOpen ? <StorefrontAdminLogin onClose={() => setAdminLoginOpen(false)} onSuccess={(user) => { setAdminUser(user); setAdminLoginOpen(false); enterStaffView(user) }} /> : view === 'store' ? <>
       <section className="hero"><Image className="hero-image" src={storeSettings.hero_image_url || HERO_IMAGE_URL} alt={isArabic ? `${storeSettings.brand_name_ar} — ${storeSettings.hero_title_ar}` : `${storeSettings.brand_name} — ${storeSettings.hero_title_en}`} fill loading="eager" fetchPriority="high" sizes="100vw" quality={95} unoptimized /><div className="hero-copy"><span className="eyebrow">{storeSettings.hero_eyebrow}</span><h1>{isArabic ? storeSettings.hero_title_ar : storeSettings.hero_title_en}</h1><p>{isArabic ? storeSettings.hero_subtitle_ar : storeSettings.hero_subtitle_en}</p><button className="dark-button" onClick={() => document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })}>{t('shopCollection')} <ArrowRight size={15}/></button></div></section>
       <section className="new-collection" aria-labelledby="new-collection-title" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="section-heading">
@@ -1619,7 +1621,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
   </main>
 }
 
-function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (user: StaffUser) => void }) {
+function LegacyAdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (user: StaffUser) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -2130,7 +2132,7 @@ function ProductModal({ onClose, onSave, initialProduct, isArabic }: { onClose: 
 
 type CustomerSummary = { key: string; name: string; phone: string; address: string; governorate: string; orderCount: number; latestOrder: string }
 
-function CustomerTable({ orders }: { orders: Order[] }) {
+function LegacyCustomerTable({ orders }: { orders: Order[] }) {
   const customers = useMemo(() => {
     const grouped = new Map<string, CustomerSummary>()
     orders.filter(order => isValidBuyerOrderStatus(order.status)).forEach((order) => {
@@ -2206,7 +2208,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>}
         {tab === 'Coupons' && <CouponManagement money={money} onNotify={onNotify}/>}
         {tab === 'Settings' && <AdminSettingsPanel initialSettings={initialSettings} paymentSettings={paymentSettings} paymentSettingsError={paymentSettingsError} email={adminEmail} isArabic={isArabic} onNotify={message => onNotify(message)}/>}
-        {tab === 'Customers' && <CustomerTable orders={orders}/>}
+        {tab === 'Customers' && <AdminCustomersCard orders={orders}/>} 
         {tab === 'Reviews' && <AdminReviews isArabic={isArabic}/>}
         {tab === 'Growth & Sales Advisor' && <AdminTargetsPanel isArabic={isArabic} money={money} onNavigate={setTab}/>}
         {tab === 'Staff' && <AdminStaffManagementPanel isArabic={isArabic}/>}

@@ -1,3 +1,5 @@
+<!-- Unified setup: use supabase/schema.sql and supabase/policies.sql for fresh deployments. These replace the older individual scripts in scripts/. -->
+
 # Taj Menna Supabase setup
 
 ## 1. Create the project

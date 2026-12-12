@@ -105,7 +105,7 @@ export function CourierManagement({ isArabic }: { isArabic: boolean }) {
   const update = (key: keyof typeof emptyForm, value: string) => setForm(current => ({ ...current, [key]: value }))
 
   return (
-    <section className="settings-card courier-management w-full max-w-full box-border pb-24" aria-labelledby="courier-management-title" dir={isArabic ? 'rtl' : 'ltr'}>
+    <section className="settings-card courier-management w-full max-w-full box-border" aria-labelledby="courier-management-title" dir={isArabic ? 'rtl' : 'ltr'}>
       <div className="settings-card-head">
         <div>
           <span className="eyebrow">{t('إدارة شركات الشحن', 'COURIER MANAGEMENT')}</span>

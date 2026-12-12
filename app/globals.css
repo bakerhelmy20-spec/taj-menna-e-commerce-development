@@ -2313,3 +2313,15 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
 .wallet-settings-form{padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--cream);gap:12px}.wallet-settings-form+.wallet-settings-form{margin-top:12px}.wallet-settings-form input{height:40px;min-height:40px}.wallet-settings-form button{width:auto;min-width:150px;height:40px;min-height:40px;padding:0 16px}.payment-method-admin-heading{grid-column:1/-1}
 .courier-management,.pos-settings{padding:24px 28px!important}.courier-management .contact-settings-form,.pos-settings .contact-settings-form{gap:12px}.courier-management input,.pos-settings input,.courier-management select,.pos-settings select{height:40px;min-height:40px}.courier-submit,.courier-management .courier-submit{width:auto!important;min-width:170px;height:40px;min-height:40px;padding:0 18px;border-radius:8px}
 @media(max-width:760px){.admin-settings-tabs{justify-content:flex-start;margin-bottom:14px}.settings-stack{padding-inline:0}.settings-card{padding:18px 16px}.settings-card-head h2{font-size:22px}.storefront-control-grid,.governorate-shipping-fields,.contact-settings-form,.wallet-settings-form{grid-template-columns:1fr}.governorate-rates-grid{grid-template-columns:1fr}.settings-stack input,.settings-stack select,.settings-stack textarea{font-size:16px}.settings-stack .dark-button,.settings-stack .storefront-save-button,.wallet-settings-form button,.courier-submit,.courier-management .courier-submit{width:100%!important}.courier-management,.pos-settings{padding:18px 16px!important}}
+
+/* Settings tab refinements */
+.storefront-color-control{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;width:100%}
+.storefront-color-control input[type=color]{flex:0 0 40px;width:40px;height:40px;min-height:40px}
+.storefront-color-control input[type=text]{flex:1 1 auto;width:auto;min-width:0;max-width:none}
+.storefront-image-actions{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.storefront-image-actions .storefront-upload-button{width:auto!important}
+.governorate-rates-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.governorate-rates-toggle-button{display:flex;align-items:center;justify-content:space-between;flex:1;min-width:0;padding:4px 0;border:0;background:transparent;color:var(--ink);font-weight:700;text-align:start;cursor:pointer}
+.governorate-rates-toggle-button span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.governorate-rates-toggle-button small{color:var(--muted);font-size:11px;font-weight:400}.governorate-rates-toggle-button svg{transition:transform .2s ease}.governorate-rates-toggle-button[aria-expanded=true] svg{transform:rotate(180deg)}
+.courier-management,.courier-management .courier-list{padding-bottom:0!important}
+@media(max-width:760px){.storefront-image-actions{flex-wrap:wrap}.governorate-rates-toggle{align-items:stretch}.governorate-rates-toggle .light-button{width:auto!important;min-width:88px}}

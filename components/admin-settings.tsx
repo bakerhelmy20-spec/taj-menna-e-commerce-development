@@ -45,7 +45,20 @@ function StorefrontBrandControl({ initialSettings, isArabic, onNotify }: { initi
   return <section className="settings-card storefront-brand-control"><div className="settings-card-head"><div><span className="eyebrow">{isArabic ? 'هوية المتجر' : 'STOREFRONT CONTROL'}</span><h2>{isArabic ? 'التحكم في هوية وواجهة المتجر' : 'Storefront & Brand Control'}</h2><p>{isArabic ? 'حدّثي العلامة التجارية والرسائل والصورة الرئيسية الظاهرة للعملاء.' : 'Manage the brand, announcements, and hero content shown to customers.'}</p></div><Globe size={24}/></div><form className="storefront-control-grid" onSubmit={save} dir={isArabic ? 'rtl' : 'ltr'}><div className="storefront-settings-subhead">{isArabic ? 'اسم العلامة والشعار' : 'Brand identity'}</div>{text('brand_name', 'Brand name (English)')}{text('brand_name_ar', 'اسم العلامة (العربية)')}{imageField('logo_url', 'Brand logo')}<label className="storefront-color-field"><span>Primary accent color</span><div className="storefront-color-control"><input type="color" value={/^#[0-9a-f]{6}$/i.test(form.accent_color) ? form.accent_color : `#a98270`} onChange={event => update(`accent_color`, event.target.value)} /><input type="text" value={form.accent_color} onChange={event => update(`accent_color`, event.target.value)} /></div></label><div className="storefront-settings-subhead">{isArabic ? 'شريط الإعلان' : 'Announcement bar'}</div><label className="storefront-toggle"><input type="checkbox" checked={form.announcement_enabled} onChange={event => update('announcement_enabled', event.target.checked)} /><span>{isArabic ? 'إظهار شريط الإعلان' : 'Show announcement bar'}</span></label>{text('announcement_text_en', 'Seasonal message (English)')}{text('announcement_text_ar', 'الرسالة الموسمية (العربية)')}<div className="storefront-settings-subhead">{isArabic ? 'البانر الرئيسي' : 'Hero banner'}</div>{imageField('hero_image_url', 'Hero image')}{text('hero_eyebrow', 'Eyebrow')}{text('hero_title_en', 'Hero title (English)')}{text('hero_title_ar', 'عنوان البانر (العربية)')}{text('hero_subtitle_en', 'Hero subtitle (English)')}{text('hero_subtitle_ar', 'العنوان الفرعي (العربية)')}<button className="dark-button storefront-save-button" type="submit" disabled={saving}>{saving ? 'Saving…' : <><Check size={15}/>Save storefront settings</>}</button></form></section>
 }
 
-export function AdminSettings({ email, isArabic, onNotify, initialSettings = defaultStoreContactSettings, paymentSettings, paymentSettingsError = false }: { email?: string; isArabic: boolean; onNotify: (message: string) => void; initialSettings?: StoreContactSettings; paymentSettings?: PaymentSettings | null; paymentSettingsError?: boolean }) {
+export function AdminSettings(props: AdminSettingsProps) {
+  const [tab, setTab] = useState<'storefront' | 'shipping' | 'contact' | 'team'>('storefront')
+  const tabs = [
+    ['storefront', props.isArabic ? 'الواجهة والهوية' : 'Storefront & Brand'],
+    ['shipping', props.isArabic ? 'الشحن والمخزون' : 'Shipping & Inventory'],
+    ['contact', props.isArabic ? 'التواصل والدفع' : 'Contact & Payments'],
+    ['team', props.isArabic ? 'الحسابات والأمان' : 'Team & Security'],
+  ] as const
+  return <div className={`admin-settings-tabs-shell admin-settings-tab-${tab}`}><nav className="staff-tabs admin-settings-tabs" aria-label={props.isArabic ? 'أقسام الإعدادات' : 'Settings sections'}>{tabs.map(([value, label]) => <button type="button" key={value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{label}</button>)}</nav><AdminSettingsContent {...props}/></div>
+}
+
+type AdminSettingsProps = { email?: string; isArabic: boolean; onNotify: (message: string) => void; initialSettings?: StoreContactSettings; paymentSettings?: PaymentSettings | null; paymentSettingsError?: boolean }
+
+function AdminSettingsContent({ email, isArabic, onNotify, initialSettings = defaultStoreContactSettings, paymentSettings, paymentSettingsError = false }: AdminSettingsProps) {
   const [contact, setContact] = useState<StoreContactSettings>(initialSettings)
   const [shippingCost, setShippingCost] = useState(String(initialSettings.shipping_cost))
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(String(initialSettings.free_shipping_threshold ?? 1500))

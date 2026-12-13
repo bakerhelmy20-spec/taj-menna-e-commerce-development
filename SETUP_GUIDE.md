@@ -113,3 +113,14 @@ Apply both unified SQL files in order for a fresh deployment. Do not execute the
 - **Kiosk:** Open the kiosk route, sign in with the kiosk account, confirm the attendance screen and PIN flow.
 - **Courier:** Sign in with a courier account, confirm assigned orders load, and test a status update.
 - Check the browser console and Vercel function logs for missing environment variables or Supabase permission errors. Remove any test records afterward if they should not remain.
+## Fresh Supabase project SQL order
+
+For a new client project, open the Supabase SQL Editor and run the files in this exact order:
+
+1. `supabase/setup/01_types_and_tables.sql`
+2. `supabase/setup/02_indexes_grants_and_seed.sql`
+3. `supabase/setup/03_functions_and_triggers.sql`
+4. `supabase/setup/04_rls_policies.sql`
+5. `supabase/setup/05_storage_optional.sql` (optional; run only when Storage is enabled and the SQL role can modify `storage`)
+
+The legacy `supabase/schema.sql` and `supabase/policies.sql` are retained for reference. Do not run them in addition to the numbered setup files.

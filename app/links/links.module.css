@@ -1,0 +1,22 @@
+.page { min-height: 100svh; padding: 32px 18px 42px; background: #faf8f5; color: #3e322b; font-family: var(--font-poppins), Arial, sans-serif; }
+.shell { width: min(100%, 430px); margin: 0 auto; text-align: center; }
+.brandMark { width: 112px; height: 112px; margin: 0 auto 22px; overflow: hidden; border: 1px solid #e4d8cc; border-radius: 50%; background: #f9f6f0; box-shadow: 0 8px 28px rgba(62,50,43,.1); }
+.logoImage { width: 100%; height: 100%; object-fit: cover; }
+.kicker { margin: 0 0 8px; color: #a98270; font-size: 10px; font-weight: 600; letter-spacing: .28em; }
+.title { margin: 0; font-family: Georgia, serif; font-size: clamp(25px, 8vw, 34px); font-weight: 500; letter-spacing: .04em; line-height: 1.2; }
+.titleArabic { white-space: nowrap; font-family: var(--font-cairo), Arial, sans-serif; font-size: .72em; letter-spacing: 0; }
+.subtitle { margin: 13px auto 29px; color: #76675d; font-size: 12px; line-height: 1.8; }
+.subtitleArabic { color: #8c786c; font-family: var(--font-cairo), Arial, sans-serif; font-size: 13px; }
+.actions { display: grid; gap: 12px; }
+.action { display: flex; align-items: center; min-height: 66px; padding: 10px 15px; border: 1px solid #e4d8cc; border-radius: 14px; background: #f9f6f0; color: #3e322b; text-align: start; text-decoration: none; box-shadow: 0 4px 13px rgba(62,50,43,.04); transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
+.action:hover, .action:focus-visible { border-color: #b59a72; background: #fffdf9; transform: translateY(-2px); outline: none; }
+.actionIcon { display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px; margin-inline-end: 13px; border-radius: 50%; background: #a98270; color: #fffaf6; }
+.socialIcon { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; }
+.actionText { display: grid; gap: 1px; min-width: 0; }
+.actionLabel { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.actionArabic { color: #806f63; font-family: var(--font-cairo), Arial, sans-serif; font-size: 12px; }
+.arrow { margin-inline-start: auto; color: #b59a72; }
+.iconDot { fill: currentColor; stroke: none; }
+.footer { margin: 34px 0 0; color: #b59a72; font-size: 9px; font-weight: 600; letter-spacing: .16em; }
+.footerDot { padding: 0 5px; color: #a98270; }
+@media (min-width: 600px) { .page { display: grid; place-items: center; padding-block: 48px; } }

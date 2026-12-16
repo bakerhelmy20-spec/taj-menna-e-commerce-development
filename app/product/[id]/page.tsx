@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import ProductDetail from '@/components/product-detail'
 import { createClient } from '@/lib/supabase/server'
 
+export const dynamic = 'force-dynamic'
+
 type ProductRow = {
   id: number | string
   title?: string | null
@@ -29,7 +31,7 @@ function description(product: ProductRow) { return product.description?.trim() |
 async function getProduct(productId: number): Promise<ProductData | null> {
   try {
     const supabase = await createClient()
-    const { data: product, error } = await supabase.from('products').select('id,title,name,description,category,price,offer_active,discount_percent,image_url,image_urls,images,stock,colors').eq('id', productId).eq('is_published', true).maybeSingle()
+    const { data: product, error } = await supabase.from('products').select('*').eq('id', productId).eq('is_published', true).maybeSingle()
     if (error) {
       console.error('[Taj Menna] Product query failed:', { productId, error })
       return null
@@ -37,7 +39,7 @@ async function getProduct(productId: number): Promise<ProductData | null> {
     if (!product) return null
     const [{ data: reviews }, { data: settings }] = await Promise.all([
       supabase.from('reviews').select('id,customer_name,rating,comment,created_at').eq('product_id', product.id).eq('is_approved', true).order('created_at', { ascending: false }),
-      supabase.from('store_settings').select('whatsapp_number,shipping_cost,free_shipping_threshold').eq('id', 1).maybeSingle(),
+      supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
     ])
     return { ...(product as ProductRow), reviews: reviews ?? [], settings }
   } catch (error) {

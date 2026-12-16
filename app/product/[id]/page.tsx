@@ -21,7 +21,7 @@ type ProductRow = {
   colors?: unknown
 }
 
-type ProductData = ProductRow & { reviews: Array<{ id: string; customer_name: string; rating: number; comment: string; created_at: string }>; settings: { whatsapp_number?: string | null; shipping_cost?: number | null; free_shipping_threshold?: number | null } | null }
+type ProductData = ProductRow & { reviews: Array<{ id: string; customer_name: string; rating: number; comment: string; created_at: string }>; settings: { whatsapp_phone?: string | null; whatsapp_number?: string | null; shipping_cost?: number | null; free_shipping_threshold?: number | null } | null }
 
 function productName(product: ProductRow) { return product.title?.trim() || product.name?.trim() || 'Taj Menna product' }
 function strings(value: unknown) { return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [] }

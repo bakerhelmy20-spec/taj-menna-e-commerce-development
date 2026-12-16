@@ -2,10 +2,25 @@ import type { MetadataRoute } from 'next'
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://v0-taj-meenna.vercel.app').replace(/\/+$/, '')
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date()
+  let productEntries: MetadataRoute.Sitemap = []
+  try {
+    const { supabase } = await import('@/lib/supabase')
+    if (supabase) {
+      const { data } = await supabase.from('products').select('id, created_at').eq('is_published', true)
+      productEntries = (data ?? []).map(product => ({
+        url: `${siteUrl}/product/${product.id}`,
+        lastModified: product.created_at ? new Date(product.created_at) : lastModified,
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      }))
+    }
+  } catch (error) {
+    console.warn('[Taj Menna] Product sitemap entries could not be loaded:', error)
+  }
 
-  return [
+  return [...[
     {
       url: siteUrl,
       lastModified,
@@ -30,5 +45,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.8,
     },
-  ]
+  ], ...productEntries]
 }

@@ -1955,6 +1955,7 @@ const ProductGallery = memo(function ProductGallery({ product, compact = false }
   return (
     <div className={`product-gallery ${compact ? 'compact' : ''}`}>
       <div className="gallery-main">
+        {compact && <Link className="absolute inset-0 z-[1]" href={`/product/${product.id}`} aria-label={`View ${product.name}`} />}
         {product.stock <= 0 && <span className="out-of-stock-badge" role="status">Out of Stock</span>}
         {images.length > 0 ? <ProductGalleryImage
           src={images[active]}

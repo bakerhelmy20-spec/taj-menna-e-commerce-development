@@ -16,6 +16,7 @@ import { EmployeePortal } from '@/components/employee-portal'
 import { AdminNotificationCenter } from '@/components/admin-notification-center'
 import { AdminUserGuidePanel, SectionGuideModal } from '@/components/admin-user-guide'
 import { AdminReviews, ProductReviews, RatingSummary, useReviewStats } from '@/components/product-reviews'
+import { ShareProductButton } from '@/components/share-product-button'
 import { BarcodePrintManager } from '@/components/barcode-print-manager'
 import { sanitizeWhatsappNumber } from '@/lib/whatsapp'
 import { getSafeExternalUrl } from '@/lib/utils'
@@ -1956,6 +1957,7 @@ const ProductGallery = memo(function ProductGallery({ product, compact = false }
     <div className={`product-gallery ${compact ? 'compact' : ''}`}>
       <div className="gallery-main">
         {compact && <Link className="absolute inset-0 z-[1]" href={`/product/${product.id}`} aria-label={`View ${product.name}`} />}
+        <ShareProductButton productId={product.id} productName={product.name} variant="icon" />
         {product.stock <= 0 && <span className="out-of-stock-badge" role="status">Out of Stock</span>}
         {images.length > 0 ? <ProductGalleryImage
           src={images[active]}

@@ -573,7 +573,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     setEmployeeSaving(false)
     if (result.error || !result.data) {
       console.error('[Taj Menna] Employee save failed:', result.error?.message ?? 'No employee returned')
-      toast.error(copy(isArabic, 'Could not save this employee.', 'تعذر حفظ بيانات الموظف.'))
+      toast.error(`${copy(isArabic, 'Could not save this employee.', 'تعذر حفظ بيانات الموظف.')} ${result.error?.message ?? ''}`.trim())
       return
     }
     const saved = result.data as StaffEmployee
@@ -591,7 +591,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     const body = await response.json().catch(() => ({})); const data = body.employee as StaffEmployee | null; const error = response.ok ? null : { message: body.error ?? 'Could not update employee status.' }
     if (error || !data) {
       console.error('[Taj Menna] Employee status update failed:', error?.message ?? 'No employee returned')
-      toast.error(copy(isArabic, 'Could not update employee status.', 'تعذر تحديث حالة الموظف.'))
+      toast.error(`${copy(isArabic, 'Could not update employee status.', 'تعذر تحديث حالة الموظف.')} ${error?.message ?? ''}`.trim())
       return
     }
     const saved = data as StaffEmployee

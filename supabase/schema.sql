@@ -405,6 +405,11 @@ create unique index if not exists cart_items_user_product_variant_idx on public.
 create table if not exists public.order_confirmation_logs (id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders(id) on delete cascade, outcome text not null check (outcome in ('confirmed','no_answer','postponed','cancelled')), assigned_to_email text, next_followup_at timestamptz, notes text not null default '', created_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
 create index if not exists order_returns_order_id_idx on public.order_returns(order_id);
 create index if not exists order_confirmation_logs_order_id_created_idx on public.order_confirmation_logs(order_id, created_at desc);
+create table if not exists public.order_assignment_rules (id uuid primary key default gen_random_uuid(), assignee_label text not null, assignee_email text not null, max_active_orders integer not null default 10 check (max_active_orders > 0), active_window text not null default 'all', is_active boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists order_assignment_rules_active_idx on public.order_assignment_rules(is_active);
+alter table public.order_assignment_rules enable row level security;
+drop policy if exists "Admins manage order assignment rules" on public.order_assignment_rules;
+create policy "Admins manage order assignment rules" on public.order_assignment_rules for all to authenticated using (public.current_staff_role()='admin') with check (public.current_staff_role()='admin');
 alter table public.order_confirmation_logs enable row level security;
 drop policy if exists "Admins manage order confirmation logs" on public.order_confirmation_logs;
 create policy "Admins manage order confirmation logs" on public.order_confirmation_logs for all to authenticated using (public.current_staff_role()='admin') with check (public.current_staff_role()='admin');

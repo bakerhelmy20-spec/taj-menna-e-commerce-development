@@ -36,6 +36,8 @@ create table if not exists public.staff_payroll_adjustments (id uuid primary key
 -- Safe compatibility fallbacks for databases created from an older schema.
 create table if not exists public.order_confirmation_logs (id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders(id) on delete cascade, outcome text not null check (outcome in ('confirmed','no_answer','postponed','cancelled')), assigned_to_email text, next_followup_at timestamptz, notes text not null default '', created_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
 create index if not exists order_confirmation_logs_order_id_created_idx on public.order_confirmation_logs(order_id, created_at desc);
+create table if not exists public.order_assignment_rules (id uuid primary key default gen_random_uuid(), assignee_label text not null, assignee_email text not null, max_active_orders integer not null default 10 check (max_active_orders > 0), active_window text not null default 'all', is_active boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists order_assignment_rules_active_idx on public.order_assignment_rules(is_active);
 alter table public.products add column if not exists category_id bigint references public.categories(id) on delete set null;
 alter table public.profiles add column if not exists full_name text;
 alter table public.profiles add column if not exists phone text;

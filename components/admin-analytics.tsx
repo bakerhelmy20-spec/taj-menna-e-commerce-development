@@ -22,6 +22,7 @@ function cairoDateKey(date: Date) {
 
 export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData; money: (value: number) => string; isArabic: boolean }) {
   const [trend, setTrend] = useState<Trend>('daily')
+  const [report, setReport] = useState<'overview' | 'products' | 'orders' | 'operations'>('overview')
   const orders = data.orders
   const items = data.items
   const revenueOrders = orders.filter(order => ['completed', 'delivered', 'confirmed', 'paid', 'partially returned'].includes(normalizeStatus(order.status)) && order.total > 0)
@@ -90,6 +91,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
       <div className="analytics-head">
         <div><span className="eyebrow">{t.title}</span><h2>{t.title}</h2></div>
       </div>
+      <div className="supply-tabs" role="tablist">{([['overview', 'Overview', 'نظرة عامة'], ['products', 'Products', 'المنتجات'], ['orders', 'Orders & Returns', 'الطلبات والمرتجعات'], ['operations', 'Staff & Operations', 'الموظفون والتشغيل']] as const).map(([key, en, ar]) => <button type="button" className={report === key ? 'active' : ''} key={key} onClick={() => setReport(key)}>{isArabic ? ar : en}</button>)}</div>
 
       <div className="analytics-metrics">
         <div><CircleDollarSign size={18}/><span>{t.revenue}</span><strong>{money(revenue)}</strong></div>

@@ -21,6 +21,8 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   confirmations: 'Confirmations',
   fulfillment: 'Fulfillment',
   supply: 'Supply & Stock',
+  returns: 'Returns & Exchanges',
+  'shipping-finance': 'Shipping & Finance',
   customers: 'Customers',
   coupons: 'Coupons',
   reviews: 'Reviews',

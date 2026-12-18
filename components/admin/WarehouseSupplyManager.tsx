@@ -9,6 +9,7 @@ type Product = { id: number; name: string; stock: number }
 type Warehouse = { id: string; name: string; code: string; location: string; is_default: boolean }
 type Supplier = { id: string; name: string; phone: string; email: string; opening_balance: number; balance_due: number; notes: string }
 type Adjustment = { id: string; warehouse_id: string | null; product_id: number; counted_quantity: number; adjustment_type: string; reason: string; status: string }
+type PurchaseOrder = { id: string; po_number: string; supplier_id: string; warehouse_id: string | null; status: string; total_amount: number; paid_amount: number }
 type Props = { products: Product[]; money: (value: number) => string; isArabic: boolean; adminEmail?: string; onRefresh: () => Promise<void> }
 type Tab = 'warehouses' | 'suppliers' | 'purchase' | 'adjustments'
 
@@ -17,6 +18,7 @@ export function WarehouseSupplyManager({ products, money, isArabic, adminEmail, 
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [adjustments, setAdjustments] = useState<Adjustment[]>([])
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [busy, setBusy] = useState(false)
   const [warehouseForm, setWarehouseForm] = useState({ name: '', code: '', location: '', is_default: false })
   const [supplierForm, setSupplierForm] = useState({ name: '', phone: '', email: '', opening_balance: '0', notes: '' })
@@ -33,6 +35,7 @@ export function WarehouseSupplyManager({ products, money, isArabic, adminEmail, 
     if (w.error) notifyError(w.error, 'warehouses'); else setWarehouses((w.data ?? []) as Warehouse[])
     if (s.error) notifyError(s.error, 'suppliers'); else setSuppliers((s.data ?? []) as Supplier[])
     if (a.error) notifyError(a.error, 'inventory_adjustments'); else setAdjustments((a.data ?? []) as Adjustment[])
+    const purchaseResult = await supabase.from('purchase_orders').select('id,po_number,supplier_id,warehouse_id,status,total_amount,paid_amount').order('created_at', { ascending: false }); if (!purchaseResult.error) setPurchaseOrders((purchaseResult.data ?? []) as PurchaseOrder[])
   }
   useEffect(() => { void load() }, [])
   const run = async (action: () => Promise<{ error: { code?: string; message?: string } | null }>, table: string, success: string) => { setBusy(true); const result = await action(); if (result.error) notifyError(result.error, table); else { toast.success(success); await load(); await onRefresh() } setBusy(false) }
@@ -44,6 +47,19 @@ export function WarehouseSupplyManager({ products, money, isArabic, adminEmail, 
   const submitAdjustment = () => void run(() => supabase.from('inventory_adjustments').insert({ warehouse_id: adjustment.warehouse_id || null, product_id: Number(adjustment.product_id), counted_quantity: Number(adjustment.counted_quantity), adjustment_type: adjustment.adjustment_type, reason: adjustment.reason, created_by: adminEmail }), 'inventory_adjustments', text('Adjustment submitted for approval.', 'تم إرسال الضبط للمراجعة.'))
   const approve = (item: Adjustment, status: 'approved' | 'rejected') => void run(async () => { if (status === 'rejected') return supabase.from('inventory_adjustments').update({ status, reviewed_at: new Date().toISOString() }).eq('id', item.id); const product = products.find(row => row.id === item.product_id); const difference = item.counted_quantity - Number(product?.stock ?? 0); const updated = await supabase.from('products').update({ stock: item.counted_quantity }).eq('id', item.product_id); if (updated.error) return updated; if (item.warehouse_id) await supabase.from('warehouse_stock').upsert({ warehouse_id: item.warehouse_id, product_id: item.product_id, quantity: item.counted_quantity }); await supabase.from('inventory_logs').insert({ product_id: item.product_id, change_amount: difference, stock_before: product?.stock ?? 0, stock_after: item.counted_quantity, reason: `Adjustment: ${item.adjustment_type}`, actor_email: adminEmail, notes: item.reason }); return supabase.from('inventory_adjustments').update({ status, reviewed_at: new Date().toISOString() }).eq('id', item.id) }, 'inventory_adjustments', status === 'approved' ? text('Adjustment approved.', 'تم اعتماد الضبط.') : text('Adjustment rejected.', 'تم رفض الضبط.'))
 
+  const receivePurchase = (po: PurchaseOrder) => void run(async () => {
+    if (po.status === 'received') return { error: null }
+    const items = await supabase.from('purchase_order_items').select('product_id,quantity,unit_cost').eq('purchase_order_id', po.id)
+    if (items.error) return items
+    for (const item of items.data ?? []) {
+      const product = products.find(row => row.id === Number(item.product_id)); const before = Number(product?.stock ?? 0); const after = before + Number(item.quantity)
+      const updated = await supabase.from('products').update({ stock: after }).eq('id', item.product_id); if (updated.error) return updated
+      if (po.warehouse_id) { const current = await supabase.from('warehouse_stock').select('quantity').eq('warehouse_id', po.warehouse_id).eq('product_id', item.product_id).maybeSingle(); const warehouseUpdate = await supabase.from('warehouse_stock').upsert({ warehouse_id: po.warehouse_id, product_id: item.product_id, quantity: Number(current.data?.quantity ?? 0) + Number(item.quantity) }); if (warehouseUpdate.error) return warehouseUpdate }
+      const logged = await supabase.from('inventory_logs').insert({ product_id: item.product_id, product_title: product?.name || '', change_amount: Number(item.quantity), stock_before: before, stock_after: after, reason: 'purchase_order_receipt', actor_email: adminEmail || null, notes: po.po_number }); if (logged.error) return logged
+    }
+    const supplier = suppliers.find(row => row.id === po.supplier_id); const unpaid = Math.max(0, Number(po.total_amount) - Number(po.paid_amount)); const supplierUpdate = await supabase.from('suppliers').update({ balance_due: Number(supplier?.balance_due ?? 0) + unpaid }).eq('id', po.supplier_id); if (supplierUpdate.error) return supplierUpdate
+    return supabase.from('purchase_orders').update({ status: 'received', received_at: new Date().toISOString() }).eq('id', po.id)
+  }, 'purchase_orders', text('Purchase order received.', 'تم استلام أمر الشراء.'))
   const field = (label: string, value: string, set: (value: string) => void, type = 'text') => <label>{label}<input type={type} value={value} onChange={event => set(event.target.value)} /></label>
   const tabs: Array<{ key: Tab; en: string; ar: string }> = [{ key: 'warehouses', en: 'Warehouses & Transfers', ar: 'المخازن والتحويلات' }, { key: 'suppliers', en: 'Suppliers', ar: 'الموردون' }, { key: 'purchase', en: 'Purchase Orders', ar: 'أوامر الشراء' }, { key: 'adjustments', en: 'Stock Adjustments', ar: 'ضبط المخزون' }]
   return <section className="admin-card orders-card supply-manager" dir={isArabic ? 'rtl' : 'ltr'}><div className="card-head"><div><span className="eyebrow">SUPPLY & STOCK</span><h2>{text('Warehouses, suppliers & stock control', 'المخازن والتوريد وضبط المخزون')}</h2></div></div><div className="supply-tabs">{tabs.map(item => <button type="button" className={tab === item.key ? 'active' : ''} key={item.key} onClick={() => setTab(item.key)}>{text(item.en, item.ar)}</button>)}</div>{busy && <p className="supply-status"><LoaderCircle size={14} /> {text('Saving…', 'جارٍ الحفظ…')}</p>}

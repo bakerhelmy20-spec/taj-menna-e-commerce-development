@@ -54,4 +54,7 @@ do $$ declare t text; begin foreach t in array array['warehouses','warehouse_sto
 grant select, insert, update, delete on public.warehouses, public.warehouse_stock, public.stock_transfers, public.suppliers, public.purchase_orders, public.purchase_order_items, public.supplier_payments, public.inventory_adjustments to authenticated;
 drop policy if exists "Admins manage order returns" on public.order_returns; create policy "Admins manage order returns" on public.order_returns for all to authenticated using (public.current_staff_role() in ('admin','cashier')) with check (public.current_staff_role() in ('admin','cashier'));
 drop policy if exists "Admins manage order return items" on public.order_return_items; create policy "Admins manage order return items" on public.order_return_items for all to authenticated using (public.current_staff_role() in ('admin','cashier')) with check (public.current_staff_role() in ('admin','cashier'));
+alter table public.shipping_waybills enable row level security;
+drop policy if exists "Admins manage shipping waybills" on public.shipping_waybills; create policy "Admins manage shipping waybills" on public.shipping_waybills for all to authenticated using (public.current_staff_role()='admin') with check (public.current_staff_role()='admin');
+grant select, insert, update, delete on public.shipping_waybills to authenticated;
 

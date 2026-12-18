@@ -964,10 +964,9 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
             for (const row of returnItemsResult.data ?? []) {
               const orderItemId = typeof row.order_item_id === 'string' || typeof row.order_item_id === 'number' ? String(row.order_item_id) : ''
               const quantity = Number(row.quantity)
-              if (!orderItemId || !Number.isFinite(quantity) || quantity < 0) {
-                console.error('[Taj Menna] A recorded return item has invalid order item or quantity data:', row)
-                flash('Invalid returned item data prevented Admin sales figures from refreshing.', 'error')
-                return
+              if (!orderItemId || !Number.isFinite(quantity) || quantity <= 0) {
+                console.warn('[Taj Menna] Skipping malformed returned item row while refreshing Admin metrics:', row)
+                continue
               }
               returnedQuantityByOrderItem.set(orderItemId, (returnedQuantityByOrderItem.get(orderItemId) ?? 0) + quantity)
             }

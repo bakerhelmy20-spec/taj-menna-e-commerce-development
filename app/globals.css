@@ -912,6 +912,29 @@ html[dir='rtl'] .mobile-menu-accordion-content button,html[dir='rtl'] .mobile-me
 
 /* Checkout location capture */
 .checkout-modal .field-grid{gap:12px}
+
+/* Order confirmation workspace */
+.order-confirmation-manager{overflow:hidden}
+.order-confirmation-header{align-items:flex-start;gap:16px;margin-bottom:18px}
+.order-confirmation-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.order-confirmation-filters button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--muted);font:inherit;font-size:11px;line-height:1.2;white-space:nowrap;cursor:pointer}
+.order-confirmation-filters button.active{border-color:var(--rose);background:var(--blush);color:var(--ink);font-weight:600}
+.order-confirmation-table-scroll{margin-top:0}
+.order-confirmation-table{min-width:900px;table-layout:auto}
+.order-confirmation-table td{vertical-align:top;line-height:1.45;white-space:normal}
+.order-confirmation-table td small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.4}
+.order-confirmation-reference{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.order-confirmation-phone{display:inline-flex;align-items:center;gap:5px;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.order-confirmation-notes{max-width:220px;overflow-wrap:anywhere}
+.order-confirmation-action{position:relative;min-width:150px}
+.order-confirmation-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--cream);text-align:start;white-space:normal}
+.order-confirmation-form label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:10px;line-height:1.3}
+.order-confirmation-form input,.order-confirmation-form select,.order-confirmation-form textarea{box-sizing:border-box;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px;line-height:1.35}
+.order-confirmation-form textarea{min-height:62px;resize:vertical}
+.order-confirmation-label-icon{display:inline-flex;align-items:center;gap:5px}
+.order-confirmation-notes-field,.order-confirmation-save{grid-column:1/-1}
+.order-confirmation-save{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:36px}
+@media(max-width:760px){.order-confirmation-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.order-confirmation-filters button{width:100%;white-space:normal}.order-confirmation-form{grid-template-columns:1fr}.order-confirmation-notes-field,.order-confirmation-save{grid-column:auto}.order-confirmation-save{justify-self:stretch;justify-content:center}}
 .checkout-modal .field-grid>label{display:grid;align-content:start;gap:5px;min-width:0;color:var(--ink);font-size:.76rem;font-weight:600;line-height:1.35}
 .checkout-modal .field-grid input:not([type=checkbox]),.checkout-modal .field-grid select{height:40px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:.875rem;line-height:1.25}
 .checkout-modal .field-grid input:not([type=checkbox]):focus-visible,.checkout-modal .field-grid select:focus-visible{outline:2px solid var(--rose);outline-offset:1px}

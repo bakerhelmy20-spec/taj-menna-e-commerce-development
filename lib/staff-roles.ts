@@ -95,7 +95,11 @@ export async function fetchStaffRole(
 
 export async function fetchRolePermissions(client: SupabaseClient, roleName: StaffRole): Promise<string[]> {
   const { data, error } = await client.from('role_permissions').select('permission_key,is_allowed').eq('role', roleName).eq('is_allowed', true)
-  if (error) return []
+  if (error) {
+    const fallback = await client.from('role_permissions').select('module,can_view').eq('role', roleName).eq('can_view', true)
+    if (fallback.error) return []
+    return (fallback.data ?? []).map(row => typeof row.module === 'string' ? row.module : '').filter(Boolean)
+  }
   return (data ?? []).map(row => typeof row.permission_key === 'string' ? row.permission_key : '').filter(Boolean)
 }
 

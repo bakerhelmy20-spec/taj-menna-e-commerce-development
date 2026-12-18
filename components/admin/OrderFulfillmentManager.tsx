@@ -7,11 +7,12 @@ import { supabase } from '@/lib/supabase'
 
 type Order = { id: string; customer: string; total: number; status: string; receiptNumber?: string | null; items: string[]; courierId?: string | null }
 type Courier = { id: string; name: string; email?: string }
+type Employee = { id: string; full_name: string; email: string | null; job_title: string }
 type Rule = { id: string; assignee_label: string; assignee_email: string; max_active_orders: number; active_window: string; is_active: boolean }
-type Props = { orders: Order[]; couriers: Courier[]; money: (value: number) => string; isArabic: boolean; onStatusChange: (orderNumber: string, status: string) => void; onAssignCourier: (orderNumber: string, courierId: string | null) => void }
+type Props = { orders: Order[]; couriers: Courier[]; money: (value: number) => string; isArabic: boolean; onStatusChange: (orderNumber: string, status: string) => void; onAssignCourier: (orderNumber: string, courierId: string | null) => void; isEmployee?: boolean; employeeEmail?: string }
 type SubTab = 'assignment' | 'packing'
 
-export function OrderFulfillmentManager({ orders, couriers, money, isArabic, onStatusChange, onAssignCourier }: Props) {
+export function OrderFulfillmentManager({ orders, couriers, money, isArabic, onStatusChange, onAssignCourier, isEmployee = false, employeeEmail }: Props) {
   const [subTab, setSubTab] = useState<SubTab>('assignment')
   const [rules, setRules] = useState<Rule[]>([])
   const [packingFilter, setPackingFilter] = useState<'Processing' | 'Pending' | 'Shipped'>('Processing')
@@ -19,15 +20,18 @@ export function OrderFulfillmentManager({ orders, couriers, money, isArabic, onS
   const [saving, setSaving] = useState(false)
   const [autoAssigning, setAutoAssigning] = useState(false)
   const [draft, setDraft] = useState({ assignee_label: '', assignee_email: '', max_active_orders: '10', active_window: 'all', is_active: true })
+  const [employees, setEmployees] = useState<Employee[]>([])
   const text = (en: string, ar: string) => isArabic ? ar : en
 
   useEffect(() => {
     void supabase.from('order_assignment_rules').select('id,assignee_label,assignee_email,max_active_orders,active_window,is_active').order('created_at', { ascending: true }).then(({ data }) => { if (data) setRules(data as Rule[]) })
+    void supabase.from('staff_employees').select('id,full_name,email,job_title').eq('is_active', true).order('full_name').then(({ data }) => { if (data) setEmployees(data as Employee[]) })
   }, [])
 
   const activeOrders = useMemo(() => orders.filter(order => !['Cancelled', 'Delivered'].includes(order.status)), [orders])
   const countFor = (rule: Rule) => activeOrders.filter(order => { const courier = couriers.find(item => item.id === order.courierId); return courier?.email?.toLowerCase() === rule.assignee_email.toLowerCase() }).length
-  const packingOrders = orders.filter(order => order.status === packingFilter)
+  const scopedOrders = isEmployee ? orders.filter(order => order.status === 'Processing' || couriers.find(courier => courier.id === order.courierId)?.email?.toLowerCase() === employeeEmail?.toLowerCase()) : orders
+  const packingOrders = scopedOrders.filter(order => order.status === packingFilter)
 
   const saveRule = async () => {
     if (!draft.assignee_label.trim() || !draft.assignee_email.trim()) return

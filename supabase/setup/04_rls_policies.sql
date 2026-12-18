@@ -57,4 +57,6 @@ drop policy if exists "Admins manage order return items" on public.order_return_
 alter table public.shipping_waybills enable row level security;
 drop policy if exists "Admins manage shipping waybills" on public.shipping_waybills; create policy "Admins manage shipping waybills" on public.shipping_waybills for all to authenticated using (public.current_staff_role()='admin') with check (public.current_staff_role()='admin');
 grant select, insert, update, delete on public.shipping_waybills to authenticated;
+do $$ declare t text; begin foreach t in array array['role_permissions','support_tickets','ticket_messages','automation_rules','store_integrations'] loop execute format('alter table public.%I enable row level security', t); execute format('drop policy if exists "Admins manage phase 4 %s" on public.%I', t, t); execute format('create policy "Admins manage phase 4 %s" on public.%I for all to authenticated using (public.current_staff_role()=''admin'') with check (public.current_staff_role()=''admin'')', t, t); end loop; end $$;
+grant select, insert, update, delete on public.role_permissions, public.support_tickets, public.ticket_messages, public.automation_rules, public.store_integrations to authenticated;
 

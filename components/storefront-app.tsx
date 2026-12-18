@@ -83,6 +83,7 @@ const WarehouseSupplyManager = dynamic(
 )
 const ReturnsExchangeManager = dynamic(() => import('@/components/admin/ReturnsExchangeManager').then(({ ReturnsExchangeManager }) => ReturnsExchangeManager))
 const ShippingFinanceManager = dynamic(() => import('@/components/admin/ShippingFinanceManager').then(({ ShippingFinanceManager }) => ShippingFinanceManager))
+const SupportAutomationManager = dynamic(() => import('@/components/admin/SupportAutomationManager').then(({ SupportAutomationManager }) => SupportAutomationManager), { ssr: false })
 
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
@@ -2194,6 +2195,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
   nav.splice(5, 0, { name: 'Supply & Stock', icon: Package })
   nav.splice(6, 0, { name: 'Returns & Exchanges', icon: RotateCcw })
   nav.splice(7, 0, { name: 'Shipping & Finance', icon: Truck })
+  nav.splice(8, 0, { name: 'Support & Automation', icon: MessageCircle })
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
@@ -2246,6 +2248,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Supply & Stock' && <WarehouseSupplyManager products={products} money={money} isArabic={isArabic} adminEmail={adminEmail} onRefresh={onRefresh}/>} 
         {tab === 'Returns & Exchanges' && <ReturnsExchangeManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
         {tab === 'Shipping & Finance' && <ShippingFinanceManager orders={orders} money={money} isArabic={isArabic} adminEmail={adminEmail}/>} 
+        {tab === 'Support & Automation' && <SupportAutomationManager orders={orders} isArabic={isArabic} adminEmail={adminEmail} money={money}/>} 
         {tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>}
         {tab === 'Coupons' && <CouponManagement money={money} onNotify={onNotify}/>}
         {tab === 'Settings' && <AdminSettingsPanel initialSettings={initialSettings} paymentSettings={paymentSettings} paymentSettingsError={paymentSettingsError} email={adminEmail} isArabic={isArabic} onNotify={message => onNotify(message)}/>}

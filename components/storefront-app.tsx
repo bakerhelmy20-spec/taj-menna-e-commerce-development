@@ -67,6 +67,11 @@ const OrdersManager = dynamic(
   { ssr: false },
 )
 
+const OrderConfirmationManager = dynamic(
+  () => import('@/components/admin/OrderConfirmationManager').then(({ OrderConfirmationManager }) => OrderConfirmationManager),
+  { ssr: false },
+)
+
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
   {
@@ -2172,6 +2177,7 @@ function LegacyCustomerTable({ orders }: { orders: Order[] }) {
 
 function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string> }) {
   const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }]
+  nav.splice(3, 0, { name: 'Confirmations', icon: Phone })
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
@@ -2219,6 +2225,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
           </tbody></table></div>
         </div>}
         {tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrdersManager orders={filteredOrders} couriers={couriers} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isArabic={isArabic} emptyMessage={isSearching ? noResultsMessage : undefined}/></div>}
+        {tab === 'Confirmations' && <OrderConfirmationManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
         {tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>}
         {tab === 'Coupons' && <CouponManagement money={money} onNotify={onNotify}/>}
         {tab === 'Settings' && <AdminSettingsPanel initialSettings={initialSettings} paymentSettings={paymentSettings} paymentSettingsError={paymentSettingsError} email={adminEmail} isArabic={isArabic} onNotify={message => onNotify(message)}/>}

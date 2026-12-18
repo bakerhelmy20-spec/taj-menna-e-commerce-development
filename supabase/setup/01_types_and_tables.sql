@@ -34,6 +34,8 @@ create table if not exists public.staff_leaves (id uuid primary key default gen_
 create table if not exists public.staff_payroll_adjustments (id uuid primary key default gen_random_uuid(), store_id text not null default 'default', employee_id uuid not null references public.staff_employees(id) on delete cascade, month_key text not null, bonuses numeric(12,2) not null default 0, advances numeric(12,2) not null default 0, manual_deductions numeric(12,2) not null default 0, notes text not null default '', created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(employee_id, month_key));
 
 -- Safe compatibility fallbacks for databases created from an older schema.
+create table if not exists public.order_confirmation_logs (id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders(id) on delete cascade, outcome text not null check (outcome in ('confirmed','no_answer','postponed','cancelled')), assigned_to_email text, next_followup_at timestamptz, notes text not null default '', created_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
+create index if not exists order_confirmation_logs_order_id_created_idx on public.order_confirmation_logs(order_id, created_at desc);
 alter table public.products add column if not exists category_id bigint references public.categories(id) on delete set null;
 alter table public.profiles add column if not exists full_name text;
 alter table public.profiles add column if not exists phone text;

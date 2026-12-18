@@ -18,6 +18,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   overview: 'Overview',
   products: 'Products',
   orders: 'Orders',
+  confirmations: 'Confirmations',
   customers: 'Customers',
   coupons: 'Coupons',
   reviews: 'Reviews',

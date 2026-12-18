@@ -93,6 +93,12 @@ export async function fetchStaffRole(
   return isStaffRole(profile?.role) ? profile.role : null
 }
 
+export async function fetchRolePermissions(client: SupabaseClient, roleName: StaffRole): Promise<string[]> {
+  const { data, error } = await client.from('role_permissions').select('permission_key,is_allowed').eq('role', roleName).eq('is_allowed', true)
+  if (error) return []
+  return (data ?? []).map(row => typeof row.permission_key === 'string' ? row.permission_key : '').filter(Boolean)
+}
+
 export function staffHomePath(role: StaffRole) {
   if (role === 'courier') return COURIER_HOME_PATH
   if (role === 'cashier') return CASHIER_HOME_PATH

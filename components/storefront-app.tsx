@@ -26,7 +26,7 @@ import type { AnalyticsData } from '@/components/admin-analytics'
 import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Phone, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, UserCheck, X, Eye, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { BookOpen } from 'lucide-react'
-import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
+import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchRolePermissions, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
 import { resolveImageUrl } from '@/lib/image-url'
 import { buyerIdentifier, isValidBuyerOrderStatus } from '@/lib/customer-identity'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
@@ -340,6 +340,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const { user: customerUser, isLoading: customerAuthLoading } = useCustomerAuthUser()
   const [view, setView] = useState<'store' | 'admin'>('store')
   const [adminUser, setAdminUser] = useState<StaffUser | null>(null)
+  const [employeePermissions, setEmployeePermissions] = useState<string[]>([])
   const [adminLoginOpen, setAdminLoginOpen] = useState(false)
   const [isAdminRoute, setIsAdminRoute] = useState(initialAdminRoute)
   const [products, setProducts] = useState<Product[]>([])
@@ -843,6 +844,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       syncStaffRoleCookie(role)
       const staffUser: StaffUser = { id: user.id, email: user.email, role }
       setAdminUser(staffUser)
+      setEmployeePermissions(role === 'employee' ? await fetchRolePermissions(client, role) : [])
       if (role === 'courier' || role === 'cashier') {
         setView('admin')
         if (window.location.pathname !== staffHomePath(role)) {
@@ -880,7 +882,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   }
 
   const loadAdminData = async (userOverride = adminUser) => {
-    if (!supabase || userOverride?.role !== 'admin') return
+    if (!supabase || (userOverride?.role !== 'admin' && userOverride?.role !== 'employee')) return
     if (adminRefreshTimer.current !== null) {
       window.clearTimeout(adminRefreshTimer.current)
       adminRefreshTimer.current = null
@@ -1662,6 +1664,7 @@ function LegacyAdminLogin({ onClose, onSuccess }: { onClose: () => void; onSucce
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (authError || !data.user) { setBusy(false); setError('Sign-in failed. Check your credentials.'); return }
     const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
+    setEmployeePermissions(role === 'employee' ? await fetchRolePermissions(supabase, role) : [])
     if (role === 'courier' && await fetchCourierIsActive(supabase, data.user.id) === false) {
       await supabase.auth.signOut()
       setBusy(false)
@@ -2187,8 +2190,8 @@ function LegacyCustomerTable({ orders }: { orders: Order[] }) {
   return <div className="admin-card customer-card"><div className="admin-card-head"><div><span className="eyebrow">TAJ MENNA / CUSTOMERS</span><h2>Customers</h2></div><span className="admin-count">{customers.length}</span></div><div className="table-scroll customer-table-scroll" role="region" aria-label="Customer list" tabIndex={0}><table className="customer-table"><thead><tr><th>Customer Name</th><th>Phone Number</th><th>Governorate / City</th><th>Full Address</th><th>Total Orders</th></tr></thead><tbody>{customers.length === 0 ? <tr><td colSpan={5} className="empty-table">No customers found yet</td></tr> : customers.map(customer => <tr key={customer.key}><td><strong className="customer-name">{customer.name}</strong></td><td className="customer-phone"><strong>{customer.phone}</strong></td><td><span className="customer-badge">{customer.governorate}</span></td><td className="customer-address" title={customer.address}>{customer.address}</td><td><span className="orders-badge">{customer.orderCount}</span></td></tr>)}</tbody></table></div></div>
 }
 
-function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode, onRefresh }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string>; onRefresh: () => Promise<void> }) {
-  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }]
+function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode, onRefresh, allowedPermissions }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string>; onRefresh: () => Promise<void>; allowedPermissions?: string[] }) {
+  const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }].filter(item => !allowedPermissions || item.name === 'Overview' || item.name === 'Attendance' || allowedPermissions.includes(item.name.toLowerCase().replaceAll(' & ', '_').replaceAll(' ', '_')))
   nav.splice(3, 0, { name: 'Confirmations', icon: Phone })
   nav.splice(4, 0, { name: 'Fulfillment', icon: Package })
   nav.splice(5, 0, { name: 'Supply & Stock', icon: Package })

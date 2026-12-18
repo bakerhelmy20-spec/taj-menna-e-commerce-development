@@ -20,6 +20,7 @@ const ADMIN_SECTION_TABS: Record<string, string> = {
   orders: 'Orders',
   confirmations: 'Confirmations',
   fulfillment: 'Fulfillment',
+  supply: 'Supply & Stock',
   customers: 'Customers',
   coupons: 'Coupons',
   reviews: 'Reviews',

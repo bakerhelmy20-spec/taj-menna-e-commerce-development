@@ -77,6 +77,11 @@ const OrderFulfillmentManager = dynamic(
   { ssr: false },
 )
 
+const WarehouseSupplyManager = dynamic(
+  () => import('@/components/admin/WarehouseSupplyManager').then(({ WarehouseSupplyManager }) => WarehouseSupplyManager),
+  { ssr: false },
+)
+
 const AdminAnalyticsPanel = dynamic(
   () => import('@/components/admin-analytics').then(({ AdminAnalytics }) => AdminAnalytics),
   {
@@ -2184,6 +2189,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
   const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }]
   nav.splice(3, 0, { name: 'Confirmations', icon: Phone })
   nav.splice(4, 0, { name: 'Fulfillment', icon: Package })
+  nav.splice(5, 0, { name: 'Supply & Stock', icon: Package })
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false)
@@ -2233,6 +2239,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrdersManager orders={filteredOrders} couriers={couriers} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isArabic={isArabic} emptyMessage={isSearching ? noResultsMessage : undefined}/></div>}
         {tab === 'Confirmations' && <OrderConfirmationManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
         {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier}/>}
+        {tab === 'Supply & Stock' && <WarehouseSupplyManager products={products} money={money} isArabic={isArabic} adminEmail={adminEmail} onRefresh={async () => undefined}/>} 
         {tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>}
         {tab === 'Coupons' && <CouponManagement money={money} onNotify={onNotify}/>}
         {tab === 'Settings' && <AdminSettingsPanel initialSettings={initialSettings} paymentSettings={paymentSettings} paymentSettingsError={paymentSettingsError} email={adminEmail} isArabic={isArabic} onNotify={message => onNotify(message)}/>}

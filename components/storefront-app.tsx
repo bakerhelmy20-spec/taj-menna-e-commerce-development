@@ -2247,7 +2247,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier}/>}
         {tab === 'Supply & Stock' && <WarehouseSupplyManager products={products} money={money} isArabic={isArabic} adminEmail={adminEmail} onRefresh={onRefresh}/>} 
         {tab === 'Returns & Exchanges' && <ReturnsExchangeManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
-        {tab === 'Shipping & Finance' && <ShippingFinanceManager orders={orders} money={money} isArabic={isArabic} adminEmail={adminEmail}/>} 
+        {tab === 'Shipping & Finance' && <ShippingFinanceManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} adminEmail={adminEmail}/>} 
         {tab === 'Support & Automation' && <SupportAutomationManager orders={orders} isArabic={isArabic} adminEmail={adminEmail} money={money}/>} 
         {tab === 'Analytics' && <AdminAnalyticsPanel data={analyticsData} money={money} isArabic={isArabic}/>}
         {tab === 'Coupons' && <CouponManagement money={money} onNotify={onNotify}/>}

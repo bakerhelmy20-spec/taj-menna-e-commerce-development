@@ -341,6 +341,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const [view, setView] = useState<'store' | 'admin'>('store')
   const [adminUser, setAdminUser] = useState<StaffUser | null>(null)
   const [employeePermissions, setEmployeePermissions] = useState<string[]>([])
+  const [employeePermissionsLoading, setEmployeePermissionsLoading] = useState(false)
   const [adminLoginOpen, setAdminLoginOpen] = useState(false)
   const [isAdminRoute, setIsAdminRoute] = useState(initialAdminRoute)
   const [products, setProducts] = useState<Product[]>([])
@@ -844,7 +845,11 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       syncStaffRoleCookie(role)
       const staffUser: StaffUser = { id: user.id, email: user.email, role }
       setAdminUser(staffUser)
-      setEmployeePermissions(role === 'employee' ? await fetchRolePermissions(client, role) : [])
+      if (role === 'employee') {
+        setEmployeePermissionsLoading(true)
+        setEmployeePermissions(await fetchRolePermissions(client, role))
+        setEmployeePermissionsLoading(false)
+      } else setEmployeePermissions([])
       if (role === 'courier' || role === 'cashier') {
         setView('admin')
         if (window.location.pathname !== staffHomePath(role)) {
@@ -1486,7 +1491,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
   }
 
   return <main className="app-shell">
-    {adminUser?.role === 'employee' && employeePermissions.length === 0 && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
+    {adminUser?.role === 'employee' && !employeePermissionsLoading && employeePermissions.length === 0 && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
     {!isAdminRoute && view !== 'admin' && <>
     {storeSettings.announcement_enabled && <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>}
     <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
@@ -1664,7 +1669,11 @@ function LegacyAdminLogin({ onClose, onSuccess }: { onClose: () => void; onSucce
     const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (authError || !data.user) { setBusy(false); setError('Sign-in failed. Check your credentials.'); return }
     const role = await fetchStaffRole(supabase, data.user.id, data.user.email, data.user.user_metadata)
-    setEmployeePermissions(role === 'employee' ? await fetchRolePermissions(supabase, role) : [])
+    if (role === 'employee') {
+      setEmployeePermissionsLoading(true)
+      setEmployeePermissions(await fetchRolePermissions(supabase, role))
+      setEmployeePermissionsLoading(false)
+    } else setEmployeePermissions([])
     if (role === 'courier' && await fetchCourierIsActive(supabase, data.user.id) === false) {
       await supabase.auth.signOut()
       setBusy(false)

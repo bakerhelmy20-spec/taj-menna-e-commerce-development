@@ -1267,7 +1267,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
       window.cancelAnimationFrame(frame)
       window.removeEventListener('resize', centerActiveSlide)
     }
-  }, [showcaseIndex, showcaseProducts.length])
+  }, [showcaseIndex, showcaseProducts.length, isArabic])
   useEffect(() => () => {
     if (showcaseInteractionTimeout.current) clearTimeout(showcaseInteractionTimeout.current)
   }, [])

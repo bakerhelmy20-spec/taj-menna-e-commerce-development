@@ -201,7 +201,7 @@ function mapStorefrontProductRow(product: ProductRow, rating = 0): Product {
   }
 }
 
-const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,user_id,order_source,receipt_number,cashier_email'
+const ADMIN_ORDER_COLUMNS = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,user_id,order_source,receipt_number,cashier_email,assigned_to_email'
 const ADMIN_ORDER_COLUMNS_LEGACY = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id,user_id'
 const ADMIN_ORDER_COLUMNS_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,payment_receipt_url,courier_id,order_source,receipt_number,cashier_email'
 const ADMIN_ORDER_COLUMNS_LEGACY_NO_USER = 'id,order_number,customer_name,customer_email,customer_phone,subtotal_amount,shipping_fee,coupon_code,discount_amount,total_amount,created_at,status,delivery_address,location_url,city,governorate,notes,payment_method,courier_id'
@@ -246,7 +246,7 @@ function normalizeProductImageUrl(value: unknown): string | null {
 }
 
 type CartItem = Product & { originalPrice: number; quantity: number; selectedColor: string; selected_color: string }
-type Order = { id: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; returnedAmount?: number; orderSource?: string | null; receiptNumber?: string | null; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null }
+type Order = { id: string; databaseId?: string; customer: string; email?: string; phone: string; userId?: string | null; subtotal?: number; shippingFee: number; discountAmount?: number; couponCode?: string | null; total: number; returnedAmount?: number; orderSource?: string | null; receiptNumber?: string | null; date: string; status: string; address: string; locationUrl?: string | null; city?: string; notes?: string; payment: string; paymentReceiptUrl?: string | null; items: string[]; itemImageUrls: string[]; itemProductIds: Array<number | string | null>; courierId?: string | null; courierName?: string | null; assignedToEmail?: string | null }
 type OrderItemProduct = { title?: string; category?: string }
 type OrderItemRow = { id?: number | string | null; product_id?: number | string | null; quantity: number; unit_price: number; color?: string | null; image_url?: string | null; products?: OrderItemProduct | OrderItemProduct[] | null }
 type AppliedCoupon = { code: string; discountType: 'percentage' | 'fixed' | 'free_shipping'; discountValue: number; discountAmount: number }
@@ -1002,6 +1002,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     if (!orderResult.error && orderResult.data) {
       setOrders(orderRows.map((o: any) => ({
         id: o.order_number,
+        databaseId: o.id,
         customer: o.customer_name,
         email: o.customer_email,
         phone: o.customer_phone,
@@ -1024,6 +1025,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         paymentReceiptUrl: o.payment_receipt_url ?? null,
         courierId: o.courier_id ?? null,
         courierName: o.courier_id ? courierNames.get(String(o.courier_id)) ?? null : null,
+        assignedToEmail: o.assigned_to_email ?? null,
         items: (o.order_items ?? []).map((item: OrderItemRow) => `${getOrderItemProduct(item.products)?.title ?? 'Product'}${item.color ? ` · Color: ${item.color}` : ''} × ${item.quantity} · ${money(Number(item.unit_price))} each · ${money(Number(item.unit_price) * item.quantity)}`),
         itemImageUrls: (o.order_items ?? []).map((item: OrderItemRow) => typeof item.image_url === 'string' ? item.image_url.trim() : ''),
         itemProductIds: (o.order_items ?? []).map((item: OrderItemRow) => item.product_id ?? null),
@@ -1385,6 +1387,19 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     const { error } = await supabase.from('orders').update({ status }).eq('order_number', orderNumber)
     if (error) { console.error('[v0] Order status update failed:', error); setOrders(current => current.map(order => order.id === orderNumber ? { ...order, status: previous ?? order.status } : order)); flash('Could not update order status.', 'error') ; return }
     flash(isArabic ? 'تم تحديث حالة الطلب' : 'Order status updated')
+  }
+
+  const assignEmployee = async (orderNumber: string, email: string | null) => {
+    const order = orders.find(item => item.id === orderNumber)
+    if (!supabase || !order) return
+    const previous = order.assignedToEmail ?? null
+    setOrders(current => current.map(item => item.id === orderNumber ? { ...item, assignedToEmail: email } : item))
+    const query = supabase.from('orders').update({ assigned_to_email: email })
+    const result = order.databaseId ? await query.eq('id', order.databaseId) : await query.eq('order_number', orderNumber)
+    if (result.error) {
+      setOrders(current => current.map(item => item.id === orderNumber ? { ...item, assignedToEmail: previous } : item))
+      toast.error('Could not assign the order.')
+    }
   }
 
   const deleteProduct = async (id: number) => {
@@ -2257,7 +2272,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         </div>}
         {tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrdersManager orders={filteredOrders} couriers={couriers} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isArabic={isArabic} emptyMessage={isSearching ? noResultsMessage : undefined}/></div>}
         {tab === 'Confirmations' && <OrderConfirmationManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
-        {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isEmployee={Boolean(allowedPermissions)} employeeEmail={adminEmail}/>} 
+        {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} onAssignEmployee={assignEmployee} isEmployee={Boolean(allowedPermissions)} employeeEmail={adminEmail}/>} 
         {tab === 'Supply & Stock' && <WarehouseSupplyManager products={products} money={money} isArabic={isArabic} adminEmail={adminEmail} onRefresh={onRefresh}/>} 
         {tab === 'Returns & Exchanges' && <ReturnsExchangeManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
         {tab === 'Shipping & Finance' && <ShippingFinanceManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} adminEmail={adminEmail}/>} 

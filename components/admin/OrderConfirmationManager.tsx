@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, ChevronDown, LoaderCircle, Phone, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { isUuid, resolveOrderUuid } from '@/lib/order-id'
+import { formatOrderNumber, isUuid, resolveOrderUuid } from '@/lib/order-id'
 
 type Order = { id: string; customer: string; phone: string; total: number; status: string; receiptNumber?: string | null }
 type Log = { id: string; order_id: string; outcome: string; assigned_to_email: string | null; next_followup_at: string | null; notes: string; created_at: string }

@@ -1389,7 +1389,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     flash(isArabic ? 'تم تحديث حالة الطلب' : 'Order status updated')
   }
 
-  const assignEmployee = async (orderNumber: string, email: string | null) => {
+  const handleEmployeeAssignment = async (orderNumber: string, email: string | null) => {
     const order = orders.find(item => item.id === orderNumber)
     if (!supabase || !order) return
     const previous = order.assignedToEmail ?? null
@@ -2272,7 +2272,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
         </div>}
         {tab === 'Orders' && <div className="admin-card orders-card"><div className="card-head"><div><span className="eyebrow">FULFILMENT</span><h2>Order management</h2></div></div><OrdersManager orders={filteredOrders} couriers={couriers} money={money} onSelect={setSelectedOrder} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} isArabic={isArabic} emptyMessage={isSearching ? noResultsMessage : undefined}/></div>}
         {tab === 'Confirmations' && <OrderConfirmationManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
-        {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} onAssignEmployee={assignEmployee} isEmployee={Boolean(allowedPermissions)} employeeEmail={adminEmail}/>} 
+        {tab === 'Fulfillment' && <OrderFulfillmentManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} onStatusChange={onStatusChange} onAssignCourier={onAssignCourier} onAssignEmployee={handleEmployeeAssignment} isEmployee={Boolean(allowedPermissions)} employeeEmail={adminEmail}/>} 
         {tab === 'Supply & Stock' && <WarehouseSupplyManager products={products} money={money} isArabic={isArabic} adminEmail={adminEmail} onRefresh={onRefresh}/>} 
         {tab === 'Returns & Exchanges' && <ReturnsExchangeManager orders={orders} money={money} isArabic={isArabic} onStatusChange={onStatusChange}/>} 
         {tab === 'Shipping & Finance' && <ShippingFinanceManager orders={orders} couriers={couriers} money={money} isArabic={isArabic} adminEmail={adminEmail}/>} 

@@ -1493,7 +1493,7 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
   }
 
   return <main className="app-shell">
-    {adminUser?.role === 'employee' && !employeePermissionsLoading && employeePermissions.length === 0 && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} />}
+    {adminUser?.role === 'employee' && !employeePermissionsLoading && <EmployeePortal user={adminUser} isArabic={isArabic} onSignOut={() => void signOutAdmin()} canFulfill={employeePermissions.includes('fulfillment')} />}
     {!isAdminRoute && view !== 'admin' && <>
     {storeSettings.announcement_enabled && <div className="top-note top-note--shipping"><div className="announcement-marquee" role="region" aria-label={isArabic ? 'إعلانات المتجر' : 'Store announcements'}><div className="announcement-marquee-track">{announcementGroup()}{announcementGroup(true)}</div></div></div>}
     <div className={view === 'store' ? `storefront-hero-chrome${cartOpen ? ' is-cart-open' : ''}` : undefined}>
@@ -2202,6 +2202,7 @@ function LegacyCustomerTable({ orders }: { orders: Order[] }) {
 }
 
 function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode, onRefresh, allowedPermissions }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string>; onRefresh: () => Promise<void>; allowedPermissions?: string[] }) {
+  if (allowedPermissions) return null
   const handleEmployeeAssignment = async (orderNumber: string, email: string | null) => {
     const order = orders.find(item => item.id === orderNumber)
     if (!supabase || !order) return

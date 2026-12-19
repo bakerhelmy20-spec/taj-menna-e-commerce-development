@@ -1389,19 +1389,6 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
     flash(isArabic ? 'تم تحديث حالة الطلب' : 'Order status updated')
   }
 
-  const handleEmployeeAssignment = async (orderNumber: string, email: string | null) => {
-    const order = orders.find(item => item.id === orderNumber)
-    if (!supabase || !order) return
-    const previous = order.assignedToEmail ?? null
-    setOrders(current => current.map(item => item.id === orderNumber ? { ...item, assignedToEmail: email } : item))
-    const query = supabase.from('orders').update({ assigned_to_email: email })
-    const result = order.databaseId ? await query.eq('id', order.databaseId) : await query.eq('order_number', orderNumber)
-    if (result.error) {
-      setOrders(current => current.map(item => item.id === orderNumber ? { ...item, assignedToEmail: previous } : item))
-      toast.error('Could not assign the order.')
-    }
-  }
-
   const deleteProduct = async (id: number) => {
     const product = products.find((item) => item.id === id)
     if (!product || !supabase || !window.confirm(`Delete ${product.name}? This cannot be undone.`)) return
@@ -2215,6 +2202,13 @@ function LegacyCustomerTable({ orders }: { orders: Order[] }) {
 }
 
 function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, paymentSettings, paymentSettingsError, onBack, onSignOut, tab, setTab, money, onAdd, orders, products, onTogglePublished, onEdit, onDelete, onNotify, onStatusChange, couriers, onAssignCourier, onEnsureBarcode, onRefresh, allowedPermissions }: { adminEmail?: string; metrics: DashboardMetrics; analyticsData: AnalyticsData; isArabic: boolean; initialSettings: StoreContactSettings; paymentSettings: StorefrontPublicSettings | null | undefined; paymentSettingsError: boolean; onBack: () => void; onSignOut: () => void; tab: string; setTab: (tab: string) => void; money: (n: number) => string; onAdd: () => void; orders: Order[]; products: Product[]; onTogglePublished: (id: number) => void; onEdit: (product: Product) => void; onDelete: (id: number) => void; onNotify: (message?: string) => void; onStatusChange: (orderNumber: string, status: string) => void; couriers: Array<{ id: string; name: string; email?: string }>; onAssignCourier: (orderNumber: string, courierId: string | null) => void; onEnsureBarcode: (id: number) => Promise<string>; onRefresh: () => Promise<void>; allowedPermissions?: string[] }) {
+  const handleEmployeeAssignment = async (orderNumber: string, email: string | null) => {
+    const order = orders.find(item => item.id === orderNumber)
+    if (!supabase || !order) return
+    const query = supabase.from('orders').update({ assigned_to_email: email })
+    const result = order.databaseId ? await query.eq('id', order.databaseId) : await query.eq('order_number', orderNumber)
+    if (result.error) toast.error('Could not assign the order.')
+  }
   const nav = [{ name: 'Overview', icon: LayoutDashboard }, { name: 'Products', icon: Package }, { name: 'Orders', icon: ShoppingCart }, { name: 'Customers', icon: Users }, { name: 'Coupons', icon: CreditCard }, { name: 'Reviews', icon: Star }, { name: 'Growth & Sales Advisor', icon: TrendingUp }, { name: 'Analytics', icon: BarChart3 }, { name: 'Staff', icon: UserCheck }, { name: 'Settings', icon: Settings }, { name: 'User Guide', icon: BookOpen }].filter(item => !allowedPermissions || item.name === 'Overview' || item.name === 'Attendance' || allowedPermissions.includes(item.name.toLowerCase().replaceAll(' & ', '_').replaceAll(' ', '_')))
   nav.splice(3, 0, { name: 'Confirmations', icon: Phone })
   nav.splice(4, 0, { name: 'Fulfillment', icon: Package })

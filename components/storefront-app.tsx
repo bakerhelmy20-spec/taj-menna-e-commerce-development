@@ -1014,7 +1014,7 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
         total: Math.max(0, Number(o.final_total ?? o.total_amount ?? 0) - o.returnedAmount),
         returnedAmount: o.returnedAmount,
         orderSource: o.order_source ?? null,
-        receiptNumber: o.receipt_number ?? null,
+        receiptNumber: o.receipt_number ? String(o.receipt_number).replace(/^#+/, '') : null,
         date: new Date(o.created_at).toLocaleString(),
         status: o.status,
         address: o.delivery_address,

@@ -2238,7 +2238,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
     <section className="admin-layout">
       <aside className={`admin-sidebar ${mobileAdminOpen ? 'open' : ''}`}>
         <Logo />
-        <div className="admin-nav">{visibleNav.map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name === 'Staff' && isArabic ? 'الموظفون' : name}</button>)}</div>
+        <div className="admin-nav">{[['Operations', ['Overview', 'Orders', 'Confirmations', 'Fulfillment', 'Returns & Exchanges', 'Shipping & Finance']], ['Catalog & Stock', ['Products', 'Supply & Stock']], ['Growth & Customers', ['Customers', 'Coupons', 'Reviews', 'Growth & Sales Advisor', 'Analytics']], ['System', ['Support & Automation', 'Staff', 'Settings', 'User Guide']]].map(([heading, names]) => <div className="admin-nav-section" key={String(heading)}><span>{heading}</span>{visibleNav.filter(item => (names as string[]).includes(item.name)).map(({ name, icon: Icon }) => <button className={tab === name ? 'active' : ''} onClick={() => setTab(name)} key={name}><Icon size={17}/>{name === 'Staff' && isArabic ? 'الموظفون' : name}</button>)}</div>)}</div>
         <button className="store-link" onClick={onBack}><ChevronLeft size={16}/> Back to storefront</button>
         <button className="store-link" onClick={onSignOut}><X size={16}/> {isArabic ? 'تسجيل الخروج' : 'Sign out securely'}</button>
         <div className="admin-user"><div className="avatar">AM</div><div><strong>Admin Menna</strong><span>Store manager</span></div></div>

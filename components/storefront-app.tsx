@@ -2269,6 +2269,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
   }
   const filteredProducts = useMemo(() => isSearching ? products.filter(product => matchesProductSearch(product, normalizedSearch)) : products, [products, normalizedSearch, isSearching])
   const filteredOrders = useMemo(() => isSearching ? orders.filter(order => matchesOrderSearch(order, normalizedSearch)) : orders, [orders, normalizedSearch, isSearching])
+  const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'
 
   return (
     <section className="admin-layout">
@@ -2283,7 +2284,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
       <div className="admin-main">
         <header className="admin-header">
           <button className="admin-mobile-menu-button" aria-label="Open admin navigation" aria-expanded={mobileAdminOpen} onClick={() => setMobileAdminOpen(true)}><Menu size={18}/></button>
-          <div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? 'Good morning, Menna.' : tab === 'Staff' && isArabic ? 'الموظفون' : tab}</h1></div>
+          <div><span className="eyebrow">TAJ MENNA / ADMIN</span><h1>{tab === 'Overview' ? `${greeting}, Menna.` : tab === 'Staff' && isArabic ? 'الموظفون' : tab}</h1></div>
           <div className="admin-head-actions" style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 }}><AdminNotificationCenter/><button className="icon-button" onClick={() => setTab('Settings')} aria-label="Open settings"><Settings size={18}/></button>{tab !== 'User Guide' && <button className="admin-guide-button" onClick={() => setGuideOpen(true)} aria-label="Section guide / إرشادات القسم" title="Section guide / إرشادات القسم">?</button>}</div>
           {tab !== 'User Guide' && <button className="admin-guide-button admin-guide-button-inline" onClick={() => setGuideOpen(true)} aria-label="Section guide / إرشادات القسم" title="Section guide / إرشادات القسم">!</button>}
         </header>
@@ -2322,7 +2323,7 @@ function Admin({ adminEmail, metrics, analyticsData, isArabic, initialSettings, 
   )
 }
 
-function Metric({ label, value, icon: Icon }: { label: string; value: string; change?: string; icon: typeof CreditCard }) { return <div className="metric"><div className="metric-icon"><Icon size={18}/></div><span>{label}</span><strong>{value}</strong></div> }
+function Metric({ label, value, icon: Icon }: { label: string; value: string; change?: string; icon: typeof CreditCard }) { const match = value.match(/^(.*)\s(EGP|USD)$/); return <div className="metric"><div className="metric-icon"><Icon size={18}/></div><span>{label}</span><strong>{match ? <>{match[1]} <small>{match[2]}</small></> : value}</strong></div> }
 
 function StorefrontSearch({ placeholder, onSearch }: { placeholder: string; onSearch: (value: string) => void }) {
   const [value, setValue] = useState('')

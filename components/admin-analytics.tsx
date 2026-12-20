@@ -70,7 +70,11 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const topLocations = useMemo(() => {
     const counts = new Map<string, number>()
     orders.filter(order => !['cancelled', 'canceled'].includes(normalizeStatus(order.status))).forEach(order => {
-      const location = [order.governorate?.trim(), order.city?.trim()].filter(Boolean).join(' · ') || (isArabic ? 'غير محدد' : 'Unspecified')
+      const governorate = order.governorate?.trim() || ''
+      const city = order.city?.trim() || ''
+      const location = governorate && city && governorate.toLowerCase() === city.toLowerCase()
+        ? governorate
+        : [governorate, city].filter(Boolean).join(' · ') || (isArabic ? 'غير محدد' : 'Unspecified')
       counts.set(location, (counts.get(location) ?? 0) + 1)
     })
     return [...counts.entries()]
@@ -183,7 +187,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
               <li key={item.location}>
                 <span className="analytics-product-rank">{index + 1}</span>
                 <strong>{item.location}</strong>
-                <span>{item.count} {t.orderCount}</span>
+                  <span>{item.count} {isArabic ? t.orderCount : item.count === 1 ? 'order' : 'orders'}</span>
               </li>
             ))}
           </ol> : <div className="chart-box small"><p className="chart-empty">{t.noData}</p></div>}

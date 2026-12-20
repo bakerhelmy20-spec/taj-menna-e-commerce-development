@@ -24,7 +24,7 @@ import { getSafeExternalUrl } from '@/lib/utils'
 import { trackAddToCart, trackInitiateCheckout, trackPurchase, trackViewContent } from '@/lib/tracking-pixels'
 import { PaymentBrandMarks } from '@/components/payment-brand-marks'
 import type { AnalyticsData } from '@/components/admin-analytics'
-import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Phone, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, UserCheck, X, Eye, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle, RotateCcw } from 'lucide-react'
+import { ArrowRight, BarChart3, Pencil, Trash2, Check, ChevronDown, ChevronLeft, CircleUserRound, CreditCard, Globe, Heart, LayoutDashboard, LoaderCircle, Package, Phone, Plus, Printer, Search, Settings, ShoppingBag, ShoppingCart, Star, TrendingUp, Truck, Users, UserCheck, X, Eye, EyeOff, Lock, Mail, ShieldCheck, SlidersHorizontal, Menu, ToggleLeft, ToggleRight, MessageCircle, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { BookOpen } from 'lucide-react'
 import { adminPathForTab, adminTabFromPath, COURIER_DEACTIVATED_MESSAGE, fetchCourierIsActive, fetchRolePermissions, fetchStaffRole, isAdminPath, staffHomePath, syncStaffRoleCookie, type StaffUser } from '@/lib/staff-roles'
@@ -1693,10 +1693,12 @@ if (!details.acceptedPolicy) { flash(isArabic ? 'يرجى الموافقة عل�
 }
 
 function LegacyAdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: (user: StaffUser) => void }) {
+  const { isArabic } = useLanguage()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!supabase) return setError('Supabase is not configured.')
@@ -1718,7 +1720,7 @@ function LegacyAdminLogin({ onClose, onSuccess }: { onClose: () => void; onSucce
     if (!role) { await supabase.auth.signOut(); setBusy(false); setError('This account is not authorized for the staff portal.'); return }
     onSuccess({ id: data.user.id, email: data.user.email, role }); setBusy(false)
   }
-  return <div className="overlay" onClick={onClose}><div className="form-modal auth-modal" onClick={event => event.stopPropagation()}><div className="drawer-head"><div><span className="eyebrow">RESTRICTED AREA</span><h2>Staff sign in</h2></div><button onClick={onClose} aria-label="Close admin sign in"><X/></button></div><p className="auth-copy">Use an authorized Supabase Auth account to access sales, inventory, and orders.</p><form onSubmit={submit}><label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="dark-button full" disabled={busy}>{busy ? 'Verifying…' : 'Continue securely'} <ArrowRight size={15}/></button></form></div></div> }
+  return <div className="overlay auth-overlay" onClick={onClose}><div className="form-modal auth-modal" onClick={event => event.stopPropagation()} dir={isArabic ? 'rtl' : 'ltr'}><button className="auth-close" type="button" onClick={onClose} aria-label={isArabic ? 'إغلاق تسجيل الدخول' : 'Close staff sign in'}><X size={18}/></button><img className="auth-logo" src="/taj-menna-logo.png" alt="Taj Menna"/><span className="auth-eyebrow">{isArabic ? 'بوابة الموظفين' : 'STAFF PORTAL'}</span><h2>{isArabic ? 'تسجيل دخول الفريق' : 'Staff sign in'}</h2><p className="auth-copy">{isArabic ? 'سجّل الدخول بحساب فريق تاج منة لإدارة الطلبات والمخزون والمبيعات.' : 'Sign in with your Taj Menna staff account to manage orders, inventory, and sales.'}</p><form onSubmit={submit}><label>{isArabic ? 'البريد الإلكتروني' : 'Email address'}<span className="auth-input-wrap"><Mail size={16}/><input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></span></label><label>{isArabic ? 'كلمة المرور' : 'Password'}<span className="auth-input-wrap"><Lock size={16}/><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="dark-button full auth-submit" disabled={busy}>{busy ? (isArabic ? 'جارٍ التحقق…' : 'Verifying…') : (isArabic ? 'متابعة بأمان' : 'Continue securely')} <ArrowRight size={15}/></button></form><div className="auth-footer"><ShieldCheck size={15}/>{isArabic ? 'مساحة عمل محمية' : 'Protected Taj Menna workspace'}</div></div></div>
 
 function Checkout({ cart, subtotal, shippingFeeFor, money, customerUser, walletDetails, onClose, onDone }: { cart: CartItem[]; subtotal: number; shippingFeeFor: (city: string, amount: number) => number; money: (amount: number) => string; customerUser: CustomerUser | null; walletDetails: StorefrontPublicSettings | null | undefined; onClose: () => void; onDone: (details: { name: string; phone: string; address: string; locationUrl: string; city: string; notes: string; shippingFee: number; acceptedPolicy: boolean; paymentMethod: 'Cash on delivery' | 'InstaPay / Mobile Wallet'; transferMethod?: 'wallet' | 'instapay'; receiptUrl?: string | null; couponCode?: string; discountAmount?: number; saveAddress?: boolean; addressLabel?: string }) => Promise<void> }) {
   const { isArabic } = useLanguage()

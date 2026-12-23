@@ -55,6 +55,7 @@
 .customer-auth-or::before,.customer-auth-or::after{flex:1;height:1px;background:var(--line);content:""}
 .customer-auth-google-button{display:flex;align-items:center;justify-content:center;width:100%;gap:.5rem;background:var(--paper);border:1px solid var(--line);border-radius:10px;min-height:46px;color:var(--ink);font:inherit;font-size:.82rem;cursor:pointer}
 .customer-auth-google-button:disabled{opacity:.6;cursor:wait}
+.customer-auth-google-mark{width:18px;height:18px;flex-shrink:0}
 .customer-auth-card .dark-button{border-radius:10px;min-height:48px}
 .customer-auth-input-wrap{position:relative;display:flex;align-items:center}
 .customer-auth-input-wrap>svg{position:absolute;left:.85rem;width:1rem;height:1rem;color:var(--muted);pointer-events:none}

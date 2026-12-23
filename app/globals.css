@@ -36,6 +36,7 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
 .cashier-return-launcher{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:.75rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .cashier-return-launcher:hover:not(:disabled){background:var(--blush)}
 .cashier-return-launcher:disabled{cursor:not-allowed;opacity:.55}
+.site-header{z-index:20}.overlay:has(.checkout-modal),.checkout-overlay{position:fixed;inset:0;z-index:200}
 .overlay.cashier-return-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px;background:rgba(26,20,17,.62)}
 .cashier-return-modal{display:grid;gap:16px;width:min(680px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:#fffdfa;color:var(--ink);box-shadow:0 20px 70px rgba(20,15,12,.28)}
 .cashier-return-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding-bottom:12px;border-bottom:1px solid var(--line)}

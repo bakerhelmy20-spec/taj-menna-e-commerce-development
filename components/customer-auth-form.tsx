@@ -150,6 +150,26 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
     }
   }
 
+  const signInWithGoogle = async () => {
+    if (!supabase) {
+      setError('Account services are unavailable right now. Please try again later.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { error: googleError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: emailConfirmationUrl(postAuthPath()) },
+      })
+      if (googleError) setError('We could not continue with Google. Please try again.')
+    } catch {
+      setError('We could not continue with Google. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const next = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('next')
   const linkQuery = next ? `?next=${encodeURIComponent(safePostAuthPath(next))}` : ''
 
@@ -190,11 +210,14 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
           {isRegister && <label htmlFor="customer-governorate">Governorate <span className="customer-auth-optional">(optional)</span><select id="customer-governorate" value={governorate} onChange={event => setGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>}
           {isRegister && <label htmlFor="customer-address">Delivery address <span className="customer-auth-optional">(optional)</span><input id="customer-address" autoComplete="street-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="Street, building, apartment" /></label>}
           <label htmlFor="customer-email">Email address<div className="customer-auth-input-wrap"><Mail aria-hidden="true" /><input id="customer-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></div></label>
-          <div className="customer-auth-password-heading"><label htmlFor="customer-password">Password</label>{!isRegister && <button className="customer-auth-forgot" type="button" onClick={() => { setForgotPassword(true); setError(''); setNotice('') }}>Forgot password?</button>}</div>
+          <div className="customer-auth-password-heading"><label htmlFor="customer-password">Password</label></div>
           <div className="customer-auth-input-wrap"><Lock aria-hidden="true" /><input id="customer-password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} /><button className="customer-auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button></div>
+          {!isRegister && <button className="customer-auth-forgot customer-auth-forgot-below" type="button" onClick={() => { setForgotPassword(true); setError(''); setNotice('') }}>Forgot password?</button>}
           {error && <p className="auth-error" role="alert">{error}</p>}
           {notice && <p className="customer-auth-notice" role="status">{notice}</p>}
           <button className="dark-button full" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>
+          <div className="customer-auth-or" aria-hidden="true"><span>or</span></div>
+          <button className="customer-auth-google-button" type="button" disabled={busy} onClick={signInWithGoogle}>{busy ? 'Please wait…' : 'Continue with Google'}</button>
         </form>}
         {!forgotPassword && <p className="customer-auth-switch">{isRegister ? 'Already have an account?' : 'New to Taj Menna?'} <Link href={isRegister ? `/login${linkQuery}` : `/register${linkQuery}`}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>}
       </section>

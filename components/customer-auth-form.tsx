@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { safePostAuthPath } from '@/lib/customer-auth'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
@@ -30,6 +30,7 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
   const [address, setAddress] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [forgotPassword, setForgotPassword] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -171,7 +172,9 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
     <main className="admin-login-page customer-auth-page">
       <section className="admin-login-card customer-auth-card" aria-labelledby="customer-auth-title">
         <Link href="/" className="text-link customer-auth-back"><ArrowLeft aria-hidden="true" /> Back to the collection</Link>
+        <div className="customer-auth-brand"><img src="/taj-menna-logo.png" alt="Taj Menna" />
         <span className="eyebrow">TAJ MENNA · YOUR ACCOUNT</span>
+        </div>
         <h1 id="customer-auth-title">{isRegister ? 'Create your account' : 'Welcome back'}</h1>
         <p>{isRegister ? 'Keep your order details close and follow each delivery.' : 'Sign in to see your account and track your orders.'}</p>
         {forgotPassword && !isRegister && <form onSubmit={sendPasswordReset}>
@@ -186,9 +189,9 @@ export function CustomerAuthForm({ mode }: CustomerAuthFormProps) {
           {isRegister && <label htmlFor="customer-phone">Phone number <span className="customer-auth-optional">(optional)</span><input id="customer-phone" type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={event => setPhone(event.target.value.replace(/[^\d+\s()-]/g, '').slice(0, 24))} /></label>}
           {isRegister && <label htmlFor="customer-governorate">Governorate <span className="customer-auth-optional">(optional)</span><select id="customer-governorate" value={governorate} onChange={event => setGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>}
           {isRegister && <label htmlFor="customer-address">Delivery address <span className="customer-auth-optional">(optional)</span><input id="customer-address" autoComplete="street-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="Street, building, apartment" /></label>}
-          <label htmlFor="customer-email">Email address<input id="customer-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <label htmlFor="customer-email">Email address<div className="customer-auth-input-wrap"><Mail aria-hidden="true" /><input id="customer-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} /></div></label>
           <div className="customer-auth-password-heading"><label htmlFor="customer-password">Password</label>{!isRegister && <button className="customer-auth-forgot" type="button" onClick={() => { setForgotPassword(true); setError(''); setNotice('') }}>Forgot password?</button>}</div>
-          <input id="customer-password" type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} />
+          <div className="customer-auth-input-wrap"><Lock aria-hidden="true" /><input id="customer-password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 8 : undefined} required value={password} onChange={event => setPassword(event.target.value)} /><button className="customer-auth-password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button></div>
           {error && <p className="auth-error" role="alert">{error}</p>}
           {notice && <p className="customer-auth-notice" role="status">{notice}</p>}
           <button className="dark-button full" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>

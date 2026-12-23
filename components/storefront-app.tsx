@@ -336,6 +336,22 @@ function isMissingProductColorsColumn(error: unknown) {
 
 export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute: boolean }) {
   const { isArabic, t, toggleLanguage } = useLanguage()
+  useEffect(() => {
+    const sections = document.querySelectorAll<HTMLElement>('.collection, .story-hero, .lookbook')
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sections.forEach(section => section.classList.add('editorial-reveal--visible'))
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('editorial-reveal--visible')
+        observer.unobserve(entry.target)
+      })
+    }, { threshold: 0.1 })
+    sections.forEach(section => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
   const ui = { shop: t('shop'), story: t('story'), search: t('search'), collection: t('collection'), bag: t('yourBag'), selection: t('yourSelection'), emptyBag: t('emptyBag'), checkout: t('checkout') }
   const reviewStats = useReviewStats()
   const { user: customerUser, isLoading: customerAuthLoading } = useCustomerAuthUser()
@@ -1107,19 +1123,9 @@ export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute
   const FreeShippingProgress = (props: { amount: number; isArabic: boolean; compact?: boolean }) => shippingThreshold > 0 ? <BaseFreeShippingProgress {...props} threshold={shippingThreshold} /> : null
   const shippingFeeFor = (city: string, amount: number) => shippingThreshold > 0 && amount >= shippingThreshold ? 0 : Number(storeSettings.governorate_shipping_rates?.[city] ?? shippingCost)
   const money = (n: number) => currency === 'USD' ? `$${(n / 48).toFixed(2)}` : `${n.toLocaleString()} EGP`
-  const formattedThreshold = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(shippingThreshold)
-  const formattedRemaining = new Intl.NumberFormat(isArabic ? 'ar-EG' : 'en-EG', { maximumFractionDigits: 2 }).format(Math.max(0, shippingThreshold - subtotal))
-  const announcementItems = [
-    shippingThreshold > 0 ? subtotal <= 0
-      ? (isArabic ? `شحن مجاني للطلبات فوق ${formattedThreshold} جنيه` : `Free shipping on orders over ${formattedThreshold} EGP`)
-      : subtotal < shippingThreshold
-        ? (isArabic ? `أضيفي ${formattedRemaining} جنيهًا إضافيًا للشحن المجاني` : `Add ${formattedRemaining} EGP more for free shipping`)
-        : (isArabic ? 'تم تفعيل الشحن المجاني لطلبك' : 'You’ve unlocked free shipping')
-      : null,
-    isArabic ? 'ادفعي بأمان عند الاستلام أو عبر إنستاباي' : 'Pay securely on delivery or via InstaPay',
-    isArabic ? storeSettings.announcement_text_ar : storeSettings.announcement_text_en,
-    isArabic ? 'توصيل سريع لجميع المحافظات' : 'Fast delivery across all Egyptian governorates',
-  ].filter((item): item is string => Boolean(item))
+  const announcementItems = [isArabic
+    ? 'كل عام وأنتم بخير ٢٠٢٧ · تغليف هدايا مجاني للطلبات فوق ٢٠٠٠ ج.م'
+    : 'Happy New Year 2027 · Complimentary gift wrapping on orders over 2,000 EGP']
   const announcementGroup = (hidden = false) => <div className="announcement-marquee-group" aria-hidden={hidden || undefined}>{announcementItems.map((item, index) => <span className="announcement-marquee-item" key={`${hidden ? 'copy' : 'base'}-${index}`}>{item}<span className="announcement-marquee-dot" aria-hidden="true">•</span></span>)}</div>
   const flash = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
     const options = { duration: 2800 }

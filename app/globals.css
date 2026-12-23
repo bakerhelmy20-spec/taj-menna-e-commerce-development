@@ -1140,7 +1140,14 @@ html[dir='rtl'] .mobile-menu-accordion-content button,html[dir='rtl'] .mobile-me
   color: #f8f3ee;
 }
 .announcement-marquee{width:100%;overflow:hidden;display:flex;align-items:center}
-.announcement-marquee-track{display:flex;width:max-content;will-change:transform;animation:taj-marquee-ltr 30s linear infinite}
+.announcement-marquee-track{display:flex;width:max-content;will-change:transform;animation:taj-marquee-ltr 28s linear infinite}
+.announcement-marquee:hover .announcement-marquee-track,.announcement-marquee:focus-within .announcement-marquee-track{animation-play-state:paused}
+.hero .dark-button{position:relative;overflow:hidden}
+.hero .dark-button::after{position:absolute;inset:-30% -50%;background:linear-gradient(120deg,transparent 30%,rgba(255,244,224,.35) 50%,transparent 70%);content:"";transform:translateX(-100%);animation:taj-hero-shimmer 5.5s ease-in-out infinite;pointer-events:none}
+.collection,.story-hero,.lookbook{opacity:0;transform:translateY(12px);transition:opacity .65s ease,transform .65s ease}
+.collection.editorial-reveal--visible,.story-hero.editorial-reveal--visible,.lookbook.editorial-reveal--visible{opacity:1;transform:none}
+@keyframes taj-hero-shimmer{0%,65%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){.announcement-marquee-track{animation:none}.hero .dark-button::after{animation:none;display:none}.collection,.story-hero,.lookbook{opacity:1;transform:none;transition:none}}
 .announcement-marquee-group{display:flex;align-items:center;flex-shrink:0;min-width:max-content}
 .announcement-marquee-item{display:inline-flex;align-items:center;white-space:nowrap;padding-inline:20px;color:inherit;font-size:10px;font-weight:500;letter-spacing:.04em}
 .announcement-marquee-dot{margin-inline-start:20px;color:rgba(248,243,238,.48)}

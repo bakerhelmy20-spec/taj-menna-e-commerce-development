@@ -47,6 +47,8 @@
 .customer-order-status-cancelled,.customer-order-status-failed{background:#faeae7;color:#8a3028}
 .customer-order-bottom{margin-top:.9rem;padding-top:.8rem;border-top:1px solid var(--line)}
 .customer-order-bottom strong{color:var(--ink);font:500 1rem/1 Georgia,serif}
+.customer-order-reorder{display:inline-flex;align-items:center;gap:.3rem;padding:.4rem .6rem;border:1px solid var(--line);border-radius:.45rem;background:var(--paper);color:var(--rose);font:inherit;font-size:.68rem;white-space:nowrap}
+.customer-order-reorder svg{width:.85rem;height:.85rem}
 .customer-account-back{display:inline-flex;align-items:center;gap:.45rem;margin-top:1.5rem;color:var(--rose);font-size:.8rem;text-decoration:none}
 .customer-auth-password-heading{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
 .customer-auth-password-heading{margin-bottom:0}

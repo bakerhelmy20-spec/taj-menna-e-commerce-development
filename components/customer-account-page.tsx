@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
-import { ArrowRight, Camera, ChevronDown, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound } from 'lucide-react'
+import { ArrowRight, Camera, ChevronDown, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound, RotateCcw } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useCustomerAuthUser } from '@/lib/customer-auth'
 import { CustomerOrderDetailsDialog, type CustomerOrder } from '@/components/customer-order-details-dialog'
 import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 import { loadCustomerWishlistIds } from '@/lib/customer-wishlist'
+import { readGuestCartItems, writeGuestCartItems, type GuestCartItem } from '@/lib/customer-cart'
+import { toast } from 'sonner'
 import { getImageUrl } from '@/lib/image-url'
 import type { AuthChangeEvent } from '@supabase/supabase-js'
 
@@ -51,6 +53,39 @@ export function CustomerAccountPage() {
   const { user, isLoading: authLoading } = useCustomerAuthUser()
   const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null)
   const closeOrderDetails = useCallback(() => setSelectedOrder(null), [])
+  const reorder = useCallback(async (order: CustomerOrder) => {
+    if (!supabase) return
+    const { data: lines, error } = await supabase.from('order_items').select('product_id,quantity,selected_color,color').eq('order_id', order.id)
+    if (error || !lines?.length) {
+      toast.error('This order has no items available to reorder.')
+      return
+    }
+    const productIds = lines.map(line => line.product_id).filter(Boolean)
+    const { data: products } = await supabase.from('products').select('id,stock').in('id', productIds)
+    const stockById = new Map((products ?? []).map(product => [String(product.id), typeof product.stock === 'number' ? product.stock : null]))
+    const cart = readGuestCartItems()
+    let added = 0
+    for (const line of lines) {
+      const id = Number(line.product_id)
+      if (!Number.isFinite(id)) continue
+      const color = String(line.selected_color || line.color || '')
+      const stock = stockById.get(String(line.product_id))
+      const existing = cart.find(item => item.id === id && (item.selectedColor || '') === color)
+      const requested = (existing?.quantity ?? 0) + Math.max(1, Number(line.quantity) || 1)
+      const quantity = stock === null || stock === undefined ? requested : Math.min(requested, Math.max(0, stock))
+      if (quantity < 1) continue
+      if (existing) existing.quantity = quantity
+      else cart.push({ id, quantity, selectedColor: color } satisfies GuestCartItem)
+      added += 1
+    }
+    writeGuestCartItems(cart)
+    if (!added) {
+      toast.error('The items in this order are currently out of stock.')
+      return
+    }
+    toast.success('Items added to your cart.')
+    router.push('/')
+  }, [router])
   const [activeTab, setActiveTab] = useState<AccountTab>('orders')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { data: profile, mutate: mutateProfile } = useSWR<CustomerProfile | null>(user && supabase ? ['customer-profile', user.id] : null, async () => {
@@ -450,7 +485,7 @@ export function CustomerAccountPage() {
           {!ordersLoading && !orderError && (!orders || orders.length === 0) && <div className="customer-empty-orders"><Package aria-hidden="true" /><p>Your order history will appear here after checkout.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}
           {!!orders?.length && <ol className="customer-order-list">{orders.map(order => <li key={order.id} className="customer-order-item">
             <div className="customer-order-top"><div><div className="customer-order-number-row"><span className="customer-order-number">{order.order_number}</span><button className="customer-order-view" type="button" onClick={() => setSelectedOrder(order)} aria-label={`View details for order ${order.order_number}`}><Eye aria-hidden="true" /></button></div><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div><span className={`customer-order-status customer-order-status-${(order.status || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{statusLabel(order.status)}</span></div>
-            <div className="customer-order-bottom"><span>{order.payment_method || 'Cash on delivery'}</span><strong>{Number(order.total_amount).toLocaleString('en-EG')} EGP</strong></div>
+            <div className="customer-order-bottom"><span>{order.payment_method || 'Cash on delivery'}</span><strong>{Number(order.total_amount).toLocaleString('en-EG')} EGP</strong><button className="customer-order-reorder" type="button" onClick={() => void reorder(order)}><RotateCcw aria-hidden="true" /> Reorder / إعادة الطلب</button></div>
           </li>)}</ol>}
           </section>
         )}

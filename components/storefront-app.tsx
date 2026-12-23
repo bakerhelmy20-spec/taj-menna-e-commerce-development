@@ -1807,6 +1807,7 @@ function Checkout({ cart, subtotal, shippingFeeFor, money, customerUser, walletD
   useEffect(() => () => receiptUploadController.current?.abort(), [])
   useEffect(() => {
     if (!customerUser) return
+    if (!selectedAddressId) setSaveAddress(true)
     setDetails(current => ({
       ...current,
       name: current.name || customerProfile?.full_name || String(customerUser.user_metadata?.full_name ?? ''),

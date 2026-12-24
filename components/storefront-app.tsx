@@ -34,6 +34,7 @@ import { EGYPTIAN_GOVERNORATES } from '@/lib/egyptian-governorates'
 import { AdminLowStockCard, StockHistoryButton } from '@/components/admin-inventory-alerts'
 import { CUSTOMER_WISHLIST_STORAGE_KEY, loadCustomerWishlistIds, readGuestWishlistIds } from '@/lib/customer-wishlist'
 import previewStyles from './product-image-preview.module.css'
+// Staff sign-in uses the shared modal, including its guarded Passkey flow and layout.
 import { AdminLogin as StorefrontAdminLogin } from '@/components/storefront/admin-login-modal'
 import { AdminCustomersCard } from '@/components/storefront/admin-customers-card'
 import {

@@ -10,17 +10,11 @@ export function webAuthnAvailability(): string | null {
   return null
 }
 
-type AuthWithOptionalPasskeys = SupabaseClient['auth'] & Record<string, unknown>
-
 export async function passkeyAction(auth: SupabaseClient['auth'], action: 'signIn' | 'register') {
-  const api = auth as AuthWithOptionalPasskeys
-  const names = action === 'signIn'
-    ? ['signInWithPasskey', 'signInWithWebAuthn']
-    : ['registerPasskey', 'enrollPasskey', 'registerWebAuthn']
-  const methodName = names.find(name => typeof api[name] === 'function')
-  if (!methodName) {
-    return { data: null, error: new Error('Passkeys are not enabled in this Supabase Auth project/SDK. Enable Passkeys in Supabase Auth, then try again. / يجب تفعيل Passkeys في Supabase Auth أولاً.') }
+  void auth
+  void action
+  return {
+    data: null,
+    error: new Error('Passkeys are not yet available in this SDK release. Please sign in with email and password. / ميزة Passkeys غير متاحة بعد في إصدار SDK الحالي. يرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.'),
   }
-  const method = api[methodName] as () => Promise<{ data: unknown; error: Error | null }>
-  return method()
 }

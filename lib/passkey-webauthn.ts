@@ -40,7 +40,7 @@ export async function currentStaff(request: Request) {
 export async function registrationOptions(request: Request) {
   const { user, service } = await currentStaff(request); const { rpID } = webAuthnConfig(request)
   const { data: existing } = await service.from('staff_passkeys').select('credential_id,transports').eq('user_id', user.id)
-  const options = await generateRegistrationOptions({ rpName: RP_NAME, rpID, userID: user.id, userName: user.email ?? user.id, userDisplayName: user.user_metadata?.full_name || user.email || user.id, attestationType: 'none', excludeCredentials: (existing ?? []).map(row => ({ id: row.credential_id, transports: row.transports as AuthenticatorTransport[] })) })
+  const options = await generateRegistrationOptions({ rpName: RP_NAME, rpID, userID: new TextEncoder().encode(user.id), userName: user.email ?? user.id, userDisplayName: user.user_metadata?.full_name || user.email || user.id, attestationType: 'none', excludeCredentials: (existing ?? []).map(row => ({ id: row.credential_id, transports: row.transports as AuthenticatorTransport[] })) })
   const { error: deleteError } = await service.from('webauthn_challenges').delete().eq('user_id', user.id).eq('purpose', 'register')
   if (deleteError) throw new AdminApiError(500, 'Could not prepare Passkey challenge storage.')
   const { error } = await service.from('webauthn_challenges').insert({ user_id: user.id, challenge: options.challenge, purpose: 'register', expires_at: new Date(Date.now() + 5 * 60_000).toISOString() })

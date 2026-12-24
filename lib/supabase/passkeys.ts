@@ -13,7 +13,10 @@ export function webAuthnAvailability(): string | null {
 
 export async function passkeyAction(auth: SupabaseClient['auth'], action: 'signIn' | 'register', email?: string) {
   try {
-    const optionsResponse = await fetch(`/api/auth/passkey/${action === 'register' ? 'register-options' : 'login-options'}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(email ? { email } : {}) })
+    const { data: { session } } = await auth.getSession()
+    const headers: HeadersInit = { 'content-type': 'application/json' }
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
+    const optionsResponse = await fetch(`/api/auth/passkey/${action === 'register' ? 'register-options' : 'login-options'}`, { method: 'POST', headers, credentials: 'include', body: JSON.stringify(email ? { email } : {}) })
     const options = await optionsResponse.json() as Record<string, unknown>
     if (!optionsResponse.ok) throw new Error(typeof options.error === 'string' ? options.error : 'Passkey options could not be created.')
     const response = action === 'register' ? await startRegistration({ optionsJSON: options as never }) : await startAuthentication({ optionsJSON: options as never })

@@ -2447,3 +2447,16 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
 .settings-card-actions .passkey-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--cream);color:var(--ink);font-weight:600}
 .settings-card-actions .passkey-button:hover{border-color:var(--rose);color:var(--rose)}
 .settings-card-actions small{display:block;margin-top:9px;color:var(--muted);font-size:11px;line-height:1.5}
+
+/* Analytics dashboard polish */
+.analytics-panel{--analytics-espresso:var(--ink);--analytics-rose:var(--rose);--analytics-sage:var(--success);--analytics-gold:var(--gold)}
+.analytics-funnel{margin:18px 0;padding:18px;background:linear-gradient(135deg,var(--paper),var(--cream));border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 30px rgba(62,50,43,.06)}
+.analytics-section-kicker{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.analytics-funnel-track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.analytics-funnel-step{position:relative;display:grid;gap:4px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.analytics-funnel-step:not(:last-child)::after{content:'›';position:absolute;top:50%;right:-9px;z-index:1;color:var(--analytics-rose);font-size:20px;transform:translateY(-50%)}
+.analytics-funnel-step strong{color:var(--analytics-espresso);font-size:20px}.analytics-funnel-step span{overflow:hidden;color:var(--ink);font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.analytics-funnel-step small{color:var(--analytics-sage);font-size:10px;font-weight:700}
+.analytics-cycle-metrics{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;color:var(--muted);font-size:11px}.analytics-cycle-metrics strong{color:var(--analytics-espresso)}
+.analytics-location-list li{align-items:start}.analytics-location-list li>strong{min-width:0;overflow-wrap:anywhere}.analytics-location-list li>span:last-child{grid-column:2;color:var(--muted);font-size:10px;line-height:1.5}
+.chart-box{min-height:260px;height:clamp(260px,32vw,360px);overflow:visible}.chart-box.small{height:clamp(220px,26vw,300px);min-height:220px}.analytics-card .recharts-wrapper{overflow:visible}.analytics-card .recharts-text{fill:var(--muted)}.analytics-card .recharts-cartesian-axis-tick-value{font-size:11px}.analytics-card .recharts-tooltip-wrapper{z-index:3}.analytics-card .recharts-default-tooltip{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--paper)!important;box-shadow:0 10px 24px rgba(62,50,43,.12)}
+@media(max-width:760px){.analytics-funnel-track{grid-template-columns:1fr;gap:7px}.analytics-funnel-step:not(:last-child)::after{top:auto;right:50%;bottom:-13px;transform:translateX(50%) rotate(90deg)}.chart-box{height:280px}.chart-box.small{height:240px}.analytics-location-list li>span:last-child{grid-column:1/-1}}

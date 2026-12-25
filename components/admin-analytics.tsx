@@ -14,6 +14,7 @@ import {
   Cell,
   Line,
   LineChart,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -208,8 +209,11 @@ export function AdminAnalytics({
   }, [items]);
 
   const trendData = useMemo(() => {
-    const grouped = new Map<number, number>();
-    revenueOrders.forEach((order) => {
+    const grouped = new Map<
+      number,
+      { revenue: number; orders: number; cancelledReturned: number }
+    >();
+    orders.forEach((order) => {
       const date = new Date(
         `${cairoDateKey(new Date(order.createdAt))}T12:00:00Z`,
       );
@@ -217,7 +221,20 @@ export function AdminAnalytics({
         date.setUTCDate(date.getUTCDate() - date.getUTCDay());
       if (trend === "monthly") date.setUTCDate(1);
       const timestamp = date.getTime();
-      grouped.set(timestamp, (grouped.get(timestamp) ?? 0) + order.total);
+      const current = grouped.get(timestamp) ?? {
+        revenue: 0,
+        orders: 0,
+        cancelledReturned: 0,
+      };
+      current.orders += 1;
+      if (
+        ["cancelled", "canceled", "returned", "partially returned"].includes(
+          normalizeStatus(order.status),
+        )
+      )
+        current.cancelledReturned += 1;
+      if (revenueOrders.includes(order)) current.revenue += order.total;
+      grouped.set(timestamp, current);
     });
     return [...grouped.entries()]
       .sort(([first], [second]) => first - second)
@@ -231,9 +248,11 @@ export function AdminAnalytics({
               : { month: "short", day: "numeric" }),
           },
         ),
-        revenue: value,
+        revenue: value.revenue,
+        orders: value.orders,
+        cancelledReturned: value.cancelledReturned,
       }));
-  }, [revenueOrders, trend, isArabic]);
+  }, [orders, revenueOrders, trend, isArabic]);
 
   const topLocations = useMemo(() => {
     const counts = new Map<
@@ -483,9 +502,31 @@ export function AdminAnalytics({
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5ddd0" />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />
+                  <Legend
+                    formatter={(value) =>
+                      ({
+                        revenue: t.revenue,
+                        orders: t.orders,
+                        cancelledReturned: isArabic
+                          ? "مرتجع / ملغي"
+                          : "Cancelled & returned",
+                      })[String(value)] ?? value
+                    }
+                  />
                   <Tooltip
                     labelFormatter={(label) => `${t.trend}: ${label}`}
-                    formatter={(value) => [money(Number(value)), t.revenue]}
+                    formatter={(value, name) => [
+                      name === "revenue"
+                        ? money(Number(value))
+                        : `${value} ${t.orderCount}`,
+                      {
+                        revenue: t.revenue,
+                        orders: t.orders,
+                        cancelledReturned: isArabic
+                          ? "مرتجع / ملغي"
+                          : "Cancelled & returned",
+                      }[String(name)] ?? name,
+                    ]}
                   />
                   <Line
                     type="monotone"
@@ -493,6 +534,20 @@ export function AdminAnalytics({
                     stroke="#a98270"
                     strokeWidth={2.5}
                     dot={{ r: 3 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="orders"
+                    stroke="#b59a72"
+                    strokeWidth={2}
+                    dot={{ r: 2 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="cancelledReturned"
+                    stroke="#b87570"
+                    strokeWidth={2}
+                    dot={{ r: 2 }}
                   />
                 </LineChart>
               </ResponsiveContainer>

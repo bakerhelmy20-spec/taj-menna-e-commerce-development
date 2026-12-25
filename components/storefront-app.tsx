@@ -338,7 +338,7 @@ function isMissingProductColorsColumn(error: unknown) {
 export default function StorefrontApp({ initialAdminRoute }: { initialAdminRoute: boolean }) {
   const { isArabic, t, toggleLanguage } = useLanguage()
   useEffect(() => {
-    const sections = document.querySelectorAll<HTMLElement>('.collection, .story-hero, .lookbook')
+    const sections = document.querySelectorAll<HTMLElement>('.story-hero, .lookbook')
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       sections.forEach(section => section.classList.add('editorial-reveal--visible'))
       return

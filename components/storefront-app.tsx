@@ -2398,6 +2398,7 @@ function OrderDetails({ order, products, money, isArabic, onClose }: { order: Or
           <span>{isArabic ? 'تاج منه' : 'Taj Menna'}</span>
           <small>ORDER RECEIPT</small>
         </header>
+        <nav className="order-workflow-shortcuts" aria-label="Order workflow shortcuts"><a href="/admin?tab=Confirmations">Confirmation log</a><a href="/admin?tab=Fulfillment">Fulfillment / packing</a><a href="/admin?tab=Shipping%20%26%20Finance">Shipping waybill</a><a href="/admin?tab=Returns%20%26%20Exchanges">Return / exchange</a></nav>
         <section className="receipt-meta">
           <div><span>Order</span><strong id="order-details-title">{order.receiptNumber || order.id}</strong></div>
           <div><span>Date</span><strong>{order.date}</strong></div>

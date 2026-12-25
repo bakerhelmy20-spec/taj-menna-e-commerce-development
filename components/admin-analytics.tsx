@@ -14,7 +14,6 @@ import {
   Cell,
   Line,
   LineChart,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -209,11 +208,8 @@ export function AdminAnalytics({
   }, [items]);
 
   const trendData = useMemo(() => {
-    const grouped = new Map<
-      number,
-      { revenue: number; orders: number; cancelledReturned: number }
-    >();
-    orders.forEach((order) => {
+    const grouped = new Map<number, number>();
+    revenueOrders.forEach((order) => {
       const date = new Date(
         `${cairoDateKey(new Date(order.createdAt))}T12:00:00Z`,
       );
@@ -221,20 +217,7 @@ export function AdminAnalytics({
         date.setUTCDate(date.getUTCDate() - date.getUTCDay());
       if (trend === "monthly") date.setUTCDate(1);
       const timestamp = date.getTime();
-      const current = grouped.get(timestamp) ?? {
-        revenue: 0,
-        orders: 0,
-        cancelledReturned: 0,
-      };
-      current.orders += 1;
-      if (
-        ["cancelled", "canceled", "returned", "partially returned"].includes(
-          normalizeStatus(order.status),
-        )
-      )
-        current.cancelledReturned += 1;
-      if (revenueOrders.includes(order)) current.revenue += order.total;
-      grouped.set(timestamp, current);
+      grouped.set(timestamp, (grouped.get(timestamp) ?? 0) + order.total);
     });
     return [...grouped.entries()]
       .sort(([first], [second]) => first - second)
@@ -248,11 +231,9 @@ export function AdminAnalytics({
               : { month: "short", day: "numeric" }),
           },
         ),
-        revenue: value.revenue,
-        orders: value.orders,
-        cancelledReturned: value.cancelledReturned,
+        revenue: value,
       }));
-  }, [orders, revenueOrders, trend, isArabic]);
+  }, [revenueOrders, trend, isArabic]);
 
   const topLocations = useMemo(() => {
     const counts = new Map<
@@ -334,10 +315,6 @@ export function AdminAnalytics({
         orderCount: "طلب",
         unitsLabel: "قطعة",
         revenueLabel: "الإيرادات",
-        funnelCurrent: "المرحلة الحالية",
-        conversion: "نسبة الانتقال",
-        deliveredLabel: "تم التوصيل",
-        collectedLabel: "تم التحصيل",
       }
     : {
         title: "Analytics",
@@ -355,10 +332,6 @@ export function AdminAnalytics({
         orderCount: "orders",
         unitsLabel: "units",
         revenueLabel: "revenue",
-        funnelCurrent: "Current stage",
-        conversion: "conversion",
-        deliveredLabel: "delivered",
-        collectedLabel: "COD collected",
       };
   const statusLabel = (status: string) =>
     isArabic
@@ -375,16 +348,6 @@ export function AdminAnalytics({
           Returned: "مرتجع",
         }[status] ?? status)
       : status;
-  const funnelLabel = (stage: string) =>
-    isArabic
-      ? ({
-          Placed: "تم الطلب",
-          Confirmed: "تم التأكيد",
-          Shipped: "تم الشحن",
-          Delivered: "تم التوصيل",
-          "Returned / Cancelled": "مرتجع / ملغي",
-        }[stage] ?? stage)
-      : stage;
 
   return (
     <section className="analytics-panel" dir={isArabic ? "rtl" : "ltr"}>
@@ -437,10 +400,7 @@ export function AdminAnalytics({
         </div>
       </div>
 
-      <section
-        className="analytics-funnel"
-        aria-label={isArabic ? "مسار الطلب" : "Order funnel"}
-      >
+      <section className="analytics-funnel" aria-label="Order funnel">
         <div className="analytics-section-kicker">
           {isArabic ? "مسار الطلب" : "Order funnel"}
         </div>
@@ -448,10 +408,9 @@ export function AdminAnalytics({
           {funnel.map((stage, index) => (
             <div className="analytics-funnel-step" key={stage.stage}>
               <strong>{stage.count}</strong>
-              <span>{funnelLabel(stage.stage)}</span>
+              <span>{stage.stage}</span>
               <small>
-                {t.funnelCurrent}: {stage.count} ·{" "}
-                {index === 0 ? "100%" : `${stage.conversion}% ${t.conversion}`}
+                {index === 0 ? "100%" : `${stage.conversion}% conversion`}
               </small>
             </div>
           ))}
@@ -502,31 +461,9 @@ export function AdminAnalytics({
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5ddd0" />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />
-                  <Legend
-                    formatter={(value) =>
-                      ({
-                        revenue: t.revenue,
-                        orders: t.orders,
-                        cancelledReturned: isArabic
-                          ? "مرتجع / ملغي"
-                          : "Cancelled & returned",
-                      })[String(value)] ?? value
-                    }
-                  />
                   <Tooltip
                     labelFormatter={(label) => `${t.trend}: ${label}`}
-                    formatter={(value, name) => [
-                      name === "revenue"
-                        ? money(Number(value))
-                        : `${value} ${t.orderCount}`,
-                      {
-                        revenue: t.revenue,
-                        orders: t.orders,
-                        cancelledReturned: isArabic
-                          ? "مرتجع / ملغي"
-                          : "Cancelled & returned",
-                      }[String(name)] ?? name,
-                    ]}
+                    formatter={(value) => [money(Number(value)), t.revenue]}
                   />
                   <Line
                     type="monotone"
@@ -534,20 +471,6 @@ export function AdminAnalytics({
                     stroke="#a98270"
                     strokeWidth={2.5}
                     dot={{ r: 3 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="orders"
-                    stroke="#b59a72"
-                    strokeWidth={2}
-                    dot={{ r: 2 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="cancelledReturned"
-                    stroke="#b87570"
-                    strokeWidth={2}
-                    dot={{ r: 2 }}
                   />
                 </LineChart>
               </ResponsiveContainer>

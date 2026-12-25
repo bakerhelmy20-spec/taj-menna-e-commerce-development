@@ -57,13 +57,26 @@ const statuses = [
   "resolved",
   "closed",
 ];
-const statusLabels: Record<string, string> = {
-  all: "All",
-  open: "Open",
-  in_progress: "In Progress",
-  waiting_customer: "Waiting Customer",
-  resolved: "Resolved",
-  closed: "Closed",
+const statusLabels: Record<string, [string, string]> = {
+  all: ["All", "الكل"],
+  open: ["Open", "مفتوح"],
+  in_progress: ["In Progress", "قيد التنفيذ"],
+  waiting_customer: ["Waiting Customer", "بانتظار العميل"],
+  resolved: ["Resolved", "تم الحل"],
+  closed: ["Closed", "مغلق"],
+};
+const moduleLabels: Record<string, [string, string]> = {
+  orders: ["Orders", "الطلبات"],
+  confirmations: ["Confirmations", "التأكيدات"],
+  fulfillment: ["Fulfillment", "التجهيز"],
+  returns: ["Returns", "المرتجعات"],
+  supply: ["Supply", "التوريد"],
+  shipping_finance: ["Shipping & Finance", "الشحن والمالية"],
+  analytics: ["Analytics", "التحليلات"],
+  staff: ["Staff", "الموظفون"],
+  payroll: ["Payroll", "الرواتب"],
+  settings: ["Settings", "الإعدادات"],
+  support: ["Support", "الدعم"],
 };
 
 export function SupportAutomationManager({
@@ -197,15 +210,13 @@ export function SupportAutomationManager({
       );
       return;
     }
-    const result = await supabase
-      .from("support_tickets")
-      .insert({
-        id,
-        ticket_number: `TKT-${id.slice(0, 8).toUpperCase()}`,
-        ...draft,
-        order_id: resolvedOrderId,
-        created_by: null,
-      });
+    const result = await supabase.from("support_tickets").insert({
+      id,
+      ticket_number: `TKT-${id.slice(0, 8).toUpperCase()}`,
+      ...draft,
+      order_id: resolvedOrderId,
+      created_by: null,
+    });
     if (errorCheck(result.error)) return;
     if (result.error) toast.error(result.error.message);
     else {
@@ -223,15 +234,13 @@ export function SupportAutomationManager({
   };
   const addMessage = async () => {
     if (!selected || !message.trim()) return;
-    const result = await supabase
-      .from("ticket_messages")
-      .insert({
-        ticket_id: selected,
-        message: message.trim(),
-        sender_name: adminEmail || "Admin",
-        sender_email: null,
-        created_by: null,
-      });
+    const result = await supabase.from("ticket_messages").insert({
+      ticket_id: selected,
+      message: message.trim(),
+      sender_name: adminEmail || "Admin",
+      sender_email: null,
+      created_by: null,
+    });
     if (result.error) {
       if (!errorCheck(result.error)) toast.error(result.error.message);
       return;
@@ -257,15 +266,13 @@ export function SupportAutomationManager({
     await load();
   };
   const saveIntegration = async () => {
-    const result = await supabase
-      .from("store_integrations")
-      .upsert(
-        {
-          ...integration,
-          status: integration.sync_enabled ? "connected" : "paused",
-        },
-        { onConflict: "provider,display_name" },
-      );
+    const result = await supabase.from("store_integrations").upsert(
+      {
+        ...integration,
+        status: integration.sync_enabled ? "connected" : "paused",
+      },
+      { onConflict: "provider,display_name" },
+    );
     if (result.error) {
       if (!errorCheck(result.error)) toast.error(result.error.message);
       return;
@@ -347,10 +354,10 @@ export function SupportAutomationManager({
               value={draft.priority}
               onChange={(e) => setDraft({ ...draft, priority: e.target.value })}
             >
-              <option value="low">low</option>
-              <option value="normal">normal</option>
-              <option value="high">high</option>
-              <option value="urgent">urgent</option>
+              <option value="low">{text("Low", "منخفض")}</option>
+              <option value="normal">{text("Normal", "عادي")}</option>
+              <option value="high">{text("High", "مرتفع")}</option>
+              <option value="urgent">{text("Urgent", "عاجل")}</option>
             </select>
             <select
               value={draft.order_id}
@@ -375,7 +382,7 @@ export function SupportAutomationManager({
                 key={value}
                 onClick={() => setFilter(value)}
               >
-                {statusLabels[value]}
+                {text(...statusLabels[value])}
               </button>
             ))}
           </div>
@@ -386,7 +393,24 @@ export function SupportAutomationManager({
                   {item.ticket_number} · {item.subject}
                 </strong>
                 <span>
-                  {item.status} · {item.priority} · {item.assignee_email || "—"}{" "}
+                  {text(
+                    ...(statusLabels[item.status] ?? [
+                      item.status,
+                      item.status,
+                    ]),
+                  )}{" "}
+                  ·{" "}
+                  {text(
+                    item.priority,
+                    item.priority === "urgent"
+                      ? "عاجل"
+                      : item.priority === "high"
+                        ? "مرتفع"
+                        : item.priority === "normal"
+                          ? "عادي"
+                          : "منخفض",
+                  )}{" "}
+                  · <bdi dir="ltr">{item.assignee_email || "—"}</bdi>{" "}
                   <a
                     href={`https://wa.me/${item.customer_phone.replace(/\D/g, "")}`}
                     target="_blank"
@@ -587,9 +611,11 @@ export function SupportAutomationManager({
           <table>
             <thead>
               <tr>
-                <th>Role</th>
+                <th>{text("Role", "الدور")}</th>
                 {modules.map((module) => (
-                  <th key={module}>{module}</th>
+                  <th key={module}>
+                    {text(...(moduleLabels[module] ?? [module, module]))}
+                  </th>
                 ))}
               </tr>
             </thead>

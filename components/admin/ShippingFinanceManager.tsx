@@ -322,10 +322,14 @@ export function ShippingFinanceManager({
                   })
                 }
               >
-                <option value="pending">pending</option>
-                <option value="collected">collected</option>
-                <option value="settled">settled</option>
-                <option value="disputed">disputed</option>
+                <option value="pending">{text("Pending", "معلّق")}</option>
+                <option value="collected">{text("Collected", "مُحصّل")}</option>
+                <option value="settled">
+                  {text("Settled", "تمت التسوية")}
+                </option>
+                <option value="disputed">
+                  {text("Disputed", "متنازع عليه")}
+                </option>
               </select>
             </label>
             {draft.collection_status !== "pending" && (
@@ -361,7 +365,9 @@ export function ShippingFinanceManager({
           <div className="supply-list">
             {rows.map((row) => (
               <article key={row.id}>
-                <strong>{row.waybill_number}</strong>
+                <strong>
+                  <bdi dir="ltr">{row.waybill_number}</bdi>
+                </strong>
                 <span>
                   {row.carrier_name || text("No carrier", "بدون شركة")} ·{" "}
                   {money(Number(row.cod_amount))}
@@ -399,7 +405,9 @@ export function ShippingFinanceManager({
                 className={`cod-waybill-card ${["pending", "disputed"].includes(row.collection_status) ? "needs-reconciliation" : ""}`}
                 key={row.id}
               >
-                <strong>{row.waybill_number}</strong>
+                <strong>
+                  <bdi dir="ltr">{row.waybill_number}</bdi>
+                </strong>
                 <span>
                   {row.carrier_name || text("No carrier", "بدون شركة")} ·{" "}
                   {row.collection_status}
@@ -429,10 +437,16 @@ export function ShippingFinanceManager({
                     value={row.collection_status}
                     onChange={(event) => void update(row, event.target.value)}
                   >
-                    <option value="pending">pending</option>
-                    <option value="collected">collected</option>
-                    <option value="settled">settled</option>
-                    <option value="disputed">disputed</option>
+                    <option value="pending">{text("Pending", "معلّق")}</option>
+                    <option value="collected">
+                      {text("Collected", "مُحصّل")}
+                    </option>
+                    <option value="settled">
+                      {text("Settled", "تمت التسوية")}
+                    </option>
+                    <option value="disputed">
+                      {text("Disputed", "متنازع عليه")}
+                    </option>
                   </select>
                 </span>
               </article>

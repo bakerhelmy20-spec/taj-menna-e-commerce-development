@@ -298,11 +298,15 @@ export function OrderFulfillmentManager({
                 return (
                   <article key={o.id}>
                     <strong>
-                      {formatOrderNumber(o.receiptNumber || o.id)}
+                      <bdi dir="ltr">
+                        {formatOrderNumber(o.receiptNumber || o.id)}
+                      </bdi>
                     </strong>
                     <small>
-                      {o.customer} ·{" "}
-                      {o.assignedToEmail || x("Unassigned", "غير مسند")}
+                      <span>{o.customer}</span> ·{" "}
+                      <bdi dir="ltr">
+                        {o.assignedToEmail || x("Unassigned", "غير مسند")}
+                      </bdi>
                     </small>
                     <select
                       value={o.assignedToEmail || ""}

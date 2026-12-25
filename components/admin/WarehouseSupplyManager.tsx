@@ -603,7 +603,10 @@ export function WarehouseSupplyManager({
             {warehouses.map((item) => (
               <article key={item.id}>
                 <strong>
-                  {item.name} <small>({item.code})</small>
+                  {item.name}{" "}
+                  <small>
+                    <bdi dir="ltr">({item.code})</bdi>
+                  </small>
                 </strong>
                 <span>
                   {item.location || text("No location", "بدون موقع")}

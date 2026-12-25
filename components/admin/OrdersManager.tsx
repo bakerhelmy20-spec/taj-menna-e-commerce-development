@@ -51,6 +51,7 @@ export function OrdersManager({
   isArabic,
   emptyMessage,
 }: OrdersManagerProps) {
+  const text = (en: string, ar: string) => (isArabic ? ar : en);
   const [courierFilter, setCourierFilter] = useState("all");
   const activeCouriers = useMemo(
     () => couriers.filter((courier) => courier.is_active === true),
@@ -98,18 +99,18 @@ export function OrdersManager({
         <table>
           <thead>
             <tr>
-              <th>Order ID</th>
-              <th>Customer</th>
-              <th>Original price</th>
-              <th>Shipping</th>
-              <th>Discount</th>
-              <th>Coupon</th>
-              <th>Net total</th>
-              <th>Date</th>
-              <th>Status</th>
-              <th>Courier</th>
-              <th>Location</th>
-              <th>Actions</th>
+              <th>{text("Order ID", "رقم الطلب")}</th>
+              <th>{text("Customer", "العميل")}</th>
+              <th>{text("Original price", "السعر الأصلي")}</th>
+              <th>{text("Shipping", "الشحن")}</th>
+              <th>{text("Discount", "الخصم")}</th>
+              <th>{text("Coupon", "الكوبون")}</th>
+              <th>{text("Net total", "الإجمالي الصافي")}</th>
+              <th>{text("Date", "التاريخ")}</th>
+              <th>{text("Status", "الحالة")}</th>
+              <th>{text("Courier", "المندوب")}</th>
+              <th>{text("Location", "الموقع")}</th>
+              <th>{text("Actions", "الإجراءات")}</th>
             </tr>
           </thead>
           <tbody>
@@ -121,14 +122,17 @@ export function OrdersManager({
                   role="status"
                   dir={emptyMessage ? "rtl" : undefined}
                 >
-                  {emptyMessage ?? "No orders found"}
+                  {emptyMessage ??
+                    text("No orders found", "لم يتم العثور على طلبات")}
                 </td>
               </tr>
             ) : (
               filteredOrders.map((order) => (
                 <tr key={order.id}>
                   <td>
-                    <strong>{order.receiptNumber || order.id}</strong>
+                    <strong>
+                      <bdi dir="ltr">{order.receiptNumber || order.id}</bdi>
+                    </strong>
                   </td>
                   <td>
                     <strong>{order.customer}</strong>
@@ -150,14 +154,18 @@ export function OrdersManager({
                     )}
                   </td>
                   <td>
-                    {order.shippingFee ? money(order.shippingFee) : "Free"}
+                    {order.shippingFee
+                      ? money(order.shippingFee)
+                      : text("Free", "مجاني")}
                   </td>
                   <td className="discount-value">
                     {order.discountAmount
                       ? `-${money(order.discountAmount)}`
                       : "—"}
                   </td>
-                  <td>{order.couponCode || "—"}</td>
+                  <td>
+                    <bdi dir="ltr">{order.couponCode || "—"}</bdi>
+                  </td>
                   <td>
                     <strong>{money(order.total)}</strong>
                     {(order.returnedAmount ?? 0) > 0 && (
@@ -227,7 +235,7 @@ export function OrdersManager({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Open in Google Maps
+                        {text("Open in Google Maps", "فتح في خرائط Google")}
                       </a>
                     ) : (
                       "—"

@@ -207,7 +207,8 @@ export function ReturnsExchangeManager({
               .filter((item) => item.status !== "Cancelled")
               .map((item) => (
                 <option key={item.id} value={item.id}>
-                  #{item.receiptNumber || item.id} · {item.customer}
+                  <bdi dir="ltr">#{item.receiptNumber || item.id}</bdi> ·{" "}
+                  {item.customer}
                 </option>
               ))}
           </select>
@@ -228,9 +229,11 @@ export function ReturnsExchangeManager({
             value={refundMethod}
             onChange={(event) => setRefundMethod(event.target.value)}
           >
-            <option>Cash</option>
-            <option>Bank transfer</option>
-            <option>Wallet</option>
+            <option value="Cash">{text("Cash", "نقدي")}</option>
+            <option value="Bank transfer">
+              {text("Bank transfer", "تحويل بنكي")}
+            </option>
+            <option value="Wallet">{text("Wallet", "محفظة إلكترونية")}</option>
           </select>
         </label>
         <label>
@@ -294,7 +297,11 @@ export function ReturnsExchangeManager({
           <div className="returns-history-list">
             {history.map((item) => (
               <article key={item.id}>
-                <strong>{item.return_number || item.id.slice(0, 8)}</strong>
+                <strong>
+                  <bdi dir="ltr">
+                    {item.return_number || item.id.slice(0, 8)}
+                  </bdi>
+                </strong>
                 <span>{item.status || "requested"}</span>
                 <small>
                   {item.refund_method || "—"} ·{" "}

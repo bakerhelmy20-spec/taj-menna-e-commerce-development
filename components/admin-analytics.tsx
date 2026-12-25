@@ -29,6 +29,11 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   const revenue = revenueOrders.reduce((sum, order) => sum + order.total, 0)
   const aov = revenueOrders.length ? Math.round(revenue / revenueOrders.length) : 0
   const itemsSold = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0)
+  const funnel = useMemo(() => {
+    const stages = ['Placed', 'Confirmed', 'Shipped', 'Delivered', 'Returned / Cancelled']
+    const matches = (stage: string, status: string) => stage === 'Placed' ? true : stage === 'Returned / Cancelled' ? ['returned', 'partially returned', 'cancelled'].includes(status) : status.includes(stage.toLowerCase()) || (stage === 'Confirmed' && ['processing', 'paid', 'completed'].includes(status))
+    return stages.map((stage, index) => { const count = orders.filter(order => matches(stage, normalizeStatus(order.status))).length; const previous = index === 0 ? count : orders.filter(order => matches(stages[index - 1], normalizeStatus(order.status))).length; return { stage, count, conversion: previous ? Math.round(count / previous * 100) : 0 } })
+  }, [orders])
 
   const statusData = useMemo(() => {
     const counts = new Map<string, number>()
@@ -68,17 +73,17 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
   }, [revenueOrders, trend, isArabic])
 
   const topLocations = useMemo(() => {
-    const counts = new Map<string, number>()
+    const counts = new Map<string, { count: number; revenue: number; delivered: number; collected: number }>()
     orders.filter(order => !['cancelled', 'canceled'].includes(normalizeStatus(order.status))).forEach(order => {
       const governorate = order.governorate?.trim() || ''
       const city = order.city?.trim() || ''
       const location = governorate && city && governorate.toLowerCase() === city.toLowerCase()
         ? governorate
         : [governorate, city].filter(Boolean).join(' · ') || (isArabic ? 'غير محدد' : 'Unspecified')
-      counts.set(location, (counts.get(location) ?? 0) + 1)
+      const current = counts.get(location) ?? { count: 0, revenue: 0, delivered: 0, collected: 0 }; current.count += 1; current.revenue += order.total; if (normalizeStatus(order.status) === 'delivered') current.delivered += 1; if (['delivered', 'completed', 'paid'].includes(normalizeStatus(order.status))) current.collected += order.total; counts.set(location, current)
     })
     return [...counts.entries()]
-      .map(([location, count]) => ({ location, count }))
+      .map(([location, value]) => ({ location, ...value }))
       .sort((a, b) => b.count - a.count || a.location.localeCompare(b.location))
       .slice(0, 5)
   }, [orders, isArabic])
@@ -103,6 +108,8 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
         <div><TrendingUp size={18}/><span>{t.aov}</span><strong>{money(aov)}</strong></div>
         <div><Package size={18}/><span>{t.itemsSold}</span><strong>{itemsSold}</strong></div>
       </div>
+
+      <section className="analytics-funnel" aria-label="Order funnel"><div className="analytics-section-kicker">{isArabic ? 'مسار الطلب' : 'Order funnel'}</div><div className="analytics-funnel-track">{funnel.map((stage, index) => <div className="analytics-funnel-step" key={stage.stage}><strong>{stage.count}</strong><span>{stage.stage}</span><small>{index === 0 ? '100%' : `${stage.conversion}% conversion`}</small></div>)}</div></section>
 
       <div className="analytics-grid">
         <div className="analytics-card analytics-wide">
@@ -172,7 +179,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
                   <span className="analytics-product-rank">{index + 1}</span>
                   <div className="analytics-product-copy">
                     <strong>{product.product}</strong>
-                    <span>{product.quantity} {t.unitsLabel} · {money(product.revenue)} {t.revenueLabel}</span>
+                    <span>{product.quantity} {t.unitsLabel} · {money(product.revenue)} {t.revenueLabel} · {revenue ? Math.round(product.revenue / revenue * 100) : 0}% of revenue</span>
                   </div>
                 </li>
               ))}
@@ -187,7 +194,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
               <li key={item.location}>
                 <span className="analytics-product-rank">{index + 1}</span>
                 <strong>{item.location}</strong>
-                  <span>{item.count} {isArabic ? t.orderCount : item.count === 1 ? 'order' : 'orders'}</span>
+                  <span>{item.count} {isArabic ? t.orderCount : item.count === 1 ? 'order' : 'orders'} · {Math.round(item.delivered / Math.max(1, item.count) * 100)}% delivered · {Math.round(item.collected / Math.max(1, item.revenue) * 100)}% COD collected</span>
               </li>
             ))}
           </ol> : <div className="chart-box small"><p className="chart-empty">{t.noData}</p></div>}

@@ -324,6 +324,7 @@ export function AdminTargets({
   money: (amount: number) => string;
   onNavigate: (tab: string) => void;
 }) {
+  const text = (en: string, ar: string) => (isArabic ? ar : en);
   const [target, setTarget] = useState<TargetRow | null>(null);
   const [snapshot, setSnapshot] = useState<AdvisorSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1211,8 +1212,10 @@ export function AdminTargets({
       <section className="target-setup-card">
         <div className="growth-heading">
           <div>
-            <span className="eyebrow">GROWTH / SALES ADVISOR</span>
-            <h2>Set a sales target</h2>
+            <span className="eyebrow">
+              {text("GROWTH / SALES ADVISOR", "النمو / مستشار المبيعات")}
+            </span>
+            <h2>{text("Set a sales target", "تحديد هدف مبيعات")}</h2>
             <p>
               Track revenue pace against valid orders and get recommendations
               grounded in store activity.
@@ -1260,9 +1263,11 @@ export function AdminTargets({
               value={period}
               onChange={(event) => setPeriod(event.target.value as PeriodType)}
             >
-              <option value="weekly">This Week</option>
-              <option value="monthly">This Month</option>
-              <option value="custom">Custom Dates</option>
+              <option value="weekly">{text("This Week", "هذا الأسبوع")}</option>
+              <option value="monthly">{text("This Month", "هذا الشهر")}</option>
+              <option value="custom">
+                {text("Custom Dates", "تواريخ مخصصة")}
+              </option>
             </select>
           </label>
           {period === "custom" && (

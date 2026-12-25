@@ -395,17 +395,35 @@ export function ShippingFinanceManager({
           </div>
           <div className="supply-list">
             {rows.map((row) => (
-              <article key={row.id}>
+              <article
+                className={`cod-waybill-card ${["pending", "disputed"].includes(row.collection_status) ? "needs-reconciliation" : ""}`}
+                key={row.id}
+              >
                 <strong>{row.waybill_number}</strong>
                 <span>
                   {row.carrier_name || text("No carrier", "بدون شركة")} ·{" "}
-                  {row.collection_status} ·{" "}
-                  {money(
-                    Number(
-                      row.collection_status === "pending"
-                        ? row.cod_amount
-                        : row.collected_amount || row.cod_amount,
-                    ),
+                  {row.collection_status}
+                  <small className="cod-reconciliation">
+                    {text("COD", "المطلوب")}: {money(Number(row.cod_amount))} ·{" "}
+                    {text("Collected", "المحصّل")}:{" "}
+                    {money(Number(row.collected_amount || 0))} ·{" "}
+                    {text("Variance", "الفارق")}:{" "}
+                    {money(
+                      Number(row.cod_amount) -
+                        Number(row.collected_amount || 0),
+                    )}
+                  </small>
+                  {["pending", "disputed"].includes(row.collection_status) && (
+                    <b className="cod-reconciliation-alert">
+                      {text(
+                        row.collection_status === "disputed"
+                          ? "Disputed collection"
+                          : "Collection pending",
+                        row.collection_status === "disputed"
+                          ? "تحصيل متنازع عليه"
+                          : "التحصيل معلّق",
+                      )}
+                    </b>
                   )}
                   <select
                     value={row.collection_status}

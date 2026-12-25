@@ -2033,6 +2033,35 @@ export function AdminTargets({
                   </strong>
                 </div>
               </div>
+              <div
+                className="target-finance-strip"
+                aria-label="Target finance reconciliation"
+              >
+                <div>
+                  <span>Estimated COGS</span>
+                  <strong>
+                    {estimatedCost == null ? "—" : money(estimatedCost)}
+                  </strong>
+                </div>
+                <div>
+                  <span>Shipping cost</span>
+                  <strong>
+                    {snapshot ? money(snapshot.revenue.shippingCost) : "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Discounts</span>
+                  <strong>
+                    {auditOrders ? money(auditOrders.discountsApplied) : "—"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Net profit</span>
+                  <strong>
+                    {estimatedProfit == null ? "—" : money(estimatedProfit)}
+                  </strong>
+                </div>
+              </div>
             </section>
             <section
               className="target-simulator"

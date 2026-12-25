@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, Plus, Save, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 
-type Product = { id: number; name: string; stock: number };
+type Product = { id: number; name: string; stock: number; price?: number };
 type Warehouse = {
   id: string;
   name: string;
@@ -103,6 +103,31 @@ export function WarehouseSupplyManager({
     unit_cost: "0",
   });
   const text = (en: string, ar: string) => (isArabic ? ar : en);
+  const stockSummary = useMemo(() => {
+    const retailStockValue = products.reduce(
+      (sum, product) =>
+        sum +
+        Math.max(0, Number(product.stock) || 0) *
+          Math.max(0, Number(product.price) || 0),
+      0,
+    );
+    const inTransitValue = purchaseOrders
+      .filter(
+        (order) =>
+          !["received", "cancelled", "canceled"].includes(
+            order.status.toLowerCase(),
+          ),
+      )
+      .reduce(
+        (sum, order) => sum + Math.max(0, Number(order.total_amount) || 0),
+        0,
+      );
+    const low = products.filter(
+      (product) => Number(product.stock) > 0 && Number(product.stock) <= 5,
+    ).length;
+    const out = products.filter((product) => Number(product.stock) <= 0).length;
+    return { retailStockValue, inTransitValue, alerts: low + out, low, out };
+  }, [products, purchaseOrders]);
   const migrationError = (
     error: { code?: string; message?: string } | null,
     name: string,
@@ -190,26 +215,22 @@ export function WarehouseSupplyManager({
   const addWarehouse = () =>
     void run(
       () =>
-        supabase
-          .from("warehouses")
-          .insert({
-            ...warehouseForm,
-            name: warehouseForm.name.trim(),
-            code: warehouseForm.code.trim().toUpperCase(),
-          }),
+        supabase.from("warehouses").insert({
+          ...warehouseForm,
+          name: warehouseForm.name.trim(),
+          code: warehouseForm.code.trim().toUpperCase(),
+        }),
       "warehouses",
       text("Warehouse created.", "تم إنشاء المخزن."),
     );
   const addSupplier = () =>
     void run(
       () =>
-        supabase
-          .from("suppliers")
-          .insert({
-            ...supplierForm,
-            opening_balance: Number(supplierForm.opening_balance) || 0,
-            balance_due: Number(supplierForm.opening_balance) || 0,
-          }),
+        supabase.from("suppliers").insert({
+          ...supplierForm,
+          opening_balance: Number(supplierForm.opening_balance) || 0,
+          balance_due: Number(supplierForm.opening_balance) || 0,
+        }),
       "suppliers",
       text("Supplier added.", "تمت إضافة المورد."),
     );
@@ -217,14 +238,12 @@ export function WarehouseSupplyManager({
     void run(
       async () => {
         const amount = Number(payment.amount) || 0;
-        const inserted = await supabase
-          .from("supplier_payments")
-          .insert({
-            supplier_id: payment.supplier_id,
-            amount,
-            notes: payment.notes,
-            created_by: adminEmail,
-          });
+        const inserted = await supabase.from("supplier_payments").insert({
+          supplier_id: payment.supplier_id,
+          amount,
+          notes: payment.notes,
+          created_by: adminEmail,
+        });
         if (inserted.error) return inserted;
         const supplier = suppliers.find(
           (item) => item.id === payment.supplier_id,
@@ -246,15 +265,13 @@ export function WarehouseSupplyManager({
     void run(
       async () => {
         const qty = Number(transfer.quantity) || 0;
-        const inserted = await supabase
-          .from("stock_transfers")
-          .insert({
-            from_warehouse_id: transfer.from,
-            to_warehouse_id: transfer.to,
-            product_id: Number(transfer.product_id),
-            quantity: qty,
-            notes: transfer.notes,
-          });
+        const inserted = await supabase.from("stock_transfers").insert({
+          from_warehouse_id: transfer.from,
+          to_warehouse_id: transfer.to,
+          product_id: Number(transfer.product_id),
+          quantity: qty,
+          notes: transfer.notes,
+        });
         if (inserted.error) return inserted;
         const source = await supabase
           .from("warehouse_stock")
@@ -265,26 +282,22 @@ export function WarehouseSupplyManager({
         const sourceQty = Number(source.data?.quantity ?? 0);
         if (sourceQty < qty)
           return { error: { message: "Not enough warehouse stock." } };
-        await supabase
-          .from("warehouse_stock")
-          .upsert({
-            warehouse_id: transfer.from,
-            product_id: Number(transfer.product_id),
-            quantity: sourceQty - qty,
-          });
+        await supabase.from("warehouse_stock").upsert({
+          warehouse_id: transfer.from,
+          product_id: Number(transfer.product_id),
+          quantity: sourceQty - qty,
+        });
         const target = await supabase
           .from("warehouse_stock")
           .select("quantity")
           .eq("warehouse_id", transfer.to)
           .eq("product_id", Number(transfer.product_id))
           .maybeSingle();
-        return supabase
-          .from("warehouse_stock")
-          .upsert({
-            warehouse_id: transfer.to,
-            product_id: Number(transfer.product_id),
-            quantity: Number(target.data?.quantity ?? 0) + qty,
-          });
+        return supabase.from("warehouse_stock").upsert({
+          warehouse_id: transfer.to,
+          product_id: Number(transfer.product_id),
+          quantity: Number(target.data?.quantity ?? 0) + qty,
+        });
       },
       "stock_transfers",
       text("Stock transferred.", "تم تحويل المخزون."),
@@ -306,14 +319,12 @@ export function WarehouseSupplyManager({
           .single()
           .then(async (result) => {
             if (result.error) return result;
-            return supabase
-              .from("purchase_order_items")
-              .insert({
-                purchase_order_id: result.data.id,
-                product_id: Number(purchase.product_id),
-                quantity: Number(purchase.quantity),
-                unit_cost: Number(purchase.unit_cost),
-              });
+            return supabase.from("purchase_order_items").insert({
+              purchase_order_id: result.data.id,
+              product_id: Number(purchase.product_id),
+              quantity: Number(purchase.quantity),
+              unit_cost: Number(purchase.unit_cost),
+            });
           }),
       "purchase_orders",
       text("Purchase order created.", "تم إنشاء أمر الشراء."),
@@ -326,20 +337,18 @@ export function WarehouseSupplyManager({
           (row) => row.id === Number(adjustment.product_id),
         );
         const system = Number(product?.stock ?? 0);
-        return supabase
-          .from("inventory_adjustments")
-          .insert({
-            store_id: "default",
-            warehouse_id: adjustment.warehouse_id || null,
-            product_id: Number(adjustment.product_id),
-            counted_quantity: counted,
-            system_quantity: system,
-            delta_quantity: counted - system,
-            adjustment_type: adjustment.adjustment_type,
-            status: "pending",
-            reason: adjustment.reason,
-            approved_by_email: null,
-          });
+        return supabase.from("inventory_adjustments").insert({
+          store_id: "default",
+          warehouse_id: adjustment.warehouse_id || null,
+          product_id: Number(adjustment.product_id),
+          counted_quantity: counted,
+          system_quantity: system,
+          delta_quantity: counted - system,
+          adjustment_type: adjustment.adjustment_type,
+          status: "pending",
+          reason: adjustment.reason,
+          approved_by_email: null,
+        });
       },
       "inventory_adjustments",
       text("Adjustment submitted for approval.", "تم إرسال الضبط للمراجعة."),
@@ -360,24 +369,20 @@ export function WarehouseSupplyManager({
           .eq("id", item.product_id);
         if (updated.error) return updated;
         if (item.warehouse_id)
-          await supabase
-            .from("warehouse_stock")
-            .upsert({
-              warehouse_id: item.warehouse_id,
-              product_id: item.product_id,
-              quantity: item.counted_quantity,
-            });
-        await supabase
-          .from("inventory_logs")
-          .insert({
+          await supabase.from("warehouse_stock").upsert({
+            warehouse_id: item.warehouse_id,
             product_id: item.product_id,
-            change_amount: difference,
-            stock_before: product?.stock ?? 0,
-            stock_after: item.counted_quantity,
-            reason: `Adjustment: ${item.adjustment_type}`,
-            actor_email: adminEmail,
-            notes: item.reason,
+            quantity: item.counted_quantity,
           });
+        await supabase.from("inventory_logs").insert({
+          product_id: item.product_id,
+          change_amount: difference,
+          stock_before: product?.stock ?? 0,
+          stock_after: item.counted_quantity,
+          reason: `Adjustment: ${item.adjustment_type}`,
+          actor_email: adminEmail,
+          notes: item.reason,
+        });
         return supabase
           .from("inventory_adjustments")
           .update({ status, reviewed_at: new Date().toISOString() })
@@ -426,18 +431,16 @@ export function WarehouseSupplyManager({
               });
             if (warehouseUpdate.error) return warehouseUpdate;
           }
-          const logged = await supabase
-            .from("inventory_logs")
-            .insert({
-              product_id: item.product_id,
-              product_title: product?.name || "",
-              change_amount: Number(item.quantity),
-              stock_before: before,
-              stock_after: after,
-              reason: "purchase_order_receipt",
-              actor_email: adminEmail || null,
-              notes: po.po_number,
-            });
+          const logged = await supabase.from("inventory_logs").insert({
+            product_id: item.product_id,
+            product_title: product?.name || "",
+            change_amount: Number(item.quantity),
+            stock_before: before,
+            stock_after: after,
+            reason: "purchase_order_receipt",
+            actor_email: adminEmail || null,
+            notes: po.po_number,
+          });
           if (logged.error) return logged;
         }
         const supplier = suppliers.find((row) => row.id === po.supplier_id);
@@ -499,6 +502,50 @@ export function WarehouseSupplyManager({
           </h2>
         </div>
       </div>
+      <div
+        className="supply-summary-strip"
+        aria-label={text(
+          "Inventory and supply summary",
+          "ملخص المخزون والتوريد",
+        )}
+      >
+        <div>
+          <span>{text("Warehouses", "المخازن")}</span>
+          <strong>{warehouses.length}</strong>
+          <small>{text("locations", "مواقع")}</small>
+        </div>
+        <div>
+          <span>{text("Retail stock value", "قيمة مخزون التجزئة")}</span>
+          <strong>{money(stockSummary.retailStockValue)}</strong>
+          <small>{text("based on catalog prices", "حسب أسعار الكتالوج")}</small>
+        </div>
+        <div>
+          <span>
+            {text("In-transit PO value", "قيمة أوامر الشراء قيد النقل")}
+          </span>
+          <strong>{money(stockSummary.inTransitValue)}</strong>
+          <small>
+            {text(
+              "purchase orders / transfers",
+              "أوامر شراء وتحويلات متعددة المخازن",
+            )}
+          </small>
+        </div>
+        <div className={stockSummary.alerts ? "has-alerts" : ""}>
+          <span>{text("Low / out alerts", "تنبيهات منخفض / نافد")}</span>
+          <strong>{stockSummary.alerts}</strong>
+          <small>
+            {stockSummary.low} {text("low", "منخفض")} · {stockSummary.out}{" "}
+            {text("out", "نافد")}
+          </small>
+        </div>
+      </div>
+      <p className="supply-scope-note">
+        {text(
+          "Product edits change catalog stock. Transfers and purchase orders track stock moving between warehouses or arriving from suppliers.",
+          "تعديلات المنتج تغيّر مخزون الكتالوج، بينما التحويلات وأوامر الشراء تتبع حركة المخزون بين المخازن أو وصوله من الموردين.",
+        )}
+      </p>
       <div className="supply-tabs">
         {tabs.map((item) => (
           <button

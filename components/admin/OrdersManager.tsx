@@ -237,7 +237,12 @@ export function OrdersManager({
                     <button
                       className="row-action"
                       onClick={() => onSelect(order)}
-                      aria-label={`View ${order.id}`}
+                      aria-label={`${isArabic ? "فتح تفاصيل الطلب ومسار العمل" : "Open order details and workflow shortcuts"} ${order.id}`}
+                      title={
+                        isArabic
+                          ? "فتح تفاصيل الطلب ومسار العمل"
+                          : "Open order details and workflow shortcuts"
+                      }
                     >
                       <Eye size={16} />
                     </button>

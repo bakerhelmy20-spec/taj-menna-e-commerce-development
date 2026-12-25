@@ -4,6 +4,7 @@ import { Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { resolveOrderUuid } from "@/lib/order-id";
+import { useEffect } from "react";
 type Order = {
   id: string;
   customer: string;
@@ -19,6 +20,14 @@ type Props = {
   isArabic: boolean;
   onStatusChange: (id: string, status: string) => void;
 };
+type ReturnHistoryItem = {
+  id: string;
+  return_number: string | null;
+  refund_amount: number | null;
+  refund_method: string | null;
+  status: string | null;
+  created_at: string | null;
+};
 export function ReturnsExchangeManager({
   orders,
   money,
@@ -31,7 +40,16 @@ export function ReturnsExchangeManager({
   const [restock, setRestock] = useState(true);
   const [refundMethod, setRefundMethod] = useState("Cash");
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<ReturnHistoryItem[]>([]);
   const text = (en: string, ar: string) => (isArabic ? ar : en);
+  useEffect(() => {
+    void supabase
+      .from("order_returns")
+      .select("id,return_number,refund_amount,refund_method,status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(6)
+      .then(({ data }) => setHistory((data ?? []) as ReturnHistoryItem[]));
+  }, []);
   const order = orders.find((item) => item.id === orderId);
   const selected = useMemo(
     () => Object.entries(quantities).filter(([, quantity]) => quantity > 0),
@@ -68,18 +86,16 @@ export function ReturnsExchangeManager({
       return;
     }
     const id = crypto.randomUUID();
-    const header = await supabase
-      .from("order_returns")
-      .insert({
-        id,
-        order_id: dbOrderId,
-        return_number: `RET-${id.slice(0, 8).toUpperCase()}`,
-        refund_amount: mode === "return" ? amount : 0,
-        refund_method: refundMethod,
-        restock_items: restock,
-        notes: mode === "exchange" ? "Product exchange" : "",
-        status: "requested",
-      });
+    const header = await supabase.from("order_returns").insert({
+      id,
+      order_id: dbOrderId,
+      return_number: `RET-${id.slice(0, 8).toUpperCase()}`,
+      refund_amount: mode === "return" ? amount : 0,
+      refund_method: refundMethod,
+      restock_items: restock,
+      notes: mode === "exchange" ? "Product exchange" : "",
+      status: "requested",
+    });
     if (header.error) {
       toast.error(header.error.message);
       setBusy(false);
@@ -136,6 +152,12 @@ export function ReturnsExchangeManager({
       text("Return/exchange recorded.", "تم تسجيل المرتجع أو الاستبدال."),
     );
     setQuantities({});
+    const latest = await supabase
+      .from("order_returns")
+      .select("id,return_number,refund_amount,refund_method,status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(6);
+    if (!latest.error) setHistory((latest.data ?? []) as ReturnHistoryItem[]);
     setBusy(false);
   };
   return (
@@ -146,6 +168,30 @@ export function ReturnsExchangeManager({
           <h2>{text("Returns & Exchanges", "المرتجعات والاستبدال")}</h2>
         </div>
       </div>
+      <ol
+        className="returns-step-guide"
+        aria-label={text("Return workflow", "خطوات المرتجع")}
+      >
+        {[
+          "Select order",
+          "Mode & refund method",
+          "Restock toggle",
+          "Quantities",
+        ].map((step, index) => (
+          <li key={step}>
+            <span>{index + 1}</span>
+            {text(
+              step,
+              [
+                "اختيار الطلب",
+                "النوع وطريقة الاسترداد",
+                "إعادة التخزين",
+                "الكميات",
+              ][index],
+            )}
+          </li>
+        ))}
+      </ol>
       <div className="supply-form">
         <label>
           {text("Order", "الطلب")}
@@ -236,6 +282,33 @@ export function ReturnsExchangeManager({
           </button>
         </>
       )}
+      <section
+        className="returns-history"
+        aria-label={text("Recent returns history", "سجل المرتجعات الأخير")}
+      >
+        <div className="returns-history-heading">
+          <h3>{text("Recent returns", "المرتجعات الأخيرة")}</h3>
+          <span>{text("order_returns", "سجل الطلبات")}</span>
+        </div>
+        {history.length ? (
+          <div className="returns-history-list">
+            {history.map((item) => (
+              <article key={item.id}>
+                <strong>{item.return_number || item.id.slice(0, 8)}</strong>
+                <span>{item.status || "requested"}</span>
+                <small>
+                  {item.refund_method || "—"} ·{" "}
+                  {money(Number(item.refund_amount || 0))}
+                </small>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="returns-history-empty">
+            {text("No returns recorded yet.", "لا توجد مرتجعات مسجلة بعد.")}
+          </p>
+        )}
+      </section>
     </section>
   );
 }

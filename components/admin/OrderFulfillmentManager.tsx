@@ -144,6 +144,12 @@ export function OrderFulfillmentManager({
           {x("Preparation / Packing", "التجهيز")}
         </button>
       </div>
+      <p className="fulfillment-flow-banner">
+        {x(
+          "Assign active orders to staff, check off every item in Packing, then mark them Ready / Shipped.",
+          "وزّع الطلبات النشطة على الموظفين، ثم راجع كل صنف في التجهيز وحددها جاهزة / مشحونة.",
+        )}
+      </p>
       {t === "assignment" ? (
         <div className="fulfillment-assignment">
           <button
@@ -241,11 +247,31 @@ export function OrderFulfillmentManager({
         </div>
       ) : (
         <div className="fulfillment-packing">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option>Processing</option>
-            <option>Pending</option>
-            <option>Shipped</option>
-          </select>
+          <div
+            className="fulfillment-filter-pills"
+            role="group"
+            aria-label={x("Order status filters", "تصفية حالة الطلبات")}
+          >
+            {["Unassigned", "Processing", "Pending", "Shipped"].map((value) => (
+              <button
+                type="button"
+                key={value}
+                className={filter === value ? "active" : ""}
+                onClick={() => setFilter(value)}
+              >
+                {x(
+                  value,
+                  value === "Unassigned"
+                    ? "غير مسندة"
+                    : value === "Processing"
+                      ? "قيد التجهيز"
+                      : value === "Pending"
+                        ? "قيد الانتظار"
+                        : "تم الشحن",
+                )}
+              </button>
+            ))}
+          </div>
           {isEmployee && (
             <label>
               <input
@@ -261,7 +287,12 @@ export function OrderFulfillmentManager({
           )}
           <div className="fulfillment-order-list">
             {visible
-              .filter((o) => o.status === filter)
+              .filter((o) =>
+                filter === "Unassigned"
+                  ? !o.assignedToEmail &&
+                    ["Processing", "Pending"].includes(o.status)
+                  : o.status === filter,
+              )
               .map((o) => {
                 const checks = packed[o.id] ?? o.items.map(() => false);
                 return (

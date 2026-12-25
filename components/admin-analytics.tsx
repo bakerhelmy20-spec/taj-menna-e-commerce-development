@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { CircleDollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string; city?: string | null; governorate?: string | null }
+type AnalyticsOrder = { orderNumber: string; total: number; status: string; createdAt: string; confirmedAt?: string | null; shippedAt?: string | null; deliveredAt?: string | null; city?: string | null; governorate?: string | null }
 type AnalyticsItem = { product: string; category: string; color?: string; quantity: number; revenue: number }
 export type AnalyticsData = { orders: AnalyticsOrder[]; items: AnalyticsItem[] }
 type Trend = 'daily' | 'weekly' | 'monthly'
@@ -34,6 +34,10 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
     const matches = (stage: string, status: string) => stage === 'Placed' ? true : stage === 'Returned / Cancelled' ? ['returned', 'partially returned', 'cancelled'].includes(status) : status.includes(stage.toLowerCase()) || (stage === 'Confirmed' && ['processing', 'paid', 'completed'].includes(status))
     return stages.map((stage, index) => { const count = orders.filter(order => matches(stage, normalizeStatus(order.status))).length; const previous = index === 0 ? count : orders.filter(order => matches(stages[index - 1], normalizeStatus(order.status))).length; return { stage, count, conversion: previous ? Math.round(count / previous * 100) : 0 } })
   }, [orders])
+  const cycleMetrics = useMemo(() => {
+    const averageHours = (key: 'confirmedAt' | 'shippedAt' | 'deliveredAt') => { const values = orders.map(order => { const end = order[key] ? new Date(order[key] as string).getTime() : 0; const start = new Date(order.createdAt).getTime(); return end > start ? (end - start) / 3600000 : 0 }).filter(Boolean); return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null }
+    return { fulfillment: averageHours('shippedAt'), delivery: averageHours('deliveredAt') }
+  }, [orders])
 
   const statusData = useMemo(() => {
     const counts = new Map<string, number>()
@@ -52,7 +56,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
       current.revenue += item.revenue
       map.set(item.product, current)
     })
-    return [...map.values()].sort((a, b) => b.quantity - a.quantity || a.product.localeCompare(b.product)).slice(0, 6)
+    return [...map.values()].sort((a, b) => b.revenue - a.revenue || b.quantity - a.quantity || a.product.localeCompare(b.product)).slice(0, 6)
   }, [items])
 
   const trendData = useMemo(() => {
@@ -109,7 +113,7 @@ export function AdminAnalytics({ data, money, isArabic }: { data: AnalyticsData;
         <div><Package size={18}/><span>{t.itemsSold}</span><strong>{itemsSold}</strong></div>
       </div>
 
-      <section className="analytics-funnel" aria-label="Order funnel"><div className="analytics-section-kicker">{isArabic ? 'مسار الطلب' : 'Order funnel'}</div><div className="analytics-funnel-track">{funnel.map((stage, index) => <div className="analytics-funnel-step" key={stage.stage}><strong>{stage.count}</strong><span>{stage.stage}</span><small>{index === 0 ? '100%' : `${stage.conversion}% conversion`}</small></div>)}</div></section>
+      <section className="analytics-funnel" aria-label="Order funnel"><div className="analytics-section-kicker">{isArabic ? 'مسار الطلب' : 'Order funnel'}</div><div className="analytics-funnel-track">{funnel.map((stage, index) => <div className="analytics-funnel-step" key={stage.stage}><strong>{stage.count}</strong><span>{stage.stage}</span><small>{index === 0 ? '100%' : `${stage.conversion}% conversion`}</small></div>)}</div><div className="analytics-cycle-metrics"><span>{isArabic ? 'متوسط التجهيز' : 'Avg fulfillment'} <strong>{cycleMetrics.fulfillment == null ? '—' : `${cycleMetrics.fulfillment}h`}</strong></span><span>{isArabic ? 'متوسط التوصيل' : 'Avg delivery'} <strong>{cycleMetrics.delivery == null ? '—' : `${cycleMetrics.delivery}h`}</strong></span></div></section>
 
       <div className="analytics-grid">
         <div className="analytics-card analytics-wide">

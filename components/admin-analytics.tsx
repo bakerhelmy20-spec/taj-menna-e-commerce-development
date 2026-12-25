@@ -315,6 +315,10 @@ export function AdminAnalytics({
         orderCount: "طلب",
         unitsLabel: "قطعة",
         revenueLabel: "الإيرادات",
+        funnelCurrent: "المرحلة الحالية",
+        conversion: "نسبة الانتقال",
+        deliveredLabel: "تم التوصيل",
+        collectedLabel: "تم التحصيل",
       }
     : {
         title: "Analytics",
@@ -332,6 +336,10 @@ export function AdminAnalytics({
         orderCount: "orders",
         unitsLabel: "units",
         revenueLabel: "revenue",
+        funnelCurrent: "Current stage",
+        conversion: "conversion",
+        deliveredLabel: "delivered",
+        collectedLabel: "COD collected",
       };
   const statusLabel = (status: string) =>
     isArabic
@@ -348,6 +356,16 @@ export function AdminAnalytics({
           Returned: "مرتجع",
         }[status] ?? status)
       : status;
+  const funnelLabel = (stage: string) =>
+    isArabic
+      ? ({
+          Placed: "تم الطلب",
+          Confirmed: "تم التأكيد",
+          Shipped: "تم الشحن",
+          Delivered: "تم التوصيل",
+          "Returned / Cancelled": "مرتجع / ملغي",
+        }[stage] ?? stage)
+      : stage;
 
   return (
     <section className="analytics-panel" dir={isArabic ? "rtl" : "ltr"}>
@@ -400,7 +418,10 @@ export function AdminAnalytics({
         </div>
       </div>
 
-      <section className="analytics-funnel" aria-label="Order funnel">
+      <section
+        className="analytics-funnel"
+        aria-label={isArabic ? "مسار الطلب" : "Order funnel"}
+      >
         <div className="analytics-section-kicker">
           {isArabic ? "مسار الطلب" : "Order funnel"}
         </div>
@@ -408,9 +429,10 @@ export function AdminAnalytics({
           {funnel.map((stage, index) => (
             <div className="analytics-funnel-step" key={stage.stage}>
               <strong>{stage.count}</strong>
-              <span>{stage.stage}</span>
+              <span>{funnelLabel(stage.stage)}</span>
               <small>
-                {index === 0 ? "100%" : `${stage.conversion}% conversion`}
+                {t.funnelCurrent}: {stage.count} ·{" "}
+                {index === 0 ? "100%" : `${stage.conversion}% ${t.conversion}`}
               </small>
             </div>
           ))}

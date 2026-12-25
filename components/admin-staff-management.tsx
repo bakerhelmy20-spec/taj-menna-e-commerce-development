@@ -514,6 +514,16 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     return calculateStaffPayroll(employee, monthKey, monthAttendance.filter(row => row.employee_id === employee.id), monthLeaves.filter(row => row.employee_id === employee.id), { ...adjustment, ...draft })
   }), [activeEmployees, adjustments, monthAttendance, monthKey, monthLeaves, payrollDrafts])
 
+  const staffOverview = useMemo(() => {
+    const today = localDateValue(new Date())
+    return {
+      active: activeEmployees.length,
+      presentToday: selectedDate === today ? attendance.filter(row => row.work_date === today && ['present', 'late'].includes(row.status)).length : 0,
+      pendingLeaves: leaves.filter(leave => leave.status === 'pending').length,
+      payroll: activeEmployees.reduce((total, employee) => total + numberValue(employee.monthly_salary), 0),
+    }
+  }, [activeEmployees, attendance, leaves, selectedDate])
+
   const updateEmployeeDraft = (key: keyof EmployeeDraft, value: string | boolean) => {
     setEmployeeDraft(current => ({ ...current, [key]: value }))
   }
@@ -892,6 +902,15 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
         <div className="staff-heading-mark" aria-hidden="true"><UsersRound size={23}/></div>
       </header>
 
+      <section className="staff-overview" aria-label={copy(isArabic, 'Staff overview', 'ملخص الموظفين')}>
+        {([
+          ['active', copy(isArabic, 'Active staff', 'الموظفون النشطون'), staffOverview.active],
+          ['present', copy(isArabic, 'Present today', 'الحاضرون اليوم'), staffOverview.presentToday],
+          ['pending', copy(isArabic, 'Pending leaves', 'إجازات قيد المراجعة'), staffOverview.pendingLeaves],
+          ['payroll', copy(isArabic, 'Estimated monthly payroll', 'الرواتب الشهرية التقديرية'), money(staffOverview.payroll)],
+        ] as const).map(([key, label, value]) => <div className={`staff-overview-card ${key}`} key={key}><span>{label}</span><strong>{value}</strong><small>{key === 'payroll' ? copy(isArabic, 'Active staff estimate', 'تقدير الموظفين النشطين') : copy(isArabic, 'Loaded records', 'البيانات المحملة')}</small></div>)}
+      </section>
+
       <nav className="staff-subtabs" aria-label={copy(isArabic, 'Staff sections', 'أقسام الموظفين')}>
         {([
           ['attendance', 'Daily attendance', 'الحضور والانصراف'],
@@ -951,11 +970,12 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
       </>}
 
       {activeTab === 'employees' && <>
-        <section className="admin-card staff-employee-card">
+        <section className="admin-card staff-employee-card staff-employees-card">
           <div className="staff-section-heading">
             <div><span className="eyebrow">{copy(isArabic, 'TEAM DIRECTORY', 'دليل الفريق')}</span><h3>{copy(isArabic, 'Employees', 'الموظفون')}</h3></div>
             <div className="staff-toolbar"><button type="button" className="staff-secondary-action" onClick={() => setShiftsPanelOpen(value => !value)}><Clock3 size={15}/>{shiftsPanelOpen ? copy(isArabic, 'Hide shifts', 'إخفاء الورديات') : copy(isArabic, 'Manage shifts', 'إدارة الورديات')}</button><button type="button" className="dark-button" onClick={openNewEmployeeForm}><Plus size={15}/>{copy(isArabic, 'Add employee', 'إضافة موظف')}</button></div>
           </div>
+          <div className="staff-module-links"><span>{copy(isArabic, 'Connected tools', 'أدوات متصلة')}</span><a href="/admin?tab=Fulfillment">{copy(isArabic, 'Fulfillment / order assignment', 'التجهيز / توزيع الطلبات')}</a><a href="/admin?tab=Support%20%26%20Automation#permissions">{copy(isArabic, 'Support & Automation / Permissions', 'الدعم والأتمتة / الصلاحيات')}</a></div>
           {employeeFormOpen && <form className="staff-form employee-form" onSubmit={submitEmployee}>
             <div className="staff-form-heading"><h4>{copy(isArabic, editingEmployeeId ? 'Edit employee' : 'New employee', editingEmployeeId ? 'تعديل موظف' : 'موظف جديد')}</h4><button type="button" className="staff-icon-button" aria-label={copy(isArabic, 'Close employee form', 'إغلاق نموذج الموظف')} onClick={() => setEmployeeFormOpen(false)}><X size={18}/></button></div>
             <div className="staff-form-grid">
@@ -985,7 +1005,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
                 const rate = employeeRatePreview({ monthly_salary: String(employee.monthly_salary), working_days_per_month: String(employee.working_days_per_month), shift_hours_per_day: String(employee.shift_hours_per_day) })
                 const shift = employee.shift_id ? shiftById.get(employee.shift_id) : undefined
                 return <tr key={employee.id}>
-                <td><strong>{employee.full_name}</strong><small>{employee.job_title} · {employee.phone || copy(isArabic, 'No phone', 'بدون هاتف')}</small><span className="employee-status-badge">Dynamic 1-min OTP</span></td>
+                <td><strong>{employee.full_name}</strong><small>{employee.job_title} · {employee.phone || copy(isArabic, 'No phone', 'بدون هاتف')}</small><span className="employee-status-badge">Dynamic 1-min OTP</span><div className="staff-employee-links"><a href="/admin?tab=Fulfillment">{copy(isArabic, 'Fulfillment', 'التجهيز')}</a><a href="/admin?tab=Support%20%26%20Automation#permissions">{copy(isArabic, 'Permissions', 'الصلاحيات')}</a></div></td>
                   <td><strong>{employee.branch_name}</strong><small>{shift?.name ?? copy(isArabic, 'No shift', 'بدون وردية')}</small></td>
                   <td><strong>{money(numberValue(employee.monthly_salary))}</strong><small>{money(rate.daily)} / {copy(isArabic, 'day', 'يوم')} · {money(rate.hourly)} / {copy(isArabic, 'hour', 'ساعة')}</small></td>
                   <td>{employee.hired_at}</td>

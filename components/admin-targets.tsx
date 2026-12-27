@@ -392,6 +392,17 @@ export function AdminTargets({
       ).length
     : null;
 
+  useEffect(() => {
+    if (!snapshot) return;
+    if (snapshot.catalog.lowStock !== effectiveLowStock) {
+      console.warn("[admin-targets] lowStock snapshot mismatch", {
+        api: snapshot.catalog.lowStock,
+        computed: effectiveLowStock,
+        threshold: stockThreshold,
+      });
+    }
+  }, [effectiveLowStock, snapshot, stockThreshold]);
+
   const load = useCallback(async (): Promise<AdvisorSnapshot | null> => {
     if (!supabase) {
       setLoadError("Supabase is not configured.");
@@ -867,6 +878,7 @@ export function AdminTargets({
         ? ((targetRevenue - sourceCost) / targetRevenue) * 100
         : null;
     const products = source.catalog.products;
+    const sourceStockThreshold = Math.max(1, Number(source.catalog.lowStockThreshold) || 10);
     const recentOrderCount = source.revenue.validOrders;
     const basis = `Based on ${source.revenue.validOrders} valid store orders`;
     const generated: Step[] = [];
@@ -884,7 +896,7 @@ export function AdminTargets({
         source: "advisor",
       });
     const lowStock = products
-      .filter((product) => product.published !== false && product.stock > 0 && product.stock <= (source.catalog.lowStockThreshold ?? 10) && product.purchasedUnits > 0)
+      .filter((product) => product.published !== false && product.stock > 0 && product.stock <= sourceStockThreshold && product.purchasedUnits > 0)
       .sort((a, b) => b.purchasedUnits - a.purchasedUnits)[0];
     if (lowStock)
       generated.push({
@@ -1042,7 +1054,7 @@ export function AdminTargets({
         id: "inventory-capacity",
         title: "Protect target capacity by replenishing inventory",
         detail: `In-stock retail value is ${money(source.catalog.inventoryValue)}, ${money(inventoryGap)} below the remaining target gap of ${money(sourceRemaining)}. Prioritize replenishment before increasing promotion.`,
-        reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at ≤ ${source.catalog.lowStockThreshold ?? 10} units`,
+        reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at ≤ ${sourceStockThreshold} units`,
         href: "/admin/products",
         completed: false,
         source: "advisor",

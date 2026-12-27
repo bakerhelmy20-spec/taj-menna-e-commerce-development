@@ -6806,6 +6806,8 @@ function Admin({
   const { toggleLanguage } = useLanguage();
   if (allowedPermissions) return null;
   const tx = (en: string, ar: string) => (isArabic ? ar : en);
+  // Keep every admin inventory surface on the same threshold as the snapshot API.
+  const lowStockThreshold = Math.max(1, Number(initialSettings.low_stock_threshold) || 10);
   const navLabel = (name: string) => ({
     Overview: tx("Overview", "نظرة عامة"), Products: tx("Products", "المنتجات"), Orders: tx("Orders", "الطلبات"),
     Confirmations: tx("Confirmations", "التأكيدات"), Fulfillment: tx("Fulfillment", "التجهيز"),
@@ -7171,7 +7173,7 @@ function Admin({
             </div>
             <AdminLowStockCard
               products={products}
-              threshold={initialSettings.low_stock_threshold ?? 10}
+              threshold={lowStockThreshold}
               isArabic={isArabic}
               onOpenProducts={() => setTab("Products")}
             />
@@ -7277,12 +7279,12 @@ function Admin({
                         <td>{money(product.price)}</td>
                         <td>
                           <span
-                            className={`stock-status ${product.stock <= 0 ? "out" : product.stock < 12 ? "low" : "in"}`}
+                            className={`stock-status ${product.stock <= 0 ? "out" : product.stock <= lowStockThreshold ? "low" : "in"}`}
                           >
                             <i />
                             {product.stock === 0
                               ? (isArabic ? "نفدت" : "Out of stock")
-                              : product.stock < 12
+                              : product.stock <= lowStockThreshold
                                 ? `Low stock · ${product.stock}`
                                 : `In stock · ${product.stock}`}
                           </span>
@@ -7378,7 +7380,7 @@ function Admin({
             isArabic={isArabic}
             adminEmail={adminEmail}
             onRefresh={onRefresh}
-            threshold={initialSettings.low_stock_threshold ?? 10}
+            threshold={lowStockThreshold}
           />
         )}
         {tab === "Returns & Exchanges" && (

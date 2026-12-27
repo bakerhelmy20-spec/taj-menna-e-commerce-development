@@ -34,7 +34,7 @@ type Props = {
   money: (value: number) => string;
   isArabic: boolean;
   onStatusChange: (orderNumber: string, status: string) => void;
-  staff: Array<{ id: string; name: string; role: string; email?: string }>;
+  staff?: Array<{ id: string; name: string; role: string; email?: string }>;
 };
 type Outcome = "confirmed" | "no_answer" | "postponed" | "cancelled";
 const outcomeLabels: Record<Outcome, { en: string; ar: string }> = {
@@ -64,6 +64,7 @@ export function OrderConfirmationManager({
     notes: "",
   });
   const text = (en: string, ar: string) => (isArabic ? ar : en);
+  const staffList = Array.isArray(staff) ? staff : [];
   useEffect(() => {
     let active = true;
     const ids = orders.map((order) => order.id).filter(isUuid);
@@ -314,8 +315,8 @@ export function OrderConfirmationManager({
                                   )}
                                 >
                                   <option value="">{text("Select follow-up owner", "اختر مسؤول المتابعة")}</option>
-                                  {form.owner && !staff.some((member) => member.email === form.owner) && <option value={form.owner}>{form.owner}</option>}
-                                  {staff.map((member) => <option key={member.id} value={member.email || member.name}>{member.name} — {member.role}</option>)}
+                                  {form.owner && !staffList.some((member) => member.email === form.owner) && <option value={form.owner}>{form.owner}</option>}
+                                  {staffList.map((member) => <option key={member.id} value={member.email || member.name}>{member.name} — {member.role}</option>)}
                                 </select>
                               </label>
                               <label>

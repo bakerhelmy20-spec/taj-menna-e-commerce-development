@@ -7352,7 +7352,7 @@ function Admin({
             money={money}
             isArabic={isArabic}
             onStatusChange={onStatusChange}
-            staff={staff}
+            staff={staff ?? []}
           />
         )}
         {tab === "Fulfillment" && (

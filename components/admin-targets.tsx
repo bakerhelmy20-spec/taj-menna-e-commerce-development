@@ -1560,11 +1560,11 @@ export function AdminTargets({
               </div>
               <div>
                 <span>{text("Out of stock", "نفدت")}</span>
-                <strong>{snapshot?.catalog.outOfStock ?? "—"}</strong>
+                <strong dir="ltr">{snapshot?.catalog.outOfStock ?? "—"}</strong>
               </div>
               <div>
                 <span>{isArabic ? `مخزون منخفض ${stockThreshold}` : `Low stock · ${stockThreshold}`}</span>
-                <strong>{effectiveLowStock ?? "—"}</strong>
+                <strong dir="ltr">{effectiveLowStock ?? "—"}</strong>
               </div>
               <div>
                 <span>{text("Retail inventory value", "قيمة المخزون")}</span>

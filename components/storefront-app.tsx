@@ -7030,7 +7030,9 @@ function Admin({
             <span className="eyebrow">{tx("TAJ MENNA / ADMIN", "تاج منة / الإدارة")}</span>
             <h1>
               {tab === "Overview"
-                ? `${tx(greeting, greeting === "Good morning" ? "صباح الخير" : "مساء الخير")}، منة`
+                ? isArabic
+                  ? `${greeting === "Good morning" ? "صباح الخير" : "مساء الخير"}، منة`
+                  : `${greeting}, Menna.`
                 : tab === "Staff" && isArabic
                   ? "الموظفون"
                   : navLabel(tab)}

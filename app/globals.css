@@ -2499,3 +2499,13 @@ html[dir="rtl"] .admin-layout{font-family:'Cairo','Segoe UI',sans-serif}
 @media(max-width:760px){.admin-layout .orders-manager .table-scroll{margin-top:12px}.admin-layout .orders-manager table{min-width:1100px}.admin-layout .orders-manager th,.admin-layout .orders-manager td{padding-block:9px}.admin-layout .orders-manager td:nth-child(1),.admin-layout .orders-manager td:nth-child(2){padding-block:7px}.admin-layout .orders-manager td:nth-child(9),.admin-layout .orders-manager td:nth-child(10){padding-block:6px}.admin-layout .orders-manager .status-select,.admin-layout .orders-manager .courier-select{min-height:38px;padding-block:5px}.admin-layout .orders-manager .row-action{min-width:40px;min-height:40px}}
 html[dir='rtl'] .admin-layout{flex-direction:row;direction:rtl}
 html[dir='rtl'] .admin-layout .admin-main{margin-inline:0;padding-inline-start:clamp(18px,3vw,48px);padding-inline-end:clamp(18px,3vw,48px)}
+@media(max-width:760px){
+  html,body{overflow-x:clip}
+  .admin-layout,.admin-main,.admin-card,.orders-manager,.orders-manager .table-scroll,.orders-manager table,.orders-manager tbody,.orders-manager tr{min-width:0;max-width:100%;overflow-x:clip}
+  .orders-manager tbody tr{width:100%;overflow:hidden;gap:8px;padding:12px}
+  .orders-manager tbody tr td{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .orders-manager td:nth-child(9) select,.orders-manager td:nth-child(10) select,.orders-manager td:nth-child(12) button{width:100%;max-width:100%;box-sizing:border-box}
+  .orders-manager td:nth-child(11) a{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+html[dir='rtl'] .admin-layout .orders-manager table{min-width:1200px}
+html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .admin-layout .orders-manager td:nth-child(7){min-width:170px;padding-inline:32px}

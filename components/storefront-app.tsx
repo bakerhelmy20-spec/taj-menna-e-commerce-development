@@ -7625,33 +7625,6 @@ function OrderDetails({
           <span>{isArabic ? "تاج منه" : "Taj Menna"}</span>
           <small>ORDER RECEIPT</small>
         </header>
-        <nav
-          className="order-workflow-shortcuts"
-          aria-label="Order workflow shortcuts"
-        >
-          <span>Workflow</span>
-          <a
-            href="/admin?tab=Confirmations"
-            title="Jump to the confirmation log"
-          >
-            Confirmation log
-          </a>
-          <a href="/admin?tab=Fulfillment" title="Jump to fulfillment packing">
-            Fulfillment / packing
-          </a>
-          <a
-            href="/admin?tab=Shipping%20%26%20Finance"
-            title="Jump to shipping waybills"
-          >
-            Shipping waybill
-          </a>
-          <a
-            href="/admin?tab=Returns%20%26%20Exchanges"
-            title="Jump to returns and exchanges"
-          >
-            Return / exchange
-          </a>
-        </nav>
         <section className="receipt-meta">
           <div>
             <span>Order</span>

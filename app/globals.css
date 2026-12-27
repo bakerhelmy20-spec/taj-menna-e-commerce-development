@@ -2618,6 +2618,20 @@ html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .a
 .growth-advisor [dir='ltr'],.growth-advisor .target-revenue-row strong,.growth-advisor .target-revenue-row b,.growth-advisor .profitability-metrics strong,.growth-advisor .target-finance-strip strong{unicode-bidi:isolate}
 html[dir='rtl'] .growth-advisor{text-align:start}
 @media(max-width:760px){
+  .admin-layout .orders-card .orders-manager tbody tr{width:100%!important;max-width:100%!important;margin-inline:auto!important;box-sizing:border-box!important;text-align:start}
+  .admin-layout .orders-card .orders-manager tbody tr>td{width:100%!important;max-width:100%!important;min-width:0!important;text-align:start!important;box-sizing:border-box!important}
+  .admin-layout .orders-card .orders-manager td:nth-child(1) bdi,
+  .admin-layout .orders-card .orders-manager td:nth-child(8) bdi,
+  .admin-layout .orders-card .orders-manager td:nth-child(3) strong{direction:ltr;unicode-bidi:isolate}
+  .admin-layout .orders-card .orders-manager td:nth-child(12) .row-action{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:41px!important;height:41px!important;width:100%!important;white-space:nowrap!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(1)::before{content:'الطلب'!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(7)::before{content:'الإجمالي'!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(8)::before{content:'التاريخ'!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(9)::before{content:'الحالة'!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(10)::before{content:'المندوب'!important}
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td:nth-child(11) a{direction:rtl;text-align:start}
+}
+@media(max-width:760px){
   html[dir='rtl'] .products-admin .table-scroll tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;direction:rtl}
   html[dir='rtl'] .products-admin .table-scroll td:nth-child(1){grid-column:1/-1;grid-row:1}
   html[dir='rtl'] .products-admin .table-scroll td:nth-child(2){grid-column:1;grid-row:2;text-align:start;direction:ltr}

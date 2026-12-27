@@ -7321,8 +7321,8 @@ function Admin({
           <div className="admin-card orders-card">
             <div className="card-head">
               <div>
-                <span className="eyebrow">FULFILMENT</span>
-                <h2>Order management</h2>
+                <span className="eyebrow">{isArabic ? "التنفيذ" : "FULFILMENT"}</span>
+                <h2>{isArabic ? "إدارة الطلبات" : "Order management"}</h2>
               </div>
             </div>
             <OrdersManager

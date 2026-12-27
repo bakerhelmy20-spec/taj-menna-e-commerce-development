@@ -343,6 +343,24 @@ export function AdminTargets({
     "Cost and profit assumptions are saved with this target.": "تُحفظ افتراضات التكلفة والربح مع هذا الهدف",
     "Create Active Target": "إنشاء هدف نشط", "Average product cost per order": "متوسط تكلفة المنتج لكل طلب",
     "COGS as % of net sales": "التكلفة كنسبة من صافي المبيعات",
+    "FULL-STORE SNAPSHOT": "ملخص المتجر الكامل", "OPERATIONS & CASH FLOW": "العمليات والتدفق النقدي",
+    "PRODUCT & STOCK AUDIT": "تدقيق المنتجات والمخزون", "SALES & REPLENISHMENT": "المبيعات وإعادة التوريد",
+    "DELIVERY INTELLIGENCE": "ذكاء التوصيل", "UNCONVERTED DEMAND": "الطلب غير المحوّل",
+    "CAPITAL & STOCK": "رأس المال والمخزون", "BASKET OPPORTUNITY": "فرصة زيادة السلة",
+    "Cart value": "قيمة السلة", "Wishlist value": "قيمة المفضلة", "units sold": "وحدة مباعة",
+    "in stock": "في المخزون", "Out of stock": "نفدت", "No products found.": "لا توجد منتجات",
+    "No products need immediate restocking.": "لا توجد منتجات تحتاج إلى إعادة توريد فورية",
+    "No city data on orders yet.": "لا توجد بيانات محافظات للطلبات حتى الآن",
+    "Loading city metrics.": "جارٍ تحميل مؤشرات المحافظات",
+    "No recorded cart or wishlist interest.": "لا يوجد اهتمام مسجل بالسلة أو المفضلة",
+    "No top sellers have a measurable stockout runway.": "لا يوجد منتج مميز لديه فترة نفاد قابلة للقياس",
+    "Loading stock metrics.": "جارٍ تحميل مؤشرات المخزون",
+    "Loading catalog totals.": "جارٍ تحميل إجماليات الكتالوج",
+    "Loading pair analysis.": "جارٍ تحليل المنتجات المشتراة معًا",
+    "Multi-item co-occurrence sample is small; no product pair has been ordered together at least twice.": "العينة صغيرة؛ لم يُطلب أي زوج منتجات معًا مرتين على الأقل",
+    "Average repeat window:": "متوسط دورة إعادة الشراء:", "Ordered together": "تم طلبهما معًا",
+    "Confirmed / delivered:": "مؤكد / مُسلّم:", "Pending / in transit:": "قيد الانتظار / قيد الشحن:",
+    "Net product revenue:": "صافي إيرادات المنتجات:", "Cancellation rate:": "نسبة الإلغاء:",
   };
   const text = (en: string, ar: string) => (isArabic ? arabicLabels[en] ?? ar : en);
   const [target, setTarget] = useState<TargetRow | null>(null);
@@ -1314,7 +1332,7 @@ export function AdminTargets({
           )}
           <div className="planning-inputs">
             <label>
-              Product cost model
+              {text("Product cost model", "نموذج تكلفة المنتج")}
               <select
                 value={planning.costMode}
                 onChange={(event) =>
@@ -1325,7 +1343,7 @@ export function AdminTargets({
                   }))
                 }
               >
-                <option value="percent">COGS as % of net sales</option>
+                <option value="percent">{text("COGS as % of net sales", "نسبة التكلفة من صافي المبيعات")}</option>
                 <option value="per_order">
                   Average product cost per order
                 </option>
@@ -1333,7 +1351,7 @@ export function AdminTargets({
             </label>
             {planning.costMode === "percent" ? (
               <label>
-                Estimated product cost (%)
+                {text("Estimated product cost (%)", "التكلفة التقديرية (%)")}
                 <input
                   type="number"
                   min="0"
@@ -1374,7 +1392,7 @@ export function AdminTargets({
               </label>
             )}
             <label>
-              Desired net profit (EGP)
+              {text("Desired net profit (EGP)", "صافي الربح المستهدف (ج.م)")}
               <input
                 type="number"
                 min="0"
@@ -1393,7 +1411,7 @@ export function AdminTargets({
               />
             </label>
             <label>
-              Minimum profit margin (%)
+              {text("Minimum profit margin (%)", "الحد الأدنى لهامش الربح (%)")}
               <input
                 type="number"
                 min="0"
@@ -1691,7 +1709,7 @@ export function AdminTargets({
         aria-label="Geographic and demand intelligence"
       >
         <article className="decision-panel">
-          <span className="eyebrow">PRODUCT & STOCK AUDIT</span>
+          <span className="eyebrow">{text("PRODUCT & STOCK AUDIT", "تدقيق المنتجات والمخزون")}</span>
           <h3>{text("Catalog by category", "حسب الفئة")}</h3>
           <p className="decision-summary">
             {snapshot
@@ -1715,7 +1733,7 @@ export function AdminTargets({
           )}
         </article>
         <article className="decision-panel">
-          <span className="eyebrow">SALES & REPLENISHMENT</span>
+          <span className="eyebrow">{text("SALES & REPLENISHMENT", "المبيعات وإعادة التوريد")}</span>
           <h3>{text("Top sellers and stock alerts", "الأكثر مبيعًا وتنبيهات المخزون")}</h3>
           <div className="decision-list">
             {snapshot?.catalog.topSellingProducts.slice(0, 5).map((product) => (
@@ -1748,7 +1766,7 @@ export function AdminTargets({
           )}
         </article>
         <article className="decision-panel">
-          <span className="eyebrow">DELIVERY INTELLIGENCE</span>
+          <span className="eyebrow">{text("DELIVERY INTELLIGENCE", "ذكاء التوصيل")}</span>
           <h3>{text("City performance", "أداء المحافظات")}</h3>
           {snapshot?.geography.cities.length ? (
             <div className="decision-list">
@@ -1777,7 +1795,7 @@ export function AdminTargets({
           )}
         </article>
         <article className="decision-panel">
-          <span className="eyebrow">UNCONVERTED DEMAND</span>
+          <span className="eyebrow">{text("UNCONVERTED DEMAND", "الطلب غير المحوّل")}</span>
           <h3>{text("Cart and wishlist value", "قيمة السلة والمفضلة")}</h3>
           <div className="demand-total">
             <div>
@@ -1813,7 +1831,7 @@ export function AdminTargets({
           )}
         </article>
         <article className="decision-panel">
-          <span className="eyebrow">CAPITAL & STOCK</span>
+          <span className="eyebrow">{text("CAPITAL & STOCK", "رأس المال والمخزون")}</span>
           <h3>{text("Slow stock and runway", "المخزون البطيء وفترة النفاد")}</h3>
           <p className="decision-summary">
             {snapshot
@@ -1842,7 +1860,7 @@ export function AdminTargets({
           )}
         </article>
         <article className="decision-panel">
-          <span className="eyebrow">BASKET OPPORTUNITY</span>
+          <span className="eyebrow">{text("BASKET OPPORTUNITY", "فرصة زيادة السلة")}</span>
           <h3>{text("Frequently bought together", "يُشترى معًا بشكل متكرر")}</h3>
           {snapshot?.catalog.boughtTogether.length ? (
             <div className="decision-list">
@@ -2249,8 +2267,7 @@ export function AdminTargets({
       )}
       {!loading && !target && !loadError && (
         <section className="advisor-card advisor-empty">
-          No active target yet. Set a goal above to begin tracking and generate
-          tailored sales advice.
+          {text("No active target yet. Set a goal above to begin tracking and generate tailored sales advice.", "لا يوجد هدف نشط حتى الآن. حدّد هدفًا أعلاه لبدء التتبع وإنشاء نصائح مخصصة للمبيعات")}
         </section>
       )}
       {loading && (

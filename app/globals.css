@@ -2526,3 +2526,25 @@ html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .a
   .admin-layout .orders-card .orders-manager td strong,
   .admin-layout .orders-card .orders-manager td bdi{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 }
+@media(max-width:760px){
+  html[dir='rtl'] .admin-layout .orders-card,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager .table-scroll,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager table,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager tbody,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager tbody tr{
+    width:100%;max-width:100%;min-width:0;margin-inline:0;transform:none;box-sizing:border-box;overflow-x:hidden
+  }
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager tbody tr>*{
+    width:100%;max-width:100%;min-width:0;margin-inline:0;box-sizing:border-box;overflow-wrap:anywhere
+  }
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td select,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td a,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td button{
+    display:block;width:100%;max-width:100%;min-width:0;margin-inline:0;box-sizing:border-box;transform:none;overflow:hidden
+  }
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td strong,
+  html[dir='rtl'] .admin-layout .orders-card .orders-manager td bdi{
+    display:inline;max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word
+  }
+}

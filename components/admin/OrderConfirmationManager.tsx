@@ -93,14 +93,36 @@ function OrderConfirmationContent({
     logs.forEach((log) => {
       if (!result.has(log.order_id)) result.set(log.order_id, log);
     });
+    // Logs are stored with the database UUID, while the UI may identify an
+    // order by its order number or receipt number. Index all known aliases.
+    orders.forEach((order) => {
+      const resolvedOrderId = (order as Order & { resolvedOrderId?: string })
+        .resolvedOrderId;
+      const aliases = [order.id, order.receiptNumber, resolvedOrderId].filter(
+        (value): value is string => Boolean(value),
+      );
+      const matchingLog = logs.find((log) => aliases.includes(log.order_id));
+      if (matchingLog) {
+        aliases.forEach((alias) => result.set(alias, matchingLog));
+      }
+    });
     return result;
-  }, [logs]);
+  }, [logs, orders]);
   const visibleOrders = useMemo(
     () =>
       orders.filter((order) => {
-        const log = latest.get(order.id);
+        const resolvedOrderId = (order as Order & { resolvedOrderId?: string })
+          .resolvedOrderId;
+        const log = [order.id, order.receiptNumber, resolvedOrderId]
+          .filter(Boolean)
+          .map((key) => latest.get(key as string))
+          .find(Boolean);
         if (filter === "pending") return order.status === "Pending";
-        if (filter === "followup") return Boolean(log?.next_followup_at);
+        if (filter === "followup")
+          return (
+            !["Cancelled", "Delivered"].includes(order.status) &&
+            (Boolean(log?.next_followup_at) || log?.outcome === "postponed")
+          );
         if (filter === "confirmed")
           return ["Processing", "Shipped", "Delivered"].includes(order.status);
         return !["Cancelled", "Delivered"].includes(order.status);
@@ -210,7 +232,12 @@ function OrderConfirmationContent({
               </tr>
             ) : (
               visibleOrders.map((order) => {
-                const log = latest.get(order.id);
+                const resolvedOrderId = (order as Order & { resolvedOrderId?: string })
+                  .resolvedOrderId;
+                const log = [order.id, order.receiptNumber, resolvedOrderId]
+                  .filter(Boolean)
+                  .map((key) => latest.get(key as string))
+                  .find(Boolean);
                 const isOpen = openId === order.id;
                 return (
                   <>

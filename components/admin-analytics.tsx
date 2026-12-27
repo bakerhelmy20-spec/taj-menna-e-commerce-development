@@ -3,8 +3,11 @@
 import { useMemo, useState } from "react";
 import {
   CircleDollarSign,
+  BadgeCheck,
+  CheckCircle2,
   Package,
   ShoppingCart,
+  Truck,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -124,14 +127,11 @@ export function AdminAnalytics({
       "Confirmed",
       "Shipped",
       "Delivered",
-      "Returned / Cancelled",
     ];
     const matches = (stage: string, status: string) =>
       stage === "Placed"
         ? true
-        : stage === "Returned / Cancelled"
-          ? ["returned", "partially returned", "cancelled"].includes(status)
-          : status.includes(stage.toLowerCase()) ||
+        : status.includes(stage.toLowerCase()) ||
             (stage === "Confirmed" &&
               ["processing", "paid", "completed"].includes(status));
     return stages.map((stage, index) => {
@@ -151,6 +151,11 @@ export function AdminAnalytics({
       };
     });
   }, [orders]);
+  const returnedCancelledCount = orders.filter((order) =>
+    ["returned", "partially returned", "cancelled"].includes(
+      normalizeStatus(order.status),
+    ),
+  ).length;
   const cycleMetrics = useMemo(() => {
     const averageHours = (key: "confirmedAt" | "shippedAt" | "deliveredAt") => {
       const values = orders
@@ -401,14 +406,36 @@ export function AdminAnalytics({
       </div>
 
       <section className="analytics-funnel" aria-label="Order funnel">
-        <div className="analytics-section-kicker">
+        <div className="analytics-funnel-heading">
+          <div className="analytics-section-kicker">
           {isArabic ? "مسار الطلب" : "Order funnel"}
+          </div>
+          <span className="analytics-funnel-exception">
+            {isArabic ? "مرتجع/ملغي: " : "Returned/Cancelled: "}
+            <strong dir="ltr">{returnedCancelledCount}</strong>
+          </span>
         </div>
-        <div className="analytics-funnel-track">
+        <div
+          className="analytics-funnel-track"
+          dir={isArabic ? "rtl" : "ltr"}
+          style={{ display: "flex", flexWrap: "wrap" }}
+        >
           {funnel.map((stage, index) => (
-            <div className="analytics-funnel-step" key={stage.stage}>
-              <strong>{stage.count}</strong>
-              <span>{stage.stage}</span>
+            <div
+              className="analytics-funnel-step"
+              key={stage.stage}
+              style={{ flex: "1 1 145px" }}
+            >
+              {index > 0 && <span className="analytics-funnel-arrow" aria-hidden="true">{isArabic ? "←" : "→"}</span>}
+              <span className="analytics-funnel-icon">
+                {index === 0 ? <Package size={16} /> : index === 1 ? <BadgeCheck size={16} /> : index === 2 ? <Truck size={16} /> : <CheckCircle2 size={16} />}
+              </span>
+              <span>
+                {isArabic
+                  ? ["تم الطلب", "مؤكد", "تم الشحن", "تم التوصيل"][index]
+                  : stage.stage}
+              </span>
+              <strong dir="ltr">{stage.count}</strong>
               <small>
                 {index === 0
                   ? "100%"

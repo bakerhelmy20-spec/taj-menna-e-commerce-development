@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CalendarClock,
   ChevronDown,
@@ -44,7 +44,7 @@ const outcomeLabels: Record<Outcome, { en: string; ar: string }> = {
   cancelled: { en: "Cancelled", ar: "ملغي" },
 };
 
-export function OrderConfirmationManager({
+function OrderConfirmationContent({
   orders,
   money,
   isArabic,
@@ -384,4 +384,18 @@ export function OrderConfirmationManager({
       </div>
     </section>
   );
+}
+
+class ConfirmationErrorBoundary extends Component<{ children: ReactNode; isArabic: boolean }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error("[OrderConfirmationManager] render failed", error, info.componentStack); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <section className="admin-card target-error" role="alert" dir={this.props.isArabic ? "rtl" : "ltr"}><h2>{this.props.isArabic ? "تعذر تحميل صفحة التأكيدات" : "This page couldn't load"}</h2><p>{this.state.error.message}</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 11 }}>{this.state.error.stack}</pre></section>;
+  }
+}
+
+export function OrderConfirmationManager(props: Props) {
+  return <ConfirmationErrorBoundary isArabic={props.isArabic}><OrderConfirmationContent {...props} /></ConfirmationErrorBoundary>;
 }

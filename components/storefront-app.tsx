@@ -4008,6 +4008,7 @@ export default function StorefrontApp({
           paymentSettingsError={Boolean(publicStoreSettingsError)}
           orders={orders}
           products={products}
+          staff={staff}
           onTogglePublished={togglePublished}
           onEdit={(product) => {
             setEditingProduct(product);
@@ -6763,6 +6764,7 @@ function Admin({
   onAdd,
   orders,
   products,
+  staff,
   onTogglePublished,
   onEdit,
   onDelete,
@@ -6789,6 +6791,7 @@ function Admin({
   onAdd: () => void;
   orders: Order[];
   products: Product[];
+  staff: Array<{ id: string; name: string; role: string; email?: string }>;
   onTogglePublished: (id: number) => void;
   onEdit: (product: Product) => void;
   onDelete: (id: number) => void;

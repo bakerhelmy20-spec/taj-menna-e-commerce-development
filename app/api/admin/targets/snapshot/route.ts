@@ -239,7 +239,8 @@ export async function GET(request: Request) {
     }
     const categories = [...categoryMap.values()].sort((a, b) => b.retailValue - a.retailValue)
     const totalStockUnits = catalogProducts.reduce((sum, product) => sum + Math.max(0, product.stock), 0)
-    const restockProducts = catalogProducts.filter(product => product.stock <= 3).sort((a, b) => b.purchasedUnits - a.purchasedUnits).slice(0, 10)
+    const lowStockThreshold = Math.max(1, Number((settings[0] ?? {}).low_stock_threshold) || 3)
+    const restockProducts = catalogProducts.filter(product => product.published && product.stock <= lowStockThreshold).sort((a, b) => b.purchasedUnits - a.purchasedUnits).slice(0, 10)
     const topSellingProducts = [...catalogProducts].filter(product => product.purchasedUnits > 0).sort((a, b) => b.purchasedUnits - a.purchasedUnits).slice(0, 8)
     const cartValue = catalogProducts.reduce((sum, product) => sum + product.cartValue, 0)
     const wishlistValue = catalogProducts.reduce((sum, product) => sum + product.wishlistValue, 0)
@@ -270,11 +271,12 @@ export async function GET(request: Request) {
     const topCoupon = [...couponRows].sort((a, b) => b.uses - a.uses)[0] ?? null
     const underperformingCoupon = [...couponRows].filter(coupon => coupon.usable && coupon.uses <= 2).sort((a, b) => a.uses - b.uses)[0] ?? null
     const storeSettings = settings[0] ?? {}
+      const activeCatalogProducts = catalogProducts.filter(product => product.published)
 
     return Response.json({
       customers: { registered: customers.length, totalBuyers: buyers.length, registeredBuyers: buyers.filter(buyer => buyer.registered).length, guestBuyers: buyers.filter(buyer => !buyer.registered).length, nonBuyers: registeredNonBuyers, oneTimeBuyers: buyers.filter(buyer => buyer.orders === 1).length, repeatBuyers: buyers.filter(buyer => buyer.orders >= 2).length, averageRepeatWindowDays, oneTimePastReorderWindow },
       promotions: { activeCount: couponRows.filter(coupon => coupon.usable).length, expiredExhaustedCount: couponRows.filter(coupon => coupon.expired || coupon.exhausted).length, redemptions: couponRows.reduce((sum, coupon) => sum + coupon.uses, 0), topCoupon, underperformingCoupon, coupons: couponRows },
-      catalog: { productCount: catalogProducts.length, activeProducts: catalogProducts.filter(product => product.published).length, totalStockUnits, outOfStock: catalogProducts.filter(product => product.stock <= 0).length, lowStock: catalogProducts.filter(product => product.stock > 0 && product.stock <= 3).length, inventoryValue, categories, restockProducts, topSellingProducts, cartValue, wishlistValue, interestProducts, slowStock, slowStockValue, stockoutRunway, boughtTogether, products: catalogProducts },
+        catalog: { productCount: catalogProducts.length, activeProducts: activeCatalogProducts.length, totalStockUnits, outOfStock: activeCatalogProducts.filter(product => product.stock <= 0).length, lowStock: activeCatalogProducts.filter(product => product.stock > 0 && product.stock <= lowStockThreshold).length, inventoryValue, categories, restockProducts, topSellingProducts, cartValue, wishlistValue, interestProducts, slowStock, slowStockValue, stockoutRunway, boughtTogether, products: catalogProducts, lowStockThreshold },
       geography: { orderCount: geoOrders, cities: geographic },
       reviews: { approved: approvedReviews, pending: pendingReviews },
       revenue: { validOrders: validOrders.length, cancelledOrders: cancelled, cancellationRate, netProductRevenue, confirmedDeliveredRevenue, inTransitPendingRevenue, otherRevenue: Math.max(0, netProductRevenue - confirmedDeliveredRevenue - inTransitPendingRevenue), period: { orders: periodOrders.length, netRevenue: periodNetRevenue, aov: periodAov }, shippingCost: number(storeSettings.shipping_cost) },

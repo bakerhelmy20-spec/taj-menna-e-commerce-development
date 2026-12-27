@@ -7159,7 +7159,7 @@ function Admin({
             </div>
             <AdminLowStockCard
               products={products}
-              threshold={initialSettings.low_stock_threshold ?? 5}
+              threshold={initialSettings.low_stock_threshold ?? 3}
               isArabic={isArabic}
               onOpenProducts={() => setTab("Products")}
             />

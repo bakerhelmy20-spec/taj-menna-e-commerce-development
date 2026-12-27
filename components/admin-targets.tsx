@@ -159,6 +159,7 @@ type AdvisorSnapshot = {
     totalStockUnits: number;
     outOfStock: number;
     lowStock: number;
+    lowStockThreshold?: number;
     inventoryValue: number;
     categories: CategoryInsight[];
     restockProducts: ProductInsight[];

@@ -7208,7 +7208,7 @@ function Admin({
                   className="dark-button product-management-button"
                   onClick={onAdd}
                 >
-                  <Plus size={15} /> Add product
+                  <Plus size={15} /> {isArabic ? "إضافة منتج" : "Add product"}
                 </button>
               </div>
             </div>

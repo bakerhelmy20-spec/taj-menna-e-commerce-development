@@ -2557,3 +2557,11 @@ html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .a
   .orders-manager .table-scroll td:nth-child(12) button .order-details-action-label{display:inline;line-height:1;margin-inline-start:0;position:static;white-space:nowrap}
   .orders-manager .table-scroll td:nth-child(12) button svg{position:static;margin-inline-start:0;flex:0 0 auto}
 }
+@media(max-width:760px){
+  html[dir='rtl'] .orders-manager .table-scroll td:nth-child(12) .row-action{
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:8px!important;width:100%!important;white-space:nowrap!important
+  }
+  html[dir='rtl'] .orders-manager .table-scroll td:nth-child(12) .row-action svg{
+    position:static!important;margin:0!important;flex-shrink:0!important
+  }
+}

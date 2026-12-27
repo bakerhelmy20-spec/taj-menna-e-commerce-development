@@ -157,12 +157,17 @@ export function AdminAnalytics({
     ),
   ).length;
   const cycleMetrics = useMemo(() => {
-    const averageHours = (key: "confirmedAt" | "shippedAt" | "deliveredAt") => {
+    const averageHours = (
+      getStart: (order: AnalyticsOrder) => string | null | undefined,
+      getEnd: (order: AnalyticsOrder) => string | null | undefined,
+    ) => {
       const values = orders
         .map((order) => {
-          const end = order[key] ? new Date(order[key] as string).getTime() : 0;
-          const start = new Date(order.createdAt).getTime();
-          return end > start ? (end - start) / 3600000 : 0;
+          const start = new Date(getStart(order) ?? "").getTime();
+          const end = new Date(getEnd(order) ?? "").getTime();
+          return Number.isFinite(start) && Number.isFinite(end) && end > start
+            ? (end - start) / 3600000
+            : 0;
         })
         .filter(Boolean);
       return values.length
@@ -172,8 +177,14 @@ export function AdminAnalytics({
         : null;
     };
     return {
-      fulfillment: averageHours("shippedAt"),
-      delivery: averageHours("deliveredAt"),
+      fulfillment: averageHours(
+        (order) => order.createdAt,
+        (order) => order.confirmedAt ?? order.shippedAt,
+      ),
+      delivery: averageHours(
+        (order) => order.shippedAt ?? order.confirmedAt ?? order.createdAt,
+        (order) => order.deliveredAt,
+      ),
     };
   }, [orders]);
 
@@ -453,7 +464,7 @@ export function AdminAnalytics({
         <div className="analytics-cycle-metrics">
           <span>
             {isArabic ? "متوسط التجهيز" : "Avg fulfillment"}{" "}
-            <strong>
+            <strong dir="ltr">
               {cycleMetrics.fulfillment == null
                 ? "—"
                 : `${cycleMetrics.fulfillment}h`}
@@ -461,7 +472,7 @@ export function AdminAnalytics({
           </span>
           <span>
             {isArabic ? "متوسط التوصيل" : "Avg delivery"}{" "}
-            <strong>
+            <strong dir="ltr">
               {cycleMetrics.delivery == null
                 ? "—"
                 : `${cycleMetrics.delivery}h`}

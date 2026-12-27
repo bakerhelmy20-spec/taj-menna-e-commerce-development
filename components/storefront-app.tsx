@@ -32,6 +32,7 @@ import { ShareProductButton } from "@/components/share-product-button";
 import { BarcodePrintManager } from "@/components/barcode-print-manager";
 import { sanitizeWhatsappNumber } from "@/lib/whatsapp";
 import { getSafeExternalUrl } from "@/lib/utils";
+import { shareInvoice } from "@/lib/share-invoice";
 import {
   trackAddToCart,
   trackInitiateCheckout,
@@ -7628,6 +7629,23 @@ function OrderDetails({
   onClose: () => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const shareOrderInvoice = async () => {
+    await shareInvoice({
+      store: "Taj Menna",
+      number: order.receiptNumber || order.id,
+      date: order.date,
+      status: order.status,
+      payment: order.payment || "—",
+      lines: order.items,
+      summary: [
+        `Subtotal: ${money(order.subtotal ?? order.total - order.shippingFee)}`,
+        `Shipping: ${order.shippingFee ? money(order.shippingFee) : "Free"}`,
+        ...(order.discountAmount ? [`Discount: -${money(order.discountAmount)}`] : []),
+        `Total: ${money(order.total)}`,
+      ],
+      customerPhone: order.phone,
+    });
+  };
 
   useEffect(() => {
     document.documentElement.dataset.orderReceipt = "true";
@@ -7826,6 +7844,9 @@ function OrderDetails({
         <div className="print-actions">
           <button className="light-button" onClick={() => window.print()}>
             Print Invoice
+          </button>
+          <button className="dark-button" onClick={() => void shareOrderInvoice()}>
+            {isArabic ? "مشاركة الفاتورة" : "Share invoice"}
           </button>
           <button className="dark-button full" onClick={onClose}>
             Close

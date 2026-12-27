@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { logInventoryMovement } from '@/lib/inventory-log'
 import type { StaffUser } from '@/lib/staff-roles'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
+import { shareInvoice } from '@/lib/share-invoice'
 
 type PosProduct = { id: number; name: string; category: string; price: number; stock: number; barcode: string; image_url?: string; image: string }
 type CartLine = PosProduct & { quantity: number }
@@ -1835,6 +1836,15 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       </article>
       <div className="cashier-receipt-actions print:hidden">
         <button className="dark-button" onClick={() => window.print()}><Printer size={16}/> Print invoice</button>
+        <button className="light-button" onClick={() => void shareInvoice({
+          store: receipt.storeLabel,
+          number: receipt.number,
+          date: new Date(receipt.createdAt).toLocaleString(),
+          status: 'Completed',
+          payment: receipt.payment,
+          lines: receipt.lines.map(line => `${line.name} × ${line.quantity} · ${line.price.toLocaleString('en-EG')} EGP each`),
+          summary: [`Total: ${receipt.total.toLocaleString('en-EG')} EGP`],
+        })}>Share invoice</button>
         <button className="light-button" onClick={() => setReceipt(null)}><ShoppingCart size={16}/> New sale</button>
       </div>
       {returnsOpen && <CashierReturnsModal user={user} products={posProducts} onClose={() => setReturnsOpen(false)} onStockUpdated={updateLocalStock}/>}

@@ -385,6 +385,12 @@ export function AdminTargets({
     useState<number | null>(null);
   const [manualStep, setManualStep] = useState("");
   const [loadError, setLoadError] = useState("");
+  const stockThreshold = Math.max(1, Number(snapshot?.catalog.lowStockThreshold) || 3);
+  const effectiveLowStock = snapshot
+    ? snapshot.catalog.products.filter(
+        (product) => product.published !== false && product.stock > 0 && product.stock <= stockThreshold,
+      ).length
+    : null;
 
   const load = useCallback(async (): Promise<AdvisorSnapshot | null> => {
     if (!supabase) {
@@ -878,7 +884,7 @@ export function AdminTargets({
         source: "advisor",
       });
     const lowStock = products
-      .filter((product) => product.stock <= 3 && product.purchasedUnits > 0)
+      .filter((product) => product.published !== false && product.stock > 0 && product.stock <= (source.catalog.lowStockThreshold ?? 3) && product.purchasedUnits > 0)
       .sort((a, b) => b.purchasedUnits - a.purchasedUnits)[0];
     if (lowStock)
       generated.push({
@@ -1545,8 +1551,8 @@ export function AdminTargets({
                 <strong>{snapshot?.catalog.outOfStock ?? "—"}</strong>
               </div>
               <div>
-                <span>Low stock · 1–3</span>
-                <strong>{snapshot?.catalog.lowStock ?? "—"}</strong>
+                <span>{isArabic ? `مخزون منخفض ${stockThreshold}` : `Low stock · ${stockThreshold}`}</span>
+                <strong>{effectiveLowStock ?? "—"}</strong>
               </div>
               <div>
                 <span>{text("Retail inventory value", "قيمة المخزون")}</span>

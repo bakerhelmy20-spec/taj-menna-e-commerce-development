@@ -7193,8 +7193,8 @@ function Admin({
           <div className="admin-card products-admin">
             <div className="card-head">
               <div>
-                <span className="eyebrow">CATALOGUE</span>
-                <h2>Product management</h2>
+                <span className="eyebrow">{isArabic ? "الكتالوج" : "CATALOGUE"}</span>
+                <h2>{isArabic ? "إدارة المنتجات" : "Product management"}</h2>
               </div>
               <div className="product-management-actions">
                 <StockHistoryButton products={products} isArabic={isArabic} />
@@ -7202,7 +7202,7 @@ function Admin({
                   className="light-button product-management-button"
                   onClick={() => setBarcodeModalOpen(true)}
                 >
-                  <Printer size={15} /> Print Barcodes
+                  <Printer size={15} /> {isArabic ? "طباعة الباركود" : "Print Barcodes"}
                 </button>
                 <button
                   className="dark-button product-management-button"
@@ -7217,12 +7217,12 @@ function Admin({
                 <thead>
                   <tr>
                     <th>Product</th>
-                    <th>Barcode</th>
-                    <th>Category</th>
-                    <th>Price</th>
-                    <th>Stock status</th>
-                    <th>Published</th>
-                    <th>Actions</th>
+                    <th>{isArabic ? "الباركود" : "Barcode"}</th>
+                    <th>{isArabic ? "الفئة" : "Category"}</th>
+                    <th>{isArabic ? "السعر" : "Price"}</th>
+                    <th>{isArabic ? "حالة المخزون" : "Stock status"}</th>
+                    <th>{isArabic ? "النشر" : "Published"}</th>
+                    <th>{isArabic ? "الإجراءات" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -7265,7 +7265,7 @@ function Admin({
                         <td>{money(product.price)}</td>
                         <td>
                           <span
-                            className={`stock-status ${product.stock === 0 ? "out" : product.stock < 12 ? "low" : "in"}`}
+                            className={`stock-status ${product.stock <= 0 ? "out" : product.stock < 12 ? "low" : "in"}`}
                           >
                             <i />
                             {product.stock === 0
@@ -7286,7 +7286,7 @@ function Admin({
                             ) : (
                               <ToggleLeft size={28} />
                             )}
-                            <span>{product.published ? "Live" : "Draft"}</span>
+                            <span>{product.published ? (isArabic ? "مباشر" : "Live") : (isArabic ? "مسودة" : "Draft")}</span>
                           </button>
                         </td>
                         <td>

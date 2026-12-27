@@ -324,7 +324,27 @@ export function AdminTargets({
   money: (amount: number) => string;
   onNavigate: (tab: string) => void;
 }) {
-  const text = (en: string, ar: string) => (isArabic ? ar : en);
+  const arabicLabels: Record<string, string> = {
+    "GROWTH / SALES ADVISOR": "النمو / مستشار المبيعات",
+    "Set a sales target": "تحديد هدف مبيعات",
+    "This Week": "هذا الأسبوع", "This Month": "هذا الشهر", "Custom Dates": "تواريخ مخصصة",
+    "Update Active Target": "تحديث الهدف النشط", "Create Active Target": "إنشاء هدف نشط",
+    "Store Intelligence Overview": "نظرة عامة على ذكاء المتجر", "Customers Funnel": "قمع العملاء",
+    "Coupons & Promotions": "الكوبونات والعروض", "Catalog & Demand": "الكتالوج والطلب",
+    "Reviews & Trust": "التقييمات والموثوقية", "Orders and collection audit": "تدقيق الطلبات والتحصيل",
+    "Catalog by category": "حسب الفئة", "Top sellers and stock alerts": "الأكثر مبيعًا وتنبيهات المخزون",
+    "City performance": "أداء المحافظات", "Cart and wishlist value": "قيمة السلة والمفضلة",
+    "Slow stock and runway": "المخزون البطيء وفترة النفاد", "Frequently bought together": "يُشترى معًا بشكل متكرر",
+    "Sales advisor": "مستشار المبيعات", "No active target yet. Set a goal above to begin tracking and generate tailored sales advice.": "لا يوجد هدف نشط حتى الآن. حدّد هدفًا أعلاه لبدء التتبع وإنشاء نصائح مخصصة للمبيعات",
+    "Target title": "عنوان الهدف", "Revenue target (EGP)": "هدف الإيرادات (ج.م)",
+    "Optional order target": "هدف الطلبات الاختياري", Period: "الفترة", "Product cost model": "نموذج تكلفة المنتج",
+    "Estimated product cost (%)": "نسبة التكلفة التقديرية (%)", "Average product cost / order (EGP)": "متوسط تكلفة المنتج / الطلب (ج.م)",
+    "Desired net profit (EGP)": "صافي الربح المستهدف (ج.م)", "Minimum profit margin (%)": "الحد الأدنى لهامش الربح (%)",
+    "Cost and profit assumptions are saved with this target.": "تُحفظ افتراضات التكلفة والربح مع هذا الهدف",
+    "Create Active Target": "إنشاء هدف نشط", "Average product cost per order": "متوسط تكلفة المنتج لكل طلب",
+    "COGS as % of net sales": "التكلفة كنسبة من صافي المبيعات",
+  };
+  const text = (en: string, ar: string) => (isArabic ? arabicLabels[en] ?? ar : en);
   const [target, setTarget] = useState<TargetRow | null>(null);
   const [snapshot, setSnapshot] = useState<AdvisorSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1423,7 +1443,7 @@ export function AdminTargets({
         <div className="growth-heading">
           <div>
             <span className="eyebrow">FULL-STORE SNAPSHOT</span>
-            <h2 id="store-intelligence-title">Store Intelligence Overview</h2>
+            <h2 id="store-intelligence-title">{text("Store Intelligence Overview", "نظرة عامة على ذكاء المتجر")}</h2>
             <p>
               Live aggregate data across customers, promotions, catalog,
               reviews, and revenue.
@@ -1432,7 +1452,7 @@ export function AdminTargets({
         </div>
         <div className="store-intelligence-grid">
           <article className="intelligence-panel">
-            <h3>Customers Funnel</h3>
+            <h3>{text("Customers Funnel", "قمع العملاء")}</h3>
             <div className="intelligence-stats">
               <div>
                 <span>Total buyers</span>
@@ -1461,7 +1481,7 @@ export function AdminTargets({
             </div>
           </article>
           <article className="intelligence-panel">
-            <h3>Coupons & Promotions</h3>
+            <h3>{text("Coupons & Promotions", "الكوبونات والعروض")}</h3>
             <div className="intelligence-stats">
               <div>
                 <span>Usable active coupons</span>
@@ -1496,7 +1516,7 @@ export function AdminTargets({
             </p>
           </article>
           <article className="intelligence-panel">
-            <h3>Catalog & Demand</h3>
+            <h3>{text("Catalog & Demand", "الكتالوج والطلب")}</h3>
             <div className="intelligence-stats">
               <div>
                 <span>Active products</span>
@@ -1537,7 +1557,7 @@ export function AdminTargets({
             )}
           </article>
           <article className="intelligence-panel">
-            <h3>Reviews & Trust</h3>
+            <h3>{text("Reviews & Trust", "التقييمات والموثوقية")}</h3>
             <div className="intelligence-stats">
               <div>
                 <span>Approved reviews</span>
@@ -1576,7 +1596,7 @@ export function AdminTargets({
         <div className="growth-heading">
           <div>
             <span className="eyebrow">OPERATIONS & CASH FLOW</span>
-            <h2>Orders and collection audit</h2>
+            <h2>{text("Orders and collection audit", "تدقيق الطلبات والتحصيل")}</h2>
             <p>
               Count, net merchandise, and total order value by operational
               status.
@@ -1674,7 +1694,7 @@ export function AdminTargets({
       >
         <article className="decision-panel">
           <span className="eyebrow">PRODUCT & STOCK AUDIT</span>
-          <h3>Catalog by category</h3>
+          <h3>{text("Catalog by category", "حسب الفئة")}</h3>
           <p className="decision-summary">
             {snapshot
               ? `${snapshot.catalog.productCount} products · ${snapshot.catalog.totalStockUnits} units · ${snapshot.catalog.outOfStock} out of stock · ${snapshot.catalog.lowStock} low stock · ${money(snapshot.catalog.inventoryValue)} retail value`
@@ -1698,7 +1718,7 @@ export function AdminTargets({
         </article>
         <article className="decision-panel">
           <span className="eyebrow">SALES & REPLENISHMENT</span>
-          <h3>Top sellers and stock alerts</h3>
+          <h3>{text("Top sellers and stock alerts", "الأكثر مبيعًا وتنبيهات المخزون")}</h3>
           <div className="decision-list">
             {snapshot?.catalog.topSellingProducts.slice(0, 5).map((product) => (
               <div key={`top-${product.id}`}>
@@ -1731,7 +1751,7 @@ export function AdminTargets({
         </article>
         <article className="decision-panel">
           <span className="eyebrow">DELIVERY INTELLIGENCE</span>
-          <h3>City performance</h3>
+          <h3>{text("City performance", "أداء المحافظات")}</h3>
           {snapshot?.geography.cities.length ? (
             <div className="decision-list">
               {snapshot.geography.cities.slice(0, 5).map((city) => (
@@ -1760,7 +1780,7 @@ export function AdminTargets({
         </article>
         <article className="decision-panel">
           <span className="eyebrow">UNCONVERTED DEMAND</span>
-          <h3>Cart and wishlist value</h3>
+          <h3>{text("Cart and wishlist value", "قيمة السلة والمفضلة")}</h3>
           <div className="demand-total">
             <div>
               <span>Cart value</span>
@@ -1796,7 +1816,7 @@ export function AdminTargets({
         </article>
         <article className="decision-panel">
           <span className="eyebrow">CAPITAL & STOCK</span>
-          <h3>Slow stock and runway</h3>
+          <h3>{text("Slow stock and runway", "المخزون البطيء وفترة النفاد")}</h3>
           <p className="decision-summary">
             {snapshot
               ? `${money(snapshot.catalog.slowStockValue)} tied in 30-day zero-sale items out of ${money(snapshot.catalog.inventoryValue)} total catalog retail value.`
@@ -1825,7 +1845,7 @@ export function AdminTargets({
         </article>
         <article className="decision-panel">
           <span className="eyebrow">BASKET OPPORTUNITY</span>
-          <h3>Frequently bought together</h3>
+          <h3>{text("Frequently bought together", "يُشترى معًا بشكل متكرر")}</h3>
           {snapshot?.catalog.boughtTogether.length ? (
             <div className="decision-list">
               {snapshot.catalog.boughtTogether.slice(0, 4).map((pair) => (
@@ -2153,7 +2173,7 @@ export function AdminTargets({
             <div className="growth-heading">
               <div>
                 <span className="eyebrow">WHAT TO DO NEXT</span>
-                <h2>Sales advisor</h2>
+                <h2>{text("Sales advisor", "مستشار المبيعات")}</h2>
                 <p>
                   Actions use current order, product, stock, review, and coupon
                   data.

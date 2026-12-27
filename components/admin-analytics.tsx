@@ -162,14 +162,14 @@ export function AdminAnalytics({
       getEnd: (order: AnalyticsOrder) => string | null | undefined,
     ) => {
       const values = orders
-        .map((order) => {
+        .map<number | null>((order) => {
           const start = new Date(getStart(order) ?? "").getTime();
           const end = new Date(getEnd(order) ?? "").getTime();
-          return Number.isFinite(start) && Number.isFinite(end) && end > start
+          return Number.isFinite(start) && Number.isFinite(end) && end >= start
             ? (end - start) / 3600000
-            : 0;
+            : null;
         })
-        .filter(Boolean);
+        .filter((value): value is number => value !== null);
       return values.length
         ? Math.round(
             values.reduce((sum, value) => sum + value, 0) / values.length,

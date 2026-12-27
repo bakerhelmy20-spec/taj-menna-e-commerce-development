@@ -1919,6 +1919,11 @@ export default function StorefrontApp({
       );
       if (!enrichedOrderResult.error && enrichedOrderResult.data) {
         orderResult = enrichedOrderResult;
+      } else if (enrichedOrderResult.error) {
+        console.warn(
+          "[Taj Menna] Order lifecycle timestamps could not be loaded; using base orders.",
+          enrichedOrderResult.error.message,
+        );
       }
     }
     const productRows = productResult.data ?? [];

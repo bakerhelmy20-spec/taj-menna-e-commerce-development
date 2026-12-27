@@ -2618,6 +2618,14 @@ html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .a
 .growth-advisor [dir='ltr'],.growth-advisor .target-revenue-row strong,.growth-advisor .target-revenue-row b,.growth-advisor .profitability-metrics strong,.growth-advisor .target-finance-strip strong{unicode-bidi:isolate}
 html[dir='rtl'] .growth-advisor{text-align:start}
 @media(max-width:760px){
+  .admin-layout .orders-card .orders-manager .table-scroll,
+  .admin-layout .orders-card .orders-manager table,
+  .admin-layout .orders-card .orders-manager tbody{
+    display:grid!important;justify-items:center!important;padding-inline:0!important;margin-inline:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important
+  }
+  .admin-layout .orders-card .orders-manager tbody tr{
+    justify-self:center!important;align-self:center!important;margin:0 auto!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important
+  }
   .admin-layout .orders-card .orders-manager tbody tr{width:100%!important;max-width:100%!important;margin-inline:auto!important;box-sizing:border-box!important;text-align:start}
   .admin-layout .orders-card .orders-manager tbody tr>td{width:100%!important;max-width:100%!important;min-width:0!important;text-align:start!important;box-sizing:border-box!important}
   .admin-layout .orders-card .orders-manager td:nth-child(1) bdi,

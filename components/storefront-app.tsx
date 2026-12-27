@@ -1911,6 +1911,16 @@ export default function StorefrontApp({
         orderResult = await loadAllOrders(ADMIN_ORDER_COLUMNS_LEGACY_NO_USER);
       }
     }
+    // Enrich analytics with lifecycle timestamps when the schema supports them.
+    // Keep the successful base order result if older databases do not have these columns.
+    if (!orderResult.error && orderResult.data) {
+      const enrichedOrderResult = await loadAllOrders(
+        `${ADMIN_ORDER_COLUMNS},confirmed_at,shipped_at,delivered_at`,
+      );
+      if (!enrichedOrderResult.error && enrichedOrderResult.data) {
+        orderResult = enrichedOrderResult;
+      }
+    }
     const productRows = productResult.data ?? [];
     if (!productResult.error && productResult.data) {
       setProducts(

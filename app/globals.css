@@ -159,6 +159,45 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
   .sales-report-print td[colspan]::before{display:none}
 }
 
+/* Keep the order journey as one compact horizontal stepper. */
+.analytics-funnel-track {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+.analytics-funnel-track .analytics-funnel-step {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 4px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.analytics-funnel-track .analytics-funnel-icon {
+  width: 32px !important;
+  height: 32px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.analytics-funnel-track .analytics-funnel-arrow {
+  flex: 0 0 auto !important;
+  position: static !important;
+  margin: 0 !important;
+  color: var(--analytics-rose);
+  font-size: 16px;
+}
+
 @media (min-width:761px){
   .values .value-grid{grid-template-columns:repeat(2,minmax(220px,320px));justify-content:center}
   .new-collection .showcase-viewport .showcase-slide{max-height:500px}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   CircleDollarSign,
   BadgeCheck,
@@ -421,12 +421,13 @@ export function AdminAnalytics({
           style={{ display: "flex", flexWrap: "wrap" }}
         >
           {funnel.map((stage, index) => (
-            <div
-              className="analytics-funnel-step"
-              key={stage.stage}
-              style={{ flex: "1 1 145px" }}
-            >
-              {index > 0 && <span className="analytics-funnel-arrow" aria-hidden="true">{isArabic ? "←" : "→"}</span>}
+            <Fragment key={stage.stage}>
+              {index > 0 && (
+                <span className="analytics-funnel-arrow" aria-hidden="true">
+                  {isArabic ? "←" : "→"}
+                </span>
+              )}
+              <div className="analytics-funnel-step">
               <span className="analytics-funnel-icon">
                 {index === 0 ? <Package size={16} /> : index === 1 ? <BadgeCheck size={16} /> : index === 2 ? <Truck size={16} /> : <CheckCircle2 size={16} />}
               </span>
@@ -445,7 +446,8 @@ export function AdminAnalytics({
                       ? `${stage.conversion}% تحويل`
                       : `${stage.conversion}% conversion`}
               </small>
-            </div>
+              </div>
+            </Fragment>
           ))}
         </div>
         <div className="analytics-cycle-metrics">

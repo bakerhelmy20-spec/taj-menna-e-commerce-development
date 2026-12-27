@@ -34,6 +34,7 @@ type Props = {
   money: (value: number) => string;
   isArabic: boolean;
   onStatusChange: (orderNumber: string, status: string) => void;
+  staff: Array<{ id: string; name: string; role: string; email?: string }>;
 };
 type Outcome = "confirmed" | "no_answer" | "postponed" | "cancelled";
 const outcomeLabels: Record<Outcome, { en: string; ar: string }> = {
@@ -48,6 +49,7 @@ export function OrderConfirmationManager({
   money,
   isArabic,
   onStatusChange,
+  staff,
 }: Props) {
   const [logs, setLogs] = useState<Log[]>([]);
   const [filter, setFilter] = useState<
@@ -298,7 +300,7 @@ export function OrderConfirmationManager({
                               </label>
                               <label>
                                 {text("Follow-up owner", "مسؤول المتابعة")}
-                                <input
+                                <select
                                   value={form.owner}
                                   onChange={(event) =>
                                     setForm({
@@ -306,11 +308,15 @@ export function OrderConfirmationManager({
                                       owner: event.target.value,
                                     })
                                   }
-                                  placeholder={text(
-                                    "Email or name",
+                                  aria-label={text(
+                                    "Select follow-up owner",
                                     "البريد الإلكتروني أو الاسم",
                                   )}
-                                />
+                                >
+                                  <option value="">{text("Select follow-up owner", "اختر مسؤول المتابعة")}</option>
+                                  {form.owner && !staff.some((member) => member.email === form.owner) && <option value={form.owner}>{form.owner}</option>}
+                                  {staff.map((member) => <option key={member.id} value={member.email || member.name}>{member.name} — {member.role}</option>)}
+                                </select>
                               </label>
                               <label>
                                 <span className="order-confirmation-label-icon">

@@ -1205,6 +1205,7 @@ export default function StorefrontApp({
   const [couriers, setCouriers] = useState<
     Array<{ id: string; name: string; email?: string; is_active: boolean }>
   >([]);
+  const [staff, setStaff] = useState<Array<{ id: string; name: string; role: string; email?: string }>>([]);
   const [metrics, setMetrics] = useState<DashboardMetrics>({
     revenue: 0,
     orders: 0,
@@ -1875,6 +1876,7 @@ export default function StorefrontApp({
       orderItemsResult,
       publishedCount,
       couriersResult,
+      staffResult,
     ] = await Promise.all([
       loadAdminProductRows(),
       loadAllOrders(ADMIN_ORDER_COLUMNS),
@@ -1884,6 +1886,12 @@ export default function StorefrontApp({
         .from("profiles")
         .select("id, full_name, email, is_active")
         .eq("role", "courier")
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, role, is_active")
+        .in("role", ["admin", "employee", "cashier"])
         .eq("is_active", true)
         .order("full_name"),
     ]);
@@ -1955,6 +1963,7 @@ export default function StorefrontApp({
         }),
       );
     setCouriers(availableCouriers);
+    setStaff((staffResult.data ?? []).map((member: any) => ({ id: String(member.id), name: member.full_name || member.email || String(member.id), role: member.role || "staff", email: member.email || undefined })));
     const courierNames = new Map(
       availableCouriers.map((courier) => [courier.id, courier.name]),
     );
@@ -7343,6 +7352,7 @@ function Admin({
             money={money}
             isArabic={isArabic}
             onStatusChange={onStatusChange}
+            staff={staff}
           />
         )}
         {tab === "Fulfillment" && (

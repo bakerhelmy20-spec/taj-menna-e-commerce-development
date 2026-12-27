@@ -147,7 +147,7 @@ export function AdminAnalytics({
       return {
         stage,
         count,
-        conversion: previous ? Math.round((count / previous) * 100) : 0,
+        conversion: index === 0 ? 100 : previous > 0 ? Math.round((count / previous) * 100) : null,
       };
     });
   }, [orders]);
@@ -357,7 +357,7 @@ export function AdminAnalytics({
           <h2>{t.title}</h2>
         </div>
       </div>
-      <div className="supply-tabs" role="tablist">
+      {false && <div className="supply-tabs" role="tablist">
         {(
           [
             ["overview", "Overview", "نظرة عامة"],
@@ -375,7 +375,7 @@ export function AdminAnalytics({
             {isArabic ? ar : en}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="analytics-metrics">
         <div>
@@ -410,7 +410,13 @@ export function AdminAnalytics({
               <strong>{stage.count}</strong>
               <span>{stage.stage}</span>
               <small>
-                {index === 0 ? "100%" : `${stage.conversion}% conversion`}
+                {index === 0
+                  ? "100%"
+                  : stage.conversion == null
+                    ? "—"
+                    : isArabic
+                      ? `${stage.conversion}% تحويل`
+                      : `${stage.conversion}% conversion`}
               </small>
             </div>
           ))}
@@ -586,7 +592,7 @@ export function AdminAnalytics({
                         {revenue
                           ? Math.round((product.revenue / revenue) * 100)
                           : 0}
-                        % of revenue
+                        {isArabic ? "% من الإيرادات" : "% of revenue"}
                       </span>
                     </div>
                   </li>

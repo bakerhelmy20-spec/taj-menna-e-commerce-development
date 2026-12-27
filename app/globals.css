@@ -2567,5 +2567,13 @@ html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .a
 }
 /* Growth advisor RTL text and numeric isolation */
 .growth-advisor{min-width:0;max-width:100%;text-align:start}
+.analytics-panel .analytics-card{min-width:0;overflow:hidden}
+@media(max-width:760px){
+  .analytics-panel .analytics-card .chart-box.small{height:220px;min-height:220px}
+  .analytics-panel .analytics-card .recharts-cartesian-axis-tick-value{font-size:9px}
+  .analytics-panel .analytics-card .recharts-yAxis .recharts-cartesian-axis-tick-value{display:none}
+  .analytics-panel .analytics-card .recharts-tooltip-wrapper{max-width:min(180px,70vw)!important}
+  .analytics-panel .analytics-card .recharts-default-tooltip{max-width:180px!important;padding:6px!important;font-size:10px!important}
+}
 .growth-advisor [dir='ltr'],.growth-advisor .target-revenue-row strong,.growth-advisor .target-revenue-row b,.growth-advisor .profitability-metrics strong,.growth-advisor .target-finance-strip strong{unicode-bidi:isolate}
 html[dir='rtl'] .growth-advisor{text-align:start}

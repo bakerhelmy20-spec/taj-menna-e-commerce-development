@@ -253,6 +253,7 @@ export function OrdersManager({
                       }
                     >
                       <Eye size={16} />
+                      <span className="order-details-action-label">{text("View details", "عرض التفاصيل")}</span>
                     </button>
                   </td>
                 </tr>

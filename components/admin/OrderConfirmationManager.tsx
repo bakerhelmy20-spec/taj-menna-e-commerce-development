@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { formatOrderNumber, isUuid, resolveOrderUuid } from "@/lib/order-id";
+import { formatOrderNumber, resolveOrderUuid } from "@/lib/order-id";
 
 type Order = {
   id: string;
@@ -44,6 +44,11 @@ const outcomeLabels: Record<Outcome, { en: string; ar: string }> = {
   postponed: { en: "Postponed / Follow-up", ar: "تأجيل / متابعة" },
   cancelled: { en: "Cancelled", ar: "ملغي" },
 };
+const sameOrderKey = (left: unknown, right: unknown) => {
+  const a = String(left ?? "").trim().toLowerCase();
+  const b = String(right ?? "").trim().toLowerCase();
+  return Boolean(a && b) && (a === b || a.includes(b) || b.includes(a));
+};
 
 function OrderConfirmationContent({
   orders,
@@ -68,8 +73,7 @@ function OrderConfirmationContent({
   const staffList = Array.isArray(staff) ? staff : [];
   useEffect(() => {
     let active = true;
-    const ids = orders.map((order) => order.id).filter(isUuid);
-    if (!ids.length) {
+    if (!orders.length) {
       setLogs([]);
       return () => {
         active = false;
@@ -82,12 +86,22 @@ function OrderConfirmationContent({
           resolved: await resolveOrderUuid(supabase, order.id),
         })),
       );
-      const resolvedIds = pairs.map((pair) => pair.resolved).filter(Boolean) as string[];
-      const { data } = await supabase
+      const resolvedIds = pairs
+        .map((pair) => pair.resolved)
+        .filter((value): value is string => Boolean(value));
+      if (!resolvedIds.length) {
+        if (active) setLogs([]);
+        return;
+      }
+      const { data, error } = await supabase
         .from("order_confirmation_logs")
         .select("id,order_id,outcome,assigned_to_email,next_followup_at,notes,created_at")
         .in("order_id", resolvedIds)
         .order("created_at", { ascending: false });
+      if (error) {
+        console.error("[order-confirmation] Could not load call logs:", error);
+        return;
+      }
       if (!active) return;
       const keyByResolved = new Map(pairs.filter((pair) => pair.resolved).map((pair) => [pair.resolved, pair.key]));
       setLogs((data ?? []).map((log) => ({
@@ -113,7 +127,10 @@ function OrderConfirmationContent({
       const aliases = [order.id, order.receiptNumber, resolvedOrderId].filter(
         (value): value is string => Boolean(value),
       );
-      const matchingLog = logs.find((log) => aliases.includes(log.order_id));
+      const matchingLog = logs.find((log) =>
+        aliases.some((alias) => sameOrderKey(log.order_id, alias)) ||
+        (log.orderKey ? aliases.some((alias) => sameOrderKey(log.orderKey, alias)) : false),
+      );
       if (matchingLog) {
         aliases.forEach((alias) => result.set(alias, matchingLog));
       }
@@ -132,8 +149,7 @@ function OrderConfirmationContent({
         if (filter === "pending") return order.status === "Pending";
         if (filter === "followup")
           return (
-            !["Cancelled", "Delivered"].includes(order.status) &&
-            (Boolean(log?.next_followup_at) || log?.outcome === "postponed")
+            Boolean(log?.next_followup_at) || log?.outcome === "postponed"
           );
         if (filter === "confirmed")
           return ["Processing", "Shipped", "Delivered"].includes(order.status);

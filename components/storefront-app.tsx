@@ -6793,6 +6793,16 @@ function Admin({
 }) {
   const { toggleLanguage } = useLanguage();
   if (allowedPermissions) return null;
+  const tx = (en: string, ar: string) => (isArabic ? ar : en);
+  const navLabel = (name: string) => ({
+    Overview: tx("Overview", "نظرة عامة"), Products: tx("Products", "المنتجات"), Orders: tx("Orders", "الطلبات"),
+    Confirmations: tx("Confirmations", "التأكيدات"), Fulfillment: tx("Fulfillment", "التجهيز"),
+    "Supply & Stock": tx("Supply & Stock", "التوريد والمخزون"), "Returns & Exchanges": tx("Returns & Exchanges", "المرتجعات والاستبدال"),
+    "Shipping & Finance": tx("Shipping & Finance", "الشحن والمالية"), "Support & Automation": tx("Support & Automation", "الدعم والأتمتة"),
+    Customers: tx("Customers", "العملاء"), Coupons: tx("Coupons", "الكوبونات"), Reviews: tx("Reviews", "التقييمات"),
+    "Growth & Sales Advisor": tx("Growth & Sales Advisor", "النمو والمبيعات"), Analytics: tx("Analytics", "التحليلات"),
+    Staff: tx("Staff", "الموظفون"), Settings: tx("Settings", "الإعدادات"), "User Guide": tx("User Guide", "دليل الاستخدام"),
+  }[name] ?? name);
   const handleEmployeeAssignment = async (
     orderNumber: string,
     email: string | null,
@@ -6951,7 +6961,7 @@ function Admin({
           ))}
         </div>
         <button className="store-link" onClick={onBack}>
-          <ChevronLeft size={16} /> Back to storefront
+          <ChevronLeft size={16} /> {tx("Back to storefront", "العودة إلى المتجر")}
         </button>
         <button className="store-link" onClick={onSignOut}>
           <X size={16} /> {isArabic ? "تسجيل الخروج" : "Sign out securely"}
@@ -7017,7 +7027,7 @@ function Admin({
             <Menu size={18} />
           </button>
           <div>
-            <span className="eyebrow">TAJ MENNA / ADMIN</span>
+            <span className="eyebrow">{tx("TAJ MENNA / ADMIN", "تاج منة / الإدارة")}</span>
             <h1>
               {tab === "Overview"
                 ? `${greeting}, Menna.`
@@ -7081,7 +7091,7 @@ function Admin({
         <div className="quick-actions">
           {tab === "Overview" && (
             <button onClick={onAdd}>
-              <Plus size={15} /> Quick add product
+              <Plus size={15} /> {tx("Quick add product", "إضافة منتج سريعًا")}
             </button>
           )}
           <label>
@@ -7090,9 +7100,9 @@ function Admin({
               type="search"
               dir="auto"
               aria-label={
-                tab === "Products" ? "Search products" : "Search orders"
+                tab === "Products" ? tx("Search products", "البحث في المنتجات") : tx("Search orders", "البحث في الطلبات")
               }
-              placeholder="Search orders or products"
+              placeholder={tx("Search orders or products", "ابحث في الطلبات أو المنتجات")}
               value={searchQuery}
               onChange={(event) => handleSearchChange(event.target.value)}
             />
@@ -7125,22 +7135,22 @@ function Admin({
           <>
             <div className="metric-grid">
               <Metric
-                label="Total revenue"
+                label={tx("Total revenue", "الإيرادات")}
                 value={money(metrics.revenue)}
                 icon={CreditCard}
               />
               <Metric
-                label="Total orders"
+                label={tx("Total orders", "الطلبات")}
                 value={String(metrics.orders)}
                 icon={ShoppingBag}
               />
               <Metric
-                label="Products in stock"
+                label={tx("Products in stock", "في المخزون")}
                 value={String(metrics.products)}
                 icon={Package}
               />
               <Metric
-                label="Active customers"
+                label={tx("Active customers", "العملاء")}
                 value={String(metrics.customers)}
                 icon={Users}
               />
@@ -7154,14 +7164,14 @@ function Admin({
             <div className="admin-card orders-card">
               <div className="card-head">
                 <div>
-                  <span className="eyebrow">RECENT ACTIVITY</span>
-                  <h2>Latest orders</h2>
+                  <span className="eyebrow">{tx("RECENT ACTIVITY", "أحدث النشاطات")}</span>
+                  <h2>{tx("Latest orders", "أحدث الطلبات")}</h2>
                 </div>
                 <button
                   className="text-button"
                   onClick={() => setTab("Orders")}
                 >
-                  View all <ArrowRight size={14} />
+                  {tx("View all", "عرض الكل")} <ArrowRight size={14} />
                 </button>
               </div>
               <OrdersManager

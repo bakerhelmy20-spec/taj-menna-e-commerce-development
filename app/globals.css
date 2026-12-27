@@ -2469,3 +2469,26 @@ html[dir='rtl'] main.app-shell>.hero .hero-copy .dark-button{letter-spacing:0}
 @media(max-width:760px){.analytics-funnel-track{grid-template-columns:1fr;gap:7px}.analytics-funnel-step:not(:last-child)::after{top:auto;right:50%;bottom:-13px;transform:translateX(50%) rotate(90deg)}.chart-box{height:280px}.chart-box.small{height:240px}.analytics-location-list li>span:last-child{grid-column:1/-1}}
 .analytics-location-list li>strong{overflow-wrap:normal;word-break:normal}.analytics-location-list li>span:last-child{overflow-wrap:normal;word-break:normal;white-space:normal;text-align:start}
 .admin-language-toggle-mobile-safe{display:inline-flex}@media(max-width:760px){.admin-layout .admin-header{grid-template-columns:40px minmax(0,1fr) auto auto;grid-template-areas:'menu actions actions lang' 'title title title title';column-gap:8px}.admin-language-toggle-mobile-safe{grid-area:lang;align-self:center;justify-self:end}}
+
+/* Compact, direction-safe admin dashboard layout. */
+.admin-layout{width:100%;max-width:none;direction:inherit;overflow:hidden}
+.admin-sidebar{flex:0 0 230px;direction:inherit}
+.admin-main{flex:1 1 auto;width:auto;max-width:none;min-width:0;margin:0;padding:clamp(22px,3vw,40px) clamp(18px,3vw,48px)}
+.admin-header,.admin-head-actions,.quick-actions,.metric-grid,.card-head{min-width:0}
+.admin-header{gap:18px;align-items:center}
+.admin-header>div:nth-child(2){min-width:0}
+.admin-header h1{overflow-wrap:anywhere}
+.metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.metric{min-width:0;padding:16px}
+.metric>span,.metric>strong,.metric small{min-width:0;overflow-wrap:anywhere}
+.metric-icon{inset-inline-end:14px;inset-inline-start:auto;top:14px;width:18px;height:18px}
+.admin-card,.orders-card{min-width:0}
+.table-scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.orders-card .table-scroll{margin-inline:-24px;padding-inline:24px}
+.orders-card table{min-width:1080px}
+.orders-card td,.orders-card th{white-space:nowrap}
+.orders-card td:nth-child(7),.orders-card th:nth-child(7){font-weight:600}
+.admin-layout bdi[dir="ltr"],.admin-layout [dir="ltr"]{unicode-bidi:isolate}
+html[dir="rtl"] .admin-layout{font-family:'Cairo','Segoe UI',sans-serif}
+@media(max-width:900px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-grid{grid-template-columns:1fr}.admin-sidebar{flex-basis:210px;width:210px}}
+@media(max-width:760px){.admin-main{padding:18px 5%}.admin-header{margin-bottom:14px}.metric-grid{gap:10px}.metric{padding:13px}.metric>strong{font-size:21px;margin:9px 0 4px}.metric-icon{width:16px;height:16px}.orders-card .table-scroll{margin-inline:-16px;padding-inline:16px}.orders-card table{min-width:1080px}.orders-manager-toolbar{gap:8px;flex-wrap:wrap}.admin-card{padding:16px}}

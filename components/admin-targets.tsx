@@ -1245,17 +1245,17 @@ export function AdminTargets({
         </div>
         <form className="target-form" onSubmit={saveTarget}>
           <label>
-            Target title
+            {text("Target title", "عنوان الهدف")}
             <input
               value={title}
               maxLength={100}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g. November revenue goal"
+              placeholder={text("e.g. November revenue goal", "مثال: هدف إيرادات نوفمبر")}
               required
             />
           </label>
           <label>
-            Revenue target (EGP)
+            {text("Revenue target (EGP)", "هدف الإيرادات (ج.م)")}
             <input
               type="number"
               min="1"
@@ -1267,18 +1267,18 @@ export function AdminTargets({
             />
           </label>
           <label>
-            Optional order target
+            {text("Optional order target", "هدف الطلبات (اختياري)")}
             <input
               type="number"
               min="1"
               step="1"
               value={goalOrders}
               onChange={(event) => setGoalOrders(event.target.value)}
-              placeholder="Orders"
+              placeholder={text("Orders", "عدد الطلبات")}
             />
           </label>
           <label>
-            Period
+            {text("Period", "الفترة")}
             <select
               value={period}
               onChange={(event) => setPeriod(event.target.value as PeriodType)}
@@ -1414,7 +1414,7 @@ export function AdminTargets({
             </label>
           </div>
           <p className="planning-save-note">
-            Cost and profit assumptions are saved with this target.
+            {text("Cost and profit assumptions are saved with this target.", "تُحفظ افتراضات التكلفة والربح مع هذا الهدف")}
           </p>
           <button
             className="dark-button target-save"
@@ -1442,11 +1442,10 @@ export function AdminTargets({
       >
         <div className="growth-heading">
           <div>
-            <span className="eyebrow">FULL-STORE SNAPSHOT</span>
+            <span className="eyebrow">{text("FULL-STORE SNAPSHOT", "ملخص المتجر الكامل")}</span>
             <h2 id="store-intelligence-title">{text("Store Intelligence Overview", "نظرة عامة على ذكاء المتجر")}</h2>
             <p>
-              Live aggregate data across customers, promotions, catalog,
-              reviews, and revenue.
+              {text("Live aggregate data across customers, promotions, catalog, reviews, and revenue.", "بيانات مباشرة مجمعة عن العملاء والعروض والكتالوج والتقييمات والإيرادات")}
             </p>
           </div>
         </div>
@@ -1455,27 +1454,27 @@ export function AdminTargets({
             <h3>{text("Customers Funnel", "قمع العملاء")}</h3>
             <div className="intelligence-stats">
               <div>
-                <span>Total buyers</span>
+                <span>{text("Total buyers", "إجمالي المشترين")}</span>
                 <strong>{snapshot?.customers.totalBuyers ?? "—"}</strong>
               </div>
               <div>
-                <span>Registered buyers</span>
+                <span>{text("Registered buyers", "المسجلون")}</span>
                 <strong>{snapshot?.customers.registeredBuyers ?? "—"}</strong>
               </div>
               <div>
-                <span>Guest buyers</span>
+                <span>{text("Guest buyers", "ضيوف")}</span>
                 <strong>{snapshot?.customers.guestBuyers ?? "—"}</strong>
               </div>
               <div>
-                <span>One-time buyers</span>
+                <span>{text("One-time buyers", "مشترون لمرة واحدة")}</span>
                 <strong>{snapshot?.customers.oneTimeBuyers ?? "—"}</strong>
               </div>
               <div>
-                <span>Repeat buyers</span>
+                <span>{text("Repeat buyers", "متكررون")}</span>
                 <strong>{snapshot?.customers.repeatBuyers ?? "—"}</strong>
               </div>
               <div>
-                <span>Registered non-buyers</span>
+                <span>{text("Registered non-buyers", "مسجلون بدون شراء")}</span>
                 <strong>{snapshot?.customers.nonBuyers ?? "—"}</strong>
               </div>
             </div>
@@ -1484,22 +1483,22 @@ export function AdminTargets({
             <h3>{text("Coupons & Promotions", "الكوبونات والعروض")}</h3>
             <div className="intelligence-stats">
               <div>
-                <span>Usable active coupons</span>
+                <span>{text("Usable active coupons", "نشطة صالحة")}</span>
                 <strong>{snapshot?.promotions.activeCount ?? "—"}</strong>
               </div>
               <div>
-                <span>Expired / exhausted</span>
+                <span>{text("Expired / exhausted", "منتهية/مستنفدة")}</span>
                 <strong>
                   {snapshot?.promotions.expiredExhaustedCount ?? "—"}
                 </strong>
               </div>
               <div>
-                <span>Total redemptions</span>
+                <span>{text("Total redemptions", "إجمالي الاستخدامات")}</span>
                 <strong>{snapshot?.promotions.redemptions ?? "—"}</strong>
               </div>
             </div>
             <p className="intelligence-note">
-              Top:{" "}
+              {text("Top:", "الأعلى:")} {" "}
               {snapshot?.promotions.topCoupon
                 ? `${snapshot.promotions.topCoupon.code} · ${snapshot.promotions.topCoupon.uses} uses`
                 : snapshot
@@ -1507,7 +1506,7 @@ export function AdminTargets({
                   : "Loading snapshot"}
             </p>
             <p className="intelligence-note">
-              Needs review:{" "}
+              {text("Needs review:", "تحتاج مراجعة:")} {" "}
               {snapshot?.promotions.underperformingCoupon
                 ? `${snapshot.promotions.underperformingCoupon.code} · ${snapshot.promotions.underperformingCoupon.uses} uses`
                 : snapshot
@@ -1519,11 +1518,11 @@ export function AdminTargets({
             <h3>{text("Catalog & Demand", "الكتالوج والطلب")}</h3>
             <div className="intelligence-stats">
               <div>
-                <span>Active products</span>
+                <span>{text("Active products", "منتجات نشطة")}</span>
                 <strong>{snapshot?.catalog.activeProducts ?? "—"}</strong>
               </div>
               <div>
-                <span>Out of stock</span>
+                <span>{text("Out of stock", "نفدت")}</span>
                 <strong>{snapshot?.catalog.outOfStock ?? "—"}</strong>
               </div>
               <div>
@@ -1531,7 +1530,7 @@ export function AdminTargets({
                 <strong>{snapshot?.catalog.lowStock ?? "—"}</strong>
               </div>
               <div>
-                <span>Retail inventory value</span>
+                <span>{text("Retail inventory value", "قيمة المخزون")}</span>
                 <strong>
                   {snapshot ? money(snapshot.catalog.inventoryValue) : "—"}
                 </strong>
@@ -1560,11 +1559,11 @@ export function AdminTargets({
             <h3>{text("Reviews & Trust", "التقييمات والموثوقية")}</h3>
             <div className="intelligence-stats">
               <div>
-                <span>Approved reviews</span>
+                <span>{text("Approved reviews", "معتمدة")}</span>
                 <strong>{snapshot?.reviews.approved ?? "—"}</strong>
               </div>
               <div>
-                <span>Pending moderation</span>
+                <span>{text("Pending moderation", "بانتظار المراجعة")}</span>
                 <strong>{snapshot?.reviews.pending ?? "—"}</strong>
               </div>
             </div>
@@ -1595,11 +1594,10 @@ export function AdminTargets({
       >
         <div className="growth-heading">
           <div>
-            <span className="eyebrow">OPERATIONS & CASH FLOW</span>
+            <span className="eyebrow">{text("OPERATIONS & CASH FLOW", "العمليات والتدفق النقدي")}</span>
             <h2>{text("Orders and collection audit", "تدقيق الطلبات والتحصيل")}</h2>
             <p>
-              Count, net merchandise, and total order value by operational
-              status.
+              {text("Count, net merchandise, and total order value by operational status.", "عدد الطلبات وصافي البضائع وإجمالي قيمة الطلب حسب الحالة التشغيلية")}
             </p>
           </div>
         </div>
@@ -1619,11 +1617,11 @@ export function AdminTargets({
                 <span>{label}</span>
                 <strong>{value ? plural(value.count, "order") : "—"}</strong>
                 <div>
-                  <span>Net merchandise</span>
+                  <span>{text("Net merchandise", "البضائع الصافية")}</span>
                   <b>{value ? money(value.netMerchandiseValue) : "—"}</b>
                 </div>
                 <div>
-                  <span>Total order value</span>
+                  <span>{text("Total order value", "إجمالي قيمة الطلب")}</span>
                   <b>{value ? money(value.totalOrderValue) : "—"}</b>
                 </div>
               </article>
@@ -1632,7 +1630,7 @@ export function AdminTargets({
         </div>
         <div className="collection-audit">
           <div>
-            <span>Paid / collected</span>
+            <span>{text("Paid / collected", "محصّل")}</span>
             <strong>
               {auditOrders
                 ? money(auditOrders.collection.collectedAmount)
@@ -1644,7 +1642,7 @@ export function AdminTargets({
             </small>
           </div>
           <div>
-            <span>Pending / uncollected</span>
+            <span>{text("Pending / uncollected", "غير محصّل")}</span>
             <strong>
               {auditOrders
                 ? money(auditOrders.collection.uncollectedAmount)
@@ -1656,14 +1654,14 @@ export function AdminTargets({
             </small>
           </div>
           <div>
-            <span>Discounts applied</span>
+            <span>{text("Discounts applied", "الخصومات المطبقة")}</span>
             <strong>
               {auditOrders ? money(auditOrders.discountsApplied) : "—"}
             </strong>
             <small>Across valid, non-cancelled orders</small>
           </div>
           <div>
-            <span>Estimated cost</span>
+            <span>{text("Estimated cost", "التكلفة التقديرية")}</span>
             <strong>
               {auditOrders?.estimatedCost == null
                 ? "Set cost on active target"
@@ -1672,7 +1670,7 @@ export function AdminTargets({
             <small>Uses active target's saved cost assumption</small>
           </div>
           <div>
-            <span>Estimated net profit</span>
+            <span>{text("Estimated net profit", "صافي الربح التقديري")}</span>
             <strong>
               {auditOrders?.estimatedNetProfit == null
                 ? "—"
@@ -1681,7 +1679,7 @@ export function AdminTargets({
             <small>Net merchandise after discounts and estimated cost</small>
           </div>
           <div>
-            <span>Active targets</span>
+            <span>{text("Active targets", "الأهداف النشطة")}</span>
             <strong>{auditOrders?.activeTargets ?? "—"}</strong>
             <small>Saved in admin_targets</small>
           </div>

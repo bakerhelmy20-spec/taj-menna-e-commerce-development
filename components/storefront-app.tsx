@@ -7269,7 +7269,7 @@ function Admin({
                           >
                             <i />
                             {product.stock === 0
-                              ? "Out of stock"
+                              ? (isArabic ? "نفدت" : "Out of stock")
                               : product.stock < 12
                                 ? `Low stock · ${product.stock}`
                                 : `In stock · ${product.stock}`}

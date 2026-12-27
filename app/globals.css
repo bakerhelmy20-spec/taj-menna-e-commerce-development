@@ -179,7 +179,9 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
   .products-admin .table-scroll td:nth-child(5)::before{content:'Stock';display:block}
   .products-admin .table-scroll td:nth-child(6)::before{content:'Published';display:block}
   .products-admin .table-scroll td:nth-child(7)::before{content:'Actions';display:block}
-  html[dir='rtl'] .products-admin .table-scroll tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);direction:rtl}
+  html[dir='rtl'] .products-admin .table-scroll tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;direction:ltr}
+  html[dir='rtl'] .products-admin .table-scroll tr>td{direction:rtl;text-align:right}
+  html[dir='rtl'] .products-admin .table-scroll tr>td:nth-child(2),html[dir='rtl'] .products-admin .table-scroll tr>td:nth-child(4){direction:ltr;text-align:right}
   html[dir='rtl'] .products-admin .table-scroll td:nth-child(2)::before{content:'الباركود'}
   html[dir='rtl'] .products-admin .table-scroll td:nth-child(3)::before{content:'الفئة'}
   html[dir='rtl'] .products-admin .table-scroll td:nth-child(4)::before{content:'السعر'}

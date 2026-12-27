@@ -28,6 +28,7 @@ type Log = {
   next_followup_at: string | null;
   notes: string;
   created_at: string;
+  orderKey?: string;
 };
 type Props = {
   orders: Order[];
@@ -74,16 +75,26 @@ function OrderConfirmationContent({
         active = false;
       };
     }
-    void supabase
-      .from("order_confirmation_logs")
-      .select(
-        "id,order_id,outcome,assigned_to_email,next_followup_at,notes,created_at",
-      )
-      .in("order_id", ids)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (active) setLogs((data ?? []) as Log[]);
-      });
+    void (async () => {
+      const pairs = await Promise.all(
+        orders.map(async (order) => ({
+          key: order.id,
+          resolved: await resolveOrderUuid(supabase, order.id),
+        })),
+      );
+      const resolvedIds = pairs.map((pair) => pair.resolved).filter(Boolean) as string[];
+      const { data } = await supabase
+        .from("order_confirmation_logs")
+        .select("id,order_id,outcome,assigned_to_email,next_followup_at,notes,created_at")
+        .in("order_id", resolvedIds)
+        .order("created_at", { ascending: false });
+      if (!active) return;
+      const keyByResolved = new Map(pairs.filter((pair) => pair.resolved).map((pair) => [pair.resolved, pair.key]));
+      setLogs((data ?? []).map((log) => ({
+        ...(log as Log),
+        orderKey: keyByResolved.get(log.order_id),
+      })));
+    })();
     return () => {
       active = false;
     };
@@ -92,6 +103,7 @@ function OrderConfirmationContent({
     const result = new Map<string, Log>();
     logs.forEach((log) => {
       if (!result.has(log.order_id)) result.set(log.order_id, log);
+      if (log.orderKey && !result.has(log.orderKey)) result.set(log.orderKey, log);
     });
     // Logs are stored with the database UUID, while the UI may identify an
     // order by its order number or receipt number. Index all known aliases.
@@ -166,7 +178,11 @@ function OrderConfirmationContent({
       setSavingId(null);
       return;
     }
-    if (data) setLogs((current) => [data as Log, ...current]);
+    if (data)
+      setLogs((current) => [
+        { ...(data as Log), orderKey: order.id },
+        ...current,
+      ]);
     if (form.outcome === "confirmed") onStatusChange(order.id, "Processing");
     if (form.outcome === "cancelled") onStatusChange(order.id, "Cancelled");
     toast.success(isArabic ? "تم حفظ متابعة الطلب." : "Order follow-up saved.");

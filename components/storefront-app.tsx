@@ -6954,7 +6954,7 @@ function Admin({
                     key={name}
                   >
                     <Icon size={17} />
-                    {name === "Staff" && isArabic ? "الموظفون" : name}
+                    {navLabel(name)}
                   </button>
                 ))}
             </div>
@@ -7003,7 +7003,7 @@ function Admin({
                   }}
                 >
                   <Icon size={16} />
-                  {name === "Staff" && isArabic ? "الموظفون" : name}
+                  {navLabel(name)}
                 </button>
               ))}
               <button onClick={onBack}>
@@ -7030,10 +7030,10 @@ function Admin({
             <span className="eyebrow">{tx("TAJ MENNA / ADMIN", "تاج منة / الإدارة")}</span>
             <h1>
               {tab === "Overview"
-                ? `${greeting}, Menna.`
+                ? `${tx(greeting, greeting === "Good morning" ? "صباح الخير" : "مساء الخير")}، منة`
                 : tab === "Staff" && isArabic
                   ? "الموظفون"
-                  : tab}
+                  : navLabel(tab)}
             </h1>
           </div>
           <div

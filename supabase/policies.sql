@@ -173,4 +173,7 @@ create policy "Users read notifications" on public.notifications
 drop policy if exists "Users update own notifications" on public.notifications;
 create policy "Users update own notifications" on public.notifications
   for update to authenticated
-  using (auth.uid() = user_id or public.current_staff_role() = 'admin')
+  using (auth.uid() = user_id or public.current_staff_role() = 'admin');
+drop policy if exists "Staff delete notifications" on public.notifications;
+create policy "Staff delete notifications" on public.notifications for delete to authenticated
+  using (auth.uid() = user_id or public.current_staff_role() in ('admin','employee'));

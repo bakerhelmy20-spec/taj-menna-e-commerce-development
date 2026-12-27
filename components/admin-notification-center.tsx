@@ -172,13 +172,15 @@ export function AdminNotificationCenter() {
 
   const markReadAndNavigate = async (item: AdminNotification) => {
     if (!item.is_read) {
-      const { error } = await client.from('notifications').update({ is_read: true }).eq('id', item.id)
+      const previous = items
+      setItems(current => current.filter(value => value.id !== item.id))
+      setUnreadCount(current => Math.max(0, current - 1))
+      const { error } = await client.from('notifications').delete().eq('id', item.id)
       if (error) {
-        console.error('[Taj Menna] Could not mark notification as read:', error.message)
+        setItems(previous)
+        setUnreadCount(current => current + 1)
+        console.error('[Taj Menna] Could not delete notification:', error.message)
         toast.error('Could not mark notification as read.')
-      } else {
-        setItems(current => current.filter(value => value.id !== item.id))
-        void refreshUnreadCount()
       }
     }
     setOpen(false)
@@ -188,24 +190,30 @@ export function AdminNotificationCenter() {
 
   const dismissNotification = async (id: string, event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
-    const { error } = await client.from('notifications').update({ is_read: true }).eq('id', id)
-    if (error) {
-      console.error('[Taj Menna] Could not dismiss notification:', error.message)
-      toast.error('Could not mark notification as read.')
-      return
-    }
+    const previous = items
     setItems(current => current.filter(item => item.id !== id))
-    void refreshUnreadCount()
+    setUnreadCount(current => Math.max(0, current - 1))
+    const { error } = await client.from('notifications').delete().eq('id', id)
+    if (error) {
+      setItems(previous)
+      setUnreadCount(current => current + 1)
+      console.error('[Taj Menna] Could not delete notification:', error.message)
+      toast.error('Could not mark notification as read.')
+    }
   }
 
   const markAllRead = async () => {
-    const { error } = await client.from('notifications').update({ is_read: true }).eq('is_read', false)
-    if (error) {
-      toast.error('Could not mark notifications as read.')
-      return
-    }
+    const previous = items
+    const ids = items.map(item => item.id)
+    if (!ids.length) return
     setItems([])
     setUnreadCount(0)
+    const { error } = await client.from('notifications').delete().in('id', ids)
+    if (error) {
+      setItems(previous)
+      setUnreadCount(previous.length)
+      toast.error('Could not mark notifications as read.')
+    }
   }
 
   const enableBrowserNotifications = async () => {

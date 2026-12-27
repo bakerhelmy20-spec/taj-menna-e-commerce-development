@@ -2509,3 +2509,20 @@ html[dir='rtl'] .admin-layout .admin-main{margin-inline:0;padding-inline-start:c
 }
 html[dir='rtl'] .admin-layout .orders-manager table{min-width:1200px}
 html[dir='rtl'] .admin-layout .orders-manager th:nth-child(7),html[dir='rtl'] .admin-layout .orders-manager td:nth-child(7){min-width:170px;padding-inline:32px}
+@media(max-width:760px){
+  .admin-layout .admin-main{overflow-x:hidden}
+  .admin-layout .orders-card,.admin-layout .orders-card .orders-manager,.admin-layout .orders-card .orders-manager .table-scroll,
+  .admin-layout .orders-card .orders-manager table,.admin-layout .orders-card .orders-manager tbody,
+  .admin-layout .orders-card .orders-manager tbody tr{
+    width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden
+  }
+  .admin-layout .orders-card .orders-manager tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+  .admin-layout .orders-card .orders-manager tbody tr>*{width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  .admin-layout .orders-card .orders-manager td>*{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  .admin-layout .orders-card .orders-manager td select,
+  .admin-layout .orders-card .orders-manager td button,
+  .admin-layout .orders-card .orders-manager td a{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+  .admin-layout .orders-card .orders-manager td select{display:block;overflow:hidden;text-overflow:ellipsis}
+  .admin-layout .orders-card .orders-manager td strong,
+  .admin-layout .orders-card .orders-manager td bdi{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+}

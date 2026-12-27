@@ -175,11 +175,11 @@ export function StockHistoryButton({
                           {log.change_amount}
                         </span>
                       </div>
-                      <p>
+                      <p dir="ltr">
                         {log.stock_before} → {log.stock_after} ·{" "}
                         {isArabic ? reason[1] : reason[0]}
                       </p>
-                      <small>
+                      <small className="stock-history-meta">
                         {log.reference_id ? `#${log.reference_id} · ` : ""}
                         {log.actor_email ?? ""} ·{" "}
                         {new Date(log.created_at).toLocaleString(

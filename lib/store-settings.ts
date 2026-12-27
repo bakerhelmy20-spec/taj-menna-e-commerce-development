@@ -34,7 +34,7 @@ export const defaultStoreContactSettings: StoreContactSettings = {
   shipping_cost: 85,
   free_shipping_threshold: 1500,
   governorate_shipping_rates: {},
-  low_stock_threshold: 5,
+  low_stock_threshold: 10,
   brand_name: 'Taj Menna',
   brand_name_ar: 'تاج منة',
   logo_url: '/taj-menna-logo.png',

@@ -239,7 +239,7 @@ export async function GET(request: Request) {
     }
     const categories = [...categoryMap.values()].sort((a, b) => b.retailValue - a.retailValue)
     const totalStockUnits = catalogProducts.reduce((sum, product) => sum + Math.max(0, product.stock), 0)
-    const lowStockThreshold = Math.max(1, Number((settings[0] ?? {}).low_stock_threshold) || 3)
+    const lowStockThreshold = Math.max(1, Number((settings[0] ?? {}).low_stock_threshold) || 10)
     const restockProducts = catalogProducts.filter(product => product.published && product.stock <= lowStockThreshold).sort((a, b) => b.purchasedUnits - a.purchasedUnits).slice(0, 10)
     const topSellingProducts = [...catalogProducts].filter(product => product.purchasedUnits > 0).sort((a, b) => b.purchasedUnits - a.purchasedUnits).slice(0, 8)
     const cartValue = catalogProducts.reduce((sum, product) => sum + product.cartValue, 0)

@@ -46,6 +46,7 @@ type Props = {
   isArabic: boolean;
   adminEmail?: string;
   onRefresh: () => Promise<void>;
+  threshold?: number;
 };
 type Tab = "warehouses" | "suppliers" | "purchase" | "adjustments";
 
@@ -55,6 +56,7 @@ export function WarehouseSupplyManager({
   isArabic,
   adminEmail,
   onRefresh,
+  threshold = 10,
 }: Props) {
   const [tab, setTab] = useState<Tab>("warehouses");
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -123,11 +125,11 @@ export function WarehouseSupplyManager({
         0,
       );
     const low = products.filter(
-      (product) => Number(product.stock) > 0 && Number(product.stock) <= 5,
+      (product) => Number(product.stock) > 0 && Number(product.stock) <= threshold,
     ).length;
     const out = products.filter((product) => Number(product.stock) <= 0).length;
     return { retailStockValue, inTransitValue, alerts: low + out, low, out };
-  }, [products, purchaseOrders]);
+  }, [products, purchaseOrders, threshold]);
   const migrationError = (
     error: { code?: string; message?: string } | null,
     name: string,

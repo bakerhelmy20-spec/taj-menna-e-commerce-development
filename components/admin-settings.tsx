@@ -40,7 +40,7 @@ export function AdminSettings({
     String(initialSettings.free_shipping_threshold ?? 1500),
   );
   const [lowStockThreshold, setLowStockThreshold] = useState(
-    String(initialSettings.low_stock_threshold ?? 5),
+    String(initialSettings.low_stock_threshold ?? 10),
   );
   const [governorateRates, setGovernorateRates] = useState<
     Record<string, number>
@@ -51,7 +51,7 @@ export function AdminSettings({
     setFreeShippingThreshold(
       String(initialSettings.free_shipping_threshold ?? 1500),
     );
-    setLowStockThreshold(String(initialSettings.low_stock_threshold ?? 5));
+    setLowStockThreshold(String(initialSettings.low_stock_threshold ?? 10));
     setGovernorateRates(initialSettings.governorate_shipping_rates ?? {});
   }, [initialSettings]);
   const saveShipping = async () => {

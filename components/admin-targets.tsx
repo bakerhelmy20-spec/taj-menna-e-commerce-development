@@ -385,7 +385,7 @@ export function AdminTargets({
     useState<number | null>(null);
   const [manualStep, setManualStep] = useState("");
   const [loadError, setLoadError] = useState("");
-  const stockThreshold = Math.max(1, Number(snapshot?.catalog.lowStockThreshold) || 3);
+  const stockThreshold = Math.max(1, Number(snapshot?.catalog.lowStockThreshold) || 10);
   const effectiveLowStock = snapshot
     ? snapshot.catalog.products.filter(
         (product) => product.published !== false && product.stock > 0 && product.stock <= stockThreshold,
@@ -884,7 +884,7 @@ export function AdminTargets({
         source: "advisor",
       });
     const lowStock = products
-      .filter((product) => product.published !== false && product.stock > 0 && product.stock <= (source.catalog.lowStockThreshold ?? 3) && product.purchasedUnits > 0)
+      .filter((product) => product.published !== false && product.stock > 0 && product.stock <= (source.catalog.lowStockThreshold ?? 10) && product.purchasedUnits > 0)
       .sort((a, b) => b.purchasedUnits - a.purchasedUnits)[0];
     if (lowStock)
       generated.push({
@@ -1042,7 +1042,7 @@ export function AdminTargets({
         id: "inventory-capacity",
         title: "Protect target capacity by replenishing inventory",
         detail: `In-stock retail value is ${money(source.catalog.inventoryValue)}, ${money(inventoryGap)} below the remaining target gap of ${money(sourceRemaining)}. Prioritize replenishment before increasing promotion.`,
-        reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at 1–3 units`,
+        reason: `${source.catalog.outOfStock} out of stock · ${source.catalog.lowStock} at ≤ ${source.catalog.lowStockThreshold ?? 10} units`,
         href: "/admin/products",
         completed: false,
         source: "advisor",

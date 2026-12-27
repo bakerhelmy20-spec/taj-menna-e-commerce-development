@@ -197,6 +197,11 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
   color: var(--analytics-rose);
   font-size: 16px;
 }
+.analytics-funnel-step::after,
+.analytics-funnel-step:not(:last-child)::after {
+  content: none !important;
+  display: none !important;
+}
 
 @media (min-width:761px){
   .values .value-grid{grid-template-columns:repeat(2,minmax(220px,320px));justify-content:center}

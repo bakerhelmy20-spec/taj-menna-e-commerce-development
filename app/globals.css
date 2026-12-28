@@ -256,13 +256,19 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
 }
 @media(max-width:480px){
   .cashier-pos>header{align-items:flex-start}
-  .cashier-header-actions{flex-direction:column;align-items:stretch}
+  .cashier-header-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .cashier-return-launcher{white-space:normal;text-align:center}
   .cashier-return-fields{grid-template-columns:1fr}
   .cashier-return-fields>label:nth-child(2){grid-column:auto}
   .cashier-return-order-heading{align-items:flex-start;flex-direction:column}
   .cashier-return-order-heading button{width:100%}
 }
+.cashier-header-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cashier-barcode-scanner>label{display:flex!important;flex:1 1 auto;min-width:0}
+.cashier-barcode-scanner input{flex:1 1 auto;min-width:0}
+.cashier-barcode-scanner>button{flex-shrink:0;white-space:nowrap}
+.cashier-mobile-cart-bar{display:none}
+@media(max-width:760px){.cashier-mobile-cart-bar{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px -1rem 0;padding:10px 1rem;border-top:1px solid var(--line);background:var(--paper);box-shadow:0 -8px 20px rgba(40,31,28,.08)}.cashier-mobile-cart-bar strong{white-space:nowrap}.cashier-mobile-cart-bar button{flex-shrink:0;white-space:nowrap;padding:8px 12px;background:var(--ink);color:#fff;border-radius:6px;font-size:.75rem}}
 @page sales-report-page{size:A4 landscape;margin:12mm}
 @media print{
   .cashier-return-overlay{display:none!important}

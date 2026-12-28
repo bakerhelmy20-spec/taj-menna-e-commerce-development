@@ -10,6 +10,7 @@ import { logInventoryMovement } from '@/lib/inventory-log'
 import type { StaffUser } from '@/lib/staff-roles'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 import { shareInvoice } from '@/lib/share-invoice'
+import { useLanguage } from '@/components/language-provider'
 
 type PosProduct = { id: number; name: string; category: string; price: number; stock: number; barcode: string; image_url?: string; image: string }
 type CartLine = PosProduct & { quantity: number }
@@ -1306,6 +1307,8 @@ function ReceiptBarcode({ value }: { value: string }) {
 }
 
 function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, reportLoading }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void; onOpenReport: () => void; reportLoading: boolean }) {
+  const { isArabic } = useLanguage()
+  const tx = (en: string, ar: string) => isArabic ? ar : en
   const [staffEmployee, setStaffEmployee] = useState<any>(null)
   const [staffShift, setStaffShift] = useState<any>(null)
   const [staffAttendance, setStaffAttendance] = useState<any>(null)
@@ -1855,13 +1858,13 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
       <header>
         <div>
           <span className="eyebrow">TAJ MENNA / CASHIER</span>
-          <h1>Point of sale</h1>
-          <p>{user.email}</p>
+          <h1>{tx('Point of sale', 'نقطة البيع')}</h1>
+          <p dir="ltr">{user.email}</p>
         </div>
         <div className="cashier-header-actions">
-          {staffEmployee && <button type="button" className="cashier-header-action" onClick={() => setLeaveOpen(true)}>Request leave</button>}
-          <button type="button" className="cashier-header-action" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Returns</button>
-          <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>Sign out</button>
+          {staffEmployee && <button type="button" className="cashier-header-action" onClick={() => setLeaveOpen(true)}>{tx('Request leave', 'طلب إجازة')}</button>}
+          <button type="button" className="cashier-header-action" onClick={() => setReturnsOpen(true)} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>{tx('Returns', 'المرتجعات')}</button>
+          <button className="cashier-header-action cashier-header-action--signout" onClick={onSignOut} disabled={busy}>{tx('Sign out', 'تسجيل الخروج')}</button>
         </div>
       </header>
       {pinKioskOpen && <StaffPinKioskModal onClose={() => setPinKioskOpen(false)} />}
@@ -1885,20 +1888,29 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         </section>
       )}
       <div className="cashier-toolbar">
-        <div className="cashier-kiosk-bar"><button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>{staffEmployee && myOtp && <span className="staff-status present">My Code: {myOtp.slice(0, 3)} {myOtp.slice(3)} ({otpSeconds}s)</span>}</div><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products"/></label>
+        <div className="cashier-kiosk-bar"><button type="button" className="cashier-header-action" onClick={() => setPinKioskOpen(true)}>Staff PIN Kiosk / حضور الموظفين</button>{staffEmployee && myOtp && <span className="staff-status present">My Code: {myOtp.slice(0, 3)} {myOtp.slice(3)} ({otpSeconds}s)</span>}</div><label><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tx('Search products', 'ابحث عن منتج')}/></label>
         <form className="cashier-barcode-scanner" onSubmit={submitScan}>
           <label>
-            <span>Scan barcode</span>
-            <input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder="Scan or enter barcode" aria-label="Scan or enter product barcode" autoComplete="off"/>
+            <span>{tx('Scan barcode', 'مسح الباركود')}</span>
+            <input ref={scanInputRef} value={scannerCode} onChange={event => { setScannerCode(event.target.value); setScannerFeedback('') }} placeholder={tx('Scan or enter barcode', 'امسح أو أدخل الباركود')} aria-label={tx('Scan or enter product barcode', 'مسح أو إدخال باركود المنتج')} autoComplete="off"/>
           </label>
-          <button type="submit" className="dark-button" disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Add</button>
-          <button type="button" className="light-button" onClick={openCamera} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>Camera</button>
+          <button type="submit" className="dark-button" disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>{tx('ADD', 'إضافة')}</button>
+          <button type="button" className="light-button" onClick={openCamera} disabled={busy || Boolean(pendingStock) || stockRecoveryBlocked}>{tx('Camera', 'الكاميرا')}</button>
           {scannerFeedback && <p className="scanner-feedback" role="status">{scannerFeedback}</p>}
         </form>
         <div className="cashier-categories">
           {categories.map(item => <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>)}
         </div>
       </div>
+      {cart.length > 0 && (
+        <div className="cashier-mobile-cart-bar">
+          <span>{cart.reduce((count, line) => count + line.quantity, 0)} {tx('items', 'قطع')}</span>
+          <strong dir="ltr">{total.toLocaleString('en-EG')} EGP</strong>
+          <button type="button" onClick={() => document.getElementById('cashier-cart')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            {tx('Cart', 'السلة')}
+          </button>
+        </div>
+      )}
       <div className="cashier-grid">
         <div className="cashier-products">
           {visible.map(product => (
@@ -1906,13 +1918,13 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
               <img src={product.image_url || product.image} alt=""/>
               <span>{product.name}</span>
               <strong>{product.price.toLocaleString('en-EG')} EGP</strong>
-              <small>{product.stock} available</small>
+            <small><span dir="ltr">{product.stock}</span> {tx('available', 'متاح')}</small>
             </button>
           ))}
         </div>
         <div className="cashier-cart-column">
           <aside className="cashier-cart">
-            <h2><ShoppingCart size={18}/> Cart</h2>
+            <h2 id="cashier-cart"><ShoppingCart size={18}/> {tx('Cart', 'السلة')}</h2>
             {cart.length ? cart.map(line => (
               <div className="cashier-cart-line" key={line.id}>
                 <div><strong>{line.name}</strong><span>{line.price.toLocaleString('en-EG')} EGP</span></div>
@@ -1923,7 +1935,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
                   <button onClick={() => change(line.id, 0)} aria-label="Remove item" disabled={busy}><X size={14}/></button>
                 </div>
               </div>
-            )) : <p className="cashier-empty">Tap a product to begin.</p>}
+            )) : <p className="cashier-empty">{tx('Tap a product to begin.', 'اضغط على منتج للبدء.')}</p>}
             <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional sale note" rows={2} disabled={busy}/>
             <select value={payment} onChange={event => setPayment(event.target.value)} disabled={busy}>
               <option>Cash</option><option>InstaPay</option><option>Card</option><option>Wallet</option>
@@ -1944,7 +1956,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
             <div className="cashier-total"><span>Total</span><strong>{total.toLocaleString('en-EG')} EGP</strong></div>
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="dark-button full" disabled={!cart.length || busy || Boolean(pendingStock) || stockRecoveryBlocked || (payment !== 'Cash' && (!proofUrl || proofUploading))} onClick={() => void complete()}>
-              {busy ? 'Completing sale…' : 'Complete sale'} <Check size={15}/>
+              {busy ? tx('Completing sale…', 'جارٍ إتمام البيع…') : tx('COMPLETE SALE', 'إتمام البيع')} <Check size={15}/>
             </button>
           </aside>
           <div className="cashier-report-launcher print:hidden" dir="rtl">

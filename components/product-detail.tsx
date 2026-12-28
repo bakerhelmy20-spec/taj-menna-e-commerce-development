@@ -27,6 +27,7 @@ export default function ProductDetail({ product, productImages, productName, pro
   const lowStockThreshold = Math.max(1, Number(product.settings?.low_stock_threshold) || 10)
   const threshold = Number(product.settings?.free_shipping_threshold ?? 0)
   const thresholdLabel = threshold > 0 ? `${threshold.toLocaleString()} EGP` : ''
+  const displayDescription = productDescription || (isArabic ? 'قماش ناعم وانسيابي مصمم لراحة تدوم طوال اليوم.' : productDescription)
   const money = (amount: number) => currency === 'USD' ? `$${(amount / 48).toFixed(2)}` : `${amount.toLocaleString()} EGP`
   useEffect(() => { trackViewContent({ id: product.id, name: productName, category: product.category ?? '', value: price, currency }) }, [product.id, productName, product.category, price, currency])
   const addToBag = () => {

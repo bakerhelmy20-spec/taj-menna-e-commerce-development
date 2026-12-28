@@ -3372,7 +3372,7 @@ export default function StorefrontApp({
                       aria-controls="mobile-shop-links"
                       onClick={() => toggleMobileMenuSection("shop")}
                     >
-                      {"Shop / Collections"}
+                      {isArabic ? "التسوق / التشكيلات" : "Shop / Collections"}
                       <ChevronDown aria-hidden="true" />
                     </button>
                     <div
@@ -3395,7 +3395,7 @@ export default function StorefrontApp({
                           }
                           onClick={() => selectMobileCollection("All")}
                         >
-                          {"All Products"}
+                          {isArabic ? "كل المنتجات" : "All Products"}
                         </button>
                         <button
                           type="button"
@@ -3406,7 +3406,7 @@ export default function StorefrontApp({
                           }
                           onClick={() => selectMobileCollection("All", true)}
                         >
-                          {"New Arrivals"}
+                          {isArabic ? "وصل حديثًا" : "New Arrivals"}
                         </button>
                         {drawerCategories.map((item) => (
                           <button
@@ -3433,7 +3433,7 @@ export default function StorefrontApp({
                       aria-controls="mobile-care-links"
                       onClick={() => toggleMobileMenuSection("care")}
                     >
-                      {"Customer Care & Policies"}
+                      {isArabic ? "خدمة العملاء والسياسات" : "Customer Care & Policies"}
                       <ChevronDown aria-hidden="true" />
                     </button>
                     <div
@@ -3480,7 +3480,7 @@ export default function StorefrontApp({
                       onClick={closeMobileMenu}
                     >
                       <CircleUserRound size={14} aria-hidden="true" />
-                      {customerUser ? "My Account" : "Sign In"}
+                      {customerUser ? (isArabic ? "حسابي" : "My Account") : (isArabic ? "تسجيل الدخول" : "Sign In")}
                     </Link>
                     <Link
                       href={
@@ -3491,7 +3491,7 @@ export default function StorefrontApp({
                       onClick={closeMobileMenu}
                     >
                       <Heart size={14} aria-hidden="true" />
-                      {"Wishlist"}
+                      {isArabic ? "المفضلة" : "Wishlist"}
                       <span className="mobile-menu-count">
                         {wishlistIds.length}
                       </span>
@@ -3504,7 +3504,7 @@ export default function StorefrontApp({
                       }}
                     >
                       <ShoppingBag size={14} aria-hidden="true" />
-                      {"Cart"}
+                      {isArabic ? "السلة" : "Cart"}
                       <span className="mobile-menu-count">{cartCount}</span>
                     </button>
                   </div>
@@ -3524,7 +3524,7 @@ export default function StorefrontApp({
                       {isArabic ? "AR / EN" : "EN / AR"}
                     </button>
                     <label className="mobile-menu-currency">
-                      <span>{"Currency"}</span>
+                      <span>{isArabic ? "العملة" : "Currency"}</span>
                       <select
                         aria-label="Currency"
                         value={currency}

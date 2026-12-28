@@ -1149,6 +1149,7 @@ export default function StorefrontApp({
     address: string;
     city: string;
     items: string;
+    paymentMethod: string;
   } | null>(null);
   const [adminTab, setAdminTab] = useState("Overview");
   const [currency, setCurrency] = useState("EGP");
@@ -2312,6 +2313,13 @@ export default function StorefrontApp({
         }, {}),
     [products],
   );
+  const visibleCategories = useMemo(
+    () =>
+      categories.filter(
+        (item) => item === "All" || (categoryCounts[item] ?? 0) > 0,
+      ),
+    [categoryCounts],
+  );
   const showcaseProducts = useMemo(() => {
     const newestProducts = products
       .filter((product) => product.published)
@@ -3208,6 +3216,7 @@ export default function StorefrontApp({
               `${item.name} × ${item.quantity}${item.selectedColor ? ` (${item.selectedColor})` : ""}`,
           )
           .join("\n"),
+        paymentMethod: details.paymentMethod,
       });
       setCheckout(false);
       setCartOpen(false);
@@ -3770,7 +3779,7 @@ export default function StorefrontApp({
             </div>
             <div className="catalog-tools">
               <div className="category-tabs">
-                {categories.map((item) => {
+                {visibleCategories.map((item) => {
                   const count =
                     item === "All"
                       ? products.filter((product) => product.published).length
@@ -4426,14 +4435,18 @@ export default function StorefrontApp({
               <Check size={24} />
             </div>
             <span className="eyebrow">ORDER CONFIRMED</span>
-            <h2>Thank you for your order.</h2>
-            <p>Your Cash on Delivery order is on its way to being prepared.</p>
+            <h2>{isArabic ? "شكرًا لطلبك." : "Thank you for your order."}</h2>
+            <p>
+              {isArabic
+                ? "تم تأكيد طلبك وجارٍ تجهيزه."
+                : "Your order is on its way to being prepared."}
+            </p>
             <div className="confirmation-detail">
-              <span>Order number</span>
+              <span>{isArabic ? "رقم الطلب" : "Order number"}</span>
               <strong>{confirmation.id}</strong>
-              <span>Subtotal</span>
+              <span>{isArabic ? "الإجمالي الفرعي" : "Subtotal"}</span>
               <strong>{money(confirmation.subtotal)}</strong>
-              <span>Shipping</span>
+              <span>{isArabic ? "الشحن" : "Shipping"}</span>
               <strong>
                 {confirmation.shippingFee
                   ? money(confirmation.shippingFee)
@@ -4452,10 +4465,16 @@ export default function StorefrontApp({
                   </strong>
                 </>
               )}
-              <span>Total</span>
+              <span>{isArabic ? "الإجمالي" : "Total"}</span>
               <strong>{money(confirmation.total)}</strong>
-              <span>Payment</span>
-              <strong>Cash on delivery</strong>
+              <span>{isArabic ? "طريقة الدفع" : "Payment"}</span>
+              <strong>
+                {isArabic
+                  ? confirmation.paymentMethod === "Cash on delivery"
+                    ? "الدفع عند الاستلام"
+                    : confirmation.paymentMethod
+                  : confirmation.paymentMethod || "Cash on delivery"}
+              </strong>
             </div>
             <WhatsAppButton
               className="whatsapp-button full"
@@ -5513,8 +5532,8 @@ function Checkout({
                 <div className="wallet-payment-details">
                   <p>
                     {isArabic
-                      ? "اختاري طريقة التحويل ثم ارفعي إيصال الدفع."
-                      : "Select where you&apos;ll transfer the payment, then upload your receipt."}
+                      ? "حددي جهة التحويل ثم ارفعي إيصال الدفع."
+                      : "Select where you'll transfer the payment, then upload your receipt."}
                   </p>
                   <div
                     className="transfer-method-cards"
@@ -5953,7 +5972,16 @@ const ProductGallery = memo(function ProductGallery({
           variant="icon"
         />
         {product.stock <= 0 && (
-          <span className="out-of-stock-badge" role="status">
+          <span
+            className="out-of-stock-badge"
+            role="status"
+            style={{
+              whiteSpace: "nowrap",
+              maxWidth: "calc(100% - 16px)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
             Out of Stock
           </span>
         )}

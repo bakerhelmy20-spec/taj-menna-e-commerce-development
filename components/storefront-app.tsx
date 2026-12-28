@@ -3668,14 +3668,15 @@ export default function StorefrontApp({
           <section className="lookbook" aria-labelledby="lookbook-title">
             <div className="lookbook-heading">
               <div>
-                <span className="eyebrow">TAJ MENNA · CAMPAIGN</span>
-                <h2 id="lookbook-title">A Story to Wear</h2>
+                <span className="eyebrow">{isArabic ? "تاج منة · الحملة" : "TAJ MENNA · CAMPAIGN"}</span>
+                <h2 id="lookbook-title">
+                  {isArabic ? "قصة تُرتدى" : "A Story to Wear"}
+                </h2>
               </div>
-              <p>
-                Quiet details, unforgettable presence.
-                <br />
-                Discover a collection designed to accompany you with effortless
-                elegance.
+              <p dir={isArabic ? "rtl" : undefined}>
+                {isArabic
+                  ? "تفاصيل هادئة وحضور لا يُنسى. تشكيلة صُممت لترافقك بأناقة سهلة."
+                  : "Quiet details, unforgettable presence. Discover a collection designed to accompany you with effortless elegance."}
               </p>
             </div>
             <div
@@ -3772,13 +3773,15 @@ export default function StorefrontApp({
           <section className="collection" id="collection">
             <div className="section-heading">
               <div>
-                <span className="eyebrow">CURATED FOR YOU</span>
-                <h2>The collection</h2>
+                <span className="eyebrow">
+                  {isArabic ? "مختارات لكِ" : "CURATED FOR YOU"}
+                </span>
+                <h2>{isArabic ? "التشكيلة" : "The collection"}</h2>
               </div>
-              <p>
-                Pieces designed to move with you,
-                <br />
-                from morning light to evening glow.
+              <p dir={isArabic ? "rtl" : undefined}>
+                {isArabic
+                  ? "قطع صُممت لترافق حركتك، من ضوء الصباح حتى وهج المساء."
+                  : "Pieces designed to move with you, from morning light to evening glow."}
               </p>
             </div>
             <div className="catalog-tools">

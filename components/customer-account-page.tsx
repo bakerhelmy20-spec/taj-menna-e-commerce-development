@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
-import { ArrowRight, Camera, ChevronDown, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound, RotateCcw } from 'lucide-react'
+import { ArrowRight, Camera, Eye, Heart, MapPin, Package, RefreshCw, Trash2, UserRound, RotateCcw } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useCustomerAuthUser } from '@/lib/customer-auth'
 import { CustomerOrderDetailsDialog, type CustomerOrder } from '@/components/customer-order-details-dialog'
@@ -13,6 +13,7 @@ import { loadCustomerWishlistIds } from '@/lib/customer-wishlist'
 import { readGuestCartItems, writeGuestCartItems, type GuestCartItem } from '@/lib/customer-cart'
 import { toast } from 'sonner'
 import { getImageUrl } from '@/lib/image-url'
+import { useLanguage } from '@/components/language-provider'
 import type { AuthChangeEvent } from '@supabase/supabase-js'
 
 type CustomerProfile = { full_name?: string | null; phone?: string | null; email?: string | null; avatar_url?: string | null }
@@ -48,6 +49,8 @@ const ACCOUNT_TABS: { id: AccountTab; label: string; icon: ReactNode }[] = [
 ]
 
 export function CustomerAccountPage() {
+  const { isArabic } = useLanguage()
+  const tx = (en: string, ar: string) => isArabic ? ar : en
   const router = useRouter()
   const { mutate: mutateCache } = useSWRConfig()
   const { user, isLoading: authLoading } = useCustomerAuthUser()
@@ -87,7 +90,10 @@ export function CustomerAccountPage() {
     router.push('/')
   }, [router])
   const [activeTab, setActiveTab] = useState<AccountTab>('orders')
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const accountTabs = ACCOUNT_TABS.map(tab => ({
+    ...tab,
+    label: tx(tab.label, tab.id === 'orders' ? 'طلباتك' : tab.id === 'profile' ? 'ملفك الشخصي' : 'مفضلتك'),
+  }))
   const { data: profile, mutate: mutateProfile } = useSWR<CustomerProfile | null>(user && supabase ? ['customer-profile', user.id] : null, async () => {
     const { data, error } = await supabase!.from('profiles').select('full_name,phone,email,avatar_url').eq('id', user!.id).maybeSingle()
     if (error) throw error
@@ -405,30 +411,22 @@ export function CustomerAccountPage() {
         <p>Manage your details and follow your orders from dispatch to delivery.</p>
       </section>
 
-      <nav className="customer-account-mobile-tabs" aria-label="Account sections">
-        <button type="button" className="customer-account-mobile-toggle" onClick={() => setIsMobileMenuOpen(prev => !prev)} aria-expanded={isMobileMenuOpen}>
-          {ACCOUNT_TABS.find(tab => tab.id === activeTab)?.label || 'Your orders'}
-          <ChevronDown className={`chevron${isMobileMenuOpen ? ' is-open' : ''}`} aria-hidden="true" />
-        </button>
-        {isMobileMenuOpen && (
-          <div className="customer-account-mobile-menu">
-            {ACCOUNT_TABS.map(tab => (
-              <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={nextTab => { setActiveTab(nextTab); setIsMobileMenuOpen(false); }} />
-            ))}
-          </div>
-        )}
+      <nav className="customer-account-mobile-tabs" aria-label={tx('Account sections', 'أقسام الحساب')}>
+        {accountTabs.map(tab => (
+          <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={setActiveTab} />
+        ))}
       </nav>
 
       <div className="customer-account-layout">
         <nav className="customer-account-sidebar" aria-label="Account sections">
-          {ACCOUNT_TABS.map(tab => (
+          {accountTabs.map(tab => (
             <AccountTabButton key={tab.id} tab={tab.id} active={activeTab === tab.id} label={tab.label} icon={tab.icon} onSelect={setActiveTab} />
           ))}
         </nav>
         <div className="customer-account-content">
           {activeTab === 'profile' && (
             <section className="customer-account-card" aria-labelledby="account-profile-title">
-          <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">ACCOUNT DETAILS</span><h2 id="account-profile-title">Your profile</h2></div></div>
+          <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">{tx('ACCOUNT DETAILS', 'بيانات الحساب')}</span><h2 id="account-profile-title">{tx('Your profile', 'ملفك الشخصي')}</h2></div></div>
           <div className="customer-profile-avatar-row"><div className="customer-avatar">{avatarUrl ? <img src={avatarUrl} alt={`${name}'s profile`} /> : <span>{initials}</span>}</div><div><strong>{name}</strong><span>{profile?.email || user.email || '—'}</span></div><input ref={fileInputRef} className="customer-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void uploadAvatar(event.target.files?.[0])} /><button className="customer-secondary-button" type="button" disabled={avatarBusy} onClick={() => fileInputRef.current?.click()}><Camera aria-hidden="true" />{avatarBusy ? 'Uploading…' : 'Change photo'}</button></div>
           <form className="customer-account-form" onSubmit={saveProfile}>
             <label>Full name<input autoComplete="name" required value={fullName} onChange={event => setFullName(event.target.value)} /></label>
@@ -441,7 +439,7 @@ export function CustomerAccountPage() {
         )}
         {activeTab === 'profile' && (
           <section className="customer-account-card customer-addresses-card" aria-labelledby="customer-addresses-title">
-          <div className="customer-account-card-heading"><MapPin aria-hidden="true" /><div><span className="eyebrow">DELIVERY DETAILS</span><h2 id="customer-addresses-title">Saved Addresses</h2></div><button className="customer-secondary-button" type="button" onClick={() => { resetAddressForm(); setAddressFormOpen(true); setAddressMessage('') }}><span aria-hidden="true">+</span> Add address</button></div>
+           <div className="customer-account-card-heading"><MapPin aria-hidden="true" /><div><span className="eyebrow">{tx('DELIVERY DETAILS', 'تفاصيل التوصيل')}</span><h2 id="customer-addresses-title">{tx('Saved Addresses', 'العناوين المحفوظة')}</h2></div><button className="customer-secondary-button" type="button" onClick={() => { resetAddressForm(); setAddressFormOpen(true); setAddressMessage('') }}><span aria-hidden="true">+</span> {tx('Add address', 'إضافة عنوان')}</button></div>
           {addressError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your saved addresses. Please refresh the page.</p>}
           {addressesLoading && <p className="customer-order-state" role="status">Loading your addresses…</p>}
           {!addressesLoading && !addressError && !addresses?.length && <p className="customer-order-state">No saved addresses yet. Add one for faster checkout.</p>}
@@ -479,7 +477,7 @@ export function CustomerAccountPage() {
         )}
         {activeTab === 'orders' && (
           <section className="customer-account-card customer-orders-card" aria-labelledby="customer-orders-title">
-          <div className="customer-account-card-heading"><Package aria-hidden="true" /><div><span className="eyebrow">ORDER HISTORY</span><h2 id="customer-orders-title">Your orders</h2></div><button className="customer-refresh" type="button" onClick={() => void mutate()} aria-label="Refresh orders"><RefreshCw aria-hidden="true" /></button></div>
+           <div className="customer-account-card-heading"><Package aria-hidden="true" /><div><span className="eyebrow">{tx('ORDER HISTORY', 'سجل الطلبات')}</span><h2 id="customer-orders-title">{tx('Your orders', 'طلباتك')}</h2></div><button className="customer-refresh" type="button" onClick={() => void mutate()} aria-label={tx('Refresh orders', 'تحديث الطلبات')}><RefreshCw aria-hidden="true" /></button></div>
           {ordersLoading && <p className="customer-order-state" role="status">Loading your orders…</p>}
           {orderError && <p className="customer-order-state" role="alert">We couldn&apos;t load your orders. Please try again.</p>}
           {!ordersLoading && !orderError && (!orders || orders.length === 0) && <div className="customer-empty-orders"><Package aria-hidden="true" /><p>Your order history will appear here after checkout.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}

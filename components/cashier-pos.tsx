@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import JsBarcode from 'jsbarcode'
-import { Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
+import { ArrowDown, Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { logInventoryMovement } from '@/lib/inventory-log'
@@ -1910,6 +1910,16 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
             {tx('Cart', 'السلة')}
           </button>
         </div>
+      )}
+      {cart.length > 0 && (
+        <button
+          type="button"
+          className="cashier-mobile-cart-jump"
+          aria-label={tx('Jump to cart', 'الانتقال إلى السلة')}
+          onClick={() => document.getElementById('cashier-cart')?.scrollIntoView({ behavior: 'smooth' })}
+        >
+          <ArrowDown size={20} aria-hidden="true" />
+        </button>
       )}
       <div className="cashier-grid">
         <div className="cashier-products">

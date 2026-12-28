@@ -268,7 +268,9 @@ html[dir='rtl'] .brand-name,html[dir='rtl'] .hero h1,html[dir='rtl'] .section-he
 .cashier-barcode-scanner input{flex:1 1 auto;min-width:0}
 .cashier-barcode-scanner>button{flex-shrink:0;white-space:nowrap}
 .cashier-mobile-cart-bar{display:none}
+.cashier-mobile-cart-jump{display:none}
 @media(max-width:760px){.cashier-mobile-cart-bar{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px -1rem 0;padding:10px 1rem;border-top:1px solid var(--line);background:var(--paper);box-shadow:0 -8px 20px rgba(40,31,28,.08)}.cashier-mobile-cart-bar strong{white-space:nowrap}.cashier-mobile-cart-bar button{flex-shrink:0;white-space:nowrap;padding:8px 12px;background:var(--ink);color:#fff;border-radius:6px;font-size:.75rem}}
+@media(max-width:768px){.cashier-mobile-cart-jump{position:fixed;right:16px;bottom:76px;z-index:31;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--ink);color:#fff;box-shadow:0 8px 22px rgba(40,31,28,.2)}.cashier-mobile-cart-jump:hover{background:var(--rose);color:#fff}}
 @page sales-report-page{size:A4 landscape;margin:12mm}
 @media print{
   .cashier-return-overlay{display:none!important}

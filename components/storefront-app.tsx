@@ -3455,19 +3455,23 @@ export default function StorefrontApp({
                           }
                           onClick={closeMobileMenu}
                         >
-                          {"Track Order / My Account"}
+                          {isArabic
+                            ? "تتبع الطلب / حسابي"
+                            : "Track Order / My Account"}
                         </Link>
                         <Link
                           href="/delivery-and-returns#shipping-delivery"
                           onClick={closeMobileMenu}
                         >
-                          {"Shipping & Delivery"}
+                          {isArabic ? "الشحن والتوصيل" : "Shipping & Delivery"}
                         </Link>
                         <Link
                           href="/delivery-and-returns#return-exchange"
                           onClick={closeMobileMenu}
                         >
-                          {"Return & Exchange Policy"}
+                          {isArabic
+                            ? "سياسة الاسترجاع والاستبدال"
+                            : "Return & Exchange Policy"}
                         </Link>
                       </div>
                     </div>

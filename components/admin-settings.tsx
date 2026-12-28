@@ -88,18 +88,6 @@ export function AdminSettings({
   ];
   return (
     <div className="admin-settings-tabs-shell" dir={isArabic ? "rtl" : "ltr"}>
-      <div className="settings-health-strip">
-        <span>
-          {isArabic ? "صحة سريعة واختصارات" : "Quick Health & Shortcuts"}
-        </span>
-        <a href="/admin?tab=Fulfillment">
-          {isArabic ? "التجهيز" : "Fulfillment"}
-        </a>
-        <a href="/admin?tab=Support%20%26%20Automation#permissions">
-          {isArabic ? "الصلاحيات" : "Permissions"}
-        </a>
-        <a href="/admin?tab=Staff">{isArabic ? "الموظفون" : "Staff"}</a>
-      </div>
       <nav
         className="staff-tabs admin-settings-tabs"
         aria-label={isArabic ? "أقسام الإعدادات" : "Settings sections"}

@@ -404,11 +404,11 @@ export function CustomerAccountPage() {
 
   return (
     <main className="info-page customer-account-page">
-      <header className="info-header"><Link href="/" className="info-back">TAJ MENNA</Link><button className="text-link" type="button" onClick={() => void signOut()}>Sign out</button></header>
+      <header className="info-header"><Link href="/" className="info-back">TAJ MENNA</Link><button className="text-link" type="button" onClick={() => void signOut()}>{tx('Sign out', 'تسجيل الخروج')}</button></header>
       <section className="customer-account-intro">
         <span className="eyebrow">TAJ MENNA · YOUR ACCOUNT</span>
         <div className="customer-welcome-row"><div className="customer-avatar customer-avatar-large">{avatarUrl ? <img src={avatarUrl} alt="" /> : <span>{initials}</span>}</div><h1>Welcome back, {name.split(' ')[0]}</h1></div>
-        <p>Manage your details and follow your orders from dispatch to delivery.</p>
+        <p>{tx('Manage your details and follow your orders from dispatch to delivery.', 'إدارة بياناتك ومتابعة طلباتك من التجهيز حتى التوصيل.')}</p>
       </section>
 
       <nav className="customer-account-mobile-tabs" aria-label={tx('Account sections', 'أقسام الحساب')}>
@@ -429,8 +429,8 @@ export function CustomerAccountPage() {
           <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">{tx('ACCOUNT DETAILS', 'بيانات الحساب')}</span><h2 id="account-profile-title">{tx('Your profile', 'ملفك الشخصي')}</h2></div></div>
           <div className="customer-profile-avatar-row"><div className="customer-avatar">{avatarUrl ? <img src={avatarUrl} alt={`${name}'s profile`} /> : <span>{initials}</span>}</div><div><strong>{name}</strong><span>{profile?.email || user.email || '—'}</span></div><input ref={fileInputRef} className="customer-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void uploadAvatar(event.target.files?.[0])} /><button className="customer-secondary-button" type="button" disabled={avatarBusy} onClick={() => fileInputRef.current?.click()}><Camera aria-hidden="true" />{avatarBusy ? 'Uploading…' : 'Change photo'}</button></div>
           <form className="customer-account-form" onSubmit={saveProfile}>
-            <label>Full name<input autoComplete="name" required value={fullName} onChange={event => setFullName(event.target.value)} /></label>
-            <label>Phone number<input type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
+             <label>{tx('Full name', 'الاسم الكامل')}<input autoComplete="name" required value={fullName} onChange={event => setFullName(event.target.value)} /></label>
+             <label>{tx('Phone number', 'رقم الهاتف')}<input type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
             <p className="customer-account-readonly"><span>Email</span><strong>{profile?.email || user.email || '—'}</strong></p>
             <button className="dark-button full" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save profile'}</button>
             {profileMessage && <p className="customer-account-message" role="status">{profileMessage}</p>}
@@ -442,7 +442,7 @@ export function CustomerAccountPage() {
            <div className="customer-account-card-heading"><MapPin aria-hidden="true" /><div><span className="eyebrow">{tx('DELIVERY DETAILS', 'تفاصيل التوصيل')}</span><h2 id="customer-addresses-title">{tx('Saved Addresses', 'العناوين المحفوظة')}</h2></div><button className="customer-secondary-button" type="button" onClick={() => { resetAddressForm(); setAddressFormOpen(true); setAddressMessage('') }}><span aria-hidden="true">+</span> {tx('Add address', 'إضافة عنوان')}</button></div>
           {addressError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your saved addresses. Please refresh the page.</p>}
           {addressesLoading && <p className="customer-order-state" role="status">Loading your addresses…</p>}
-          {!addressesLoading && !addressError && !addresses?.length && <p className="customer-order-state">No saved addresses yet. Add one for faster checkout.</p>}
+           {!addressesLoading && !addressError && !addresses?.length && <p className="customer-order-state">{tx('No saved addresses yet. Add one for faster checkout.', 'لا توجد عناوين محفوظة بعد. أضف عنوانًا لإتمام الطلب أسرع.')}</p>}
           {!!addresses?.length && <ul className="customer-address-list">{addresses.map(address => <li className="customer-address-item" key={address.id}><div className="customer-address-top"><strong>{address.label}</strong>{address.is_default && <span className="customer-address-default">Default</span>}</div><p>{address.address}{address.governorate ? `, ${address.governorate}` : ''}</p>{address.location_url && <a href={address.location_url} target="_blank" rel="noreferrer">View map</a>}<div className="customer-address-actions"><button type="button" onClick={() => editAddress(address)}>Edit</button>{!address.is_default && <button type="button" onClick={() => void setDefaultAddress(address.id)}>Set as default</button>}<button type="button" onClick={() => void deleteAddress(address.id)}><Trash2 aria-hidden="true" /> Delete</button></div></li>)}</ul>}
           {addressFormOpen && <form className="customer-account-form customer-address-form" onSubmit={saveAddress}><h3>{editingAddressId ? 'Edit address' : 'Add address'}</h3><label>Label<select value={addressLabel} onChange={event => setAddressLabel(event.target.value)}><option>Home</option><option>Work</option><option value="Custom">Custom</option></select></label>{addressLabel === 'Custom' && <label>Custom label<input required value={customAddressLabel} onChange={event => setCustomAddressLabel(event.target.value)} placeholder="e.g. Parents&apos; home" /></label>}<label>Governorate<select required value={addressGovernorate} onChange={event => setAddressGovernorate(event.target.value)}><option value="">Select a governorate</option>{EGYPTIAN_GOVERNORATES.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label><label>Street / building address<input required autoComplete="street-address" value={streetAddress} onChange={event => setStreetAddress(event.target.value)} /></label><label>Google Maps link (optional)<input type="url" value={addressLocationUrl} onChange={event => setAddressLocationUrl(event.target.value)} /></label><label className="customer-checkbox-label"><input type="checkbox" checked={addressDefault} onChange={event => setAddressDefault(event.target.checked)} /> Set as default</label>{addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}<div className="customer-address-form-actions"><button className="dark-button" disabled={addressBusy}>{addressBusy ? 'Saving…' : 'Save address'}</button><button className="customer-secondary-button" type="button" onClick={resetAddressForm}>Cancel</button></div></form>}
           {!addressFormOpen && addressMessage && <p className="customer-account-message" role="status">{addressMessage}</p>}
@@ -454,7 +454,7 @@ export function CustomerAccountPage() {
           {wishlistLoading && <p className="customer-order-state" role="status">Loading your saved items…</p>}
           {wishlistError && <p className="customer-account-message customer-account-error" role="alert">We couldn&apos;t load your wishlist. Please try again.</p>}
           {wishlistMessage && <p className={`customer-account-message${wishlistMessage.startsWith('We could not') ? ' customer-account-error' : ''}`} role="status">{wishlistMessage}</p>}
-          {!wishlistLoading && !wishlistError && !wishlistProducts?.length && <div className="customer-empty-orders"><Heart aria-hidden="true" /><p>Your saved products will appear here.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}
+           {!wishlistLoading && !wishlistError && !wishlistProducts?.length && <div className="customer-empty-orders"><Heart aria-hidden="true" /><p>{tx('Your saved products will appear here.', 'ستظهر منتجاتك المحفوظة هنا.')}</p><Link href="/" className="text-link">{tx('Explore the collection', 'تصفح التشكيلة')} <ArrowRight aria-hidden="true" /></Link></div>}
           {!!wishlistProducts?.length && <ul className="customer-wishlist-list">{wishlistProducts.map(product => <li className="customer-wishlist-item" key={product.id}>
             {product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <span className="customer-wishlist-image-placeholder" aria-hidden="true"><Package /></span>}
             <div className="customer-wishlist-product">
@@ -468,10 +468,10 @@ export function CustomerAccountPage() {
           </li>)}</ul>}
           </section>
         )}
-        {activeTab === 'profile' && (
+           {activeTab === 'profile' && (
           <section className="customer-account-card" aria-labelledby="customer-password-title">
           <div className="customer-account-card-heading"><UserRound aria-hidden="true" /><div><span className="eyebrow">SECURITY</span><h2 id="customer-password-title">Change Password</h2></div></div>
-          {recoveryNotice && <p className="customer-account-message" role="status">Choose a new password to finish resetting your account.</p>}
+           {recoveryNotice && <p className="customer-account-message" role="status">{tx('Choose a new password to finish resetting your account.', 'اختر كلمة مرور جديدة لإكمال إعادة ضبط حسابك.')}</p>}
           <form className="customer-account-form" onSubmit={changePassword}><label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} /></label><button className="dark-button full" disabled={passwordBusy}>{passwordBusy ? 'Updating…' : 'Update password'}</button>{passwordMessage && <p className="customer-account-message" role="status">{passwordMessage}</p>}</form>
         </section>
         )}
@@ -480,7 +480,7 @@ export function CustomerAccountPage() {
            <div className="customer-account-card-heading"><Package aria-hidden="true" /><div><span className="eyebrow">{tx('ORDER HISTORY', 'سجل الطلبات')}</span><h2 id="customer-orders-title">{tx('Your orders', 'طلباتك')}</h2></div><button className="customer-refresh" type="button" onClick={() => void mutate()} aria-label={tx('Refresh orders', 'تحديث الطلبات')}><RefreshCw aria-hidden="true" /></button></div>
           {ordersLoading && <p className="customer-order-state" role="status">Loading your orders…</p>}
           {orderError && <p className="customer-order-state" role="alert">We couldn&apos;t load your orders. Please try again.</p>}
-          {!ordersLoading && !orderError && (!orders || orders.length === 0) && <div className="customer-empty-orders"><Package aria-hidden="true" /><p>Your order history will appear here after checkout.</p><Link href="/" className="text-link">Explore the collection <ArrowRight aria-hidden="true" /></Link></div>}
+           {!ordersLoading && !orderError && (!orders || orders.length === 0) && <div className="customer-empty-orders"><Package aria-hidden="true" /><p>{tx('Your order history will appear here after checkout.', 'سيظهر سجل طلباتك هنا بعد إتمام الطلب.')}</p><Link href="/" className="text-link">{tx('Explore the collection', 'تصفح التشكيلة')} <ArrowRight aria-hidden="true" /></Link></div>}
           {!!orders?.length && <ol className="customer-order-list">{orders.map(order => <li key={order.id} className="customer-order-item">
             <div className="customer-order-top"><div><div className="customer-order-number-row"><span className="customer-order-number">{order.order_number}</span><button className="customer-order-view" type="button" onClick={() => setSelectedOrder(order)} aria-label={`View details for order ${order.order_number}`}><Eye aria-hidden="true" /></button></div><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString('en-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div><span className={`customer-order-status customer-order-status-${(order.status || 'pending').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>{statusLabel(order.status)}</span></div>
             <div className="customer-order-bottom"><span>{order.payment_method || 'Cash on delivery'}</span><strong>{Number(order.total_amount).toLocaleString('en-EG')} EGP</strong><button className="customer-order-reorder" type="button" onClick={() => void reorder(order)}><RotateCcw aria-hidden="true" /> Reorder / إعادة الطلب</button></div>
@@ -489,7 +489,7 @@ export function CustomerAccountPage() {
         )}
         </div>
       </div>
-      <Link className="customer-account-back" href="/">Continue shopping <ArrowRight aria-hidden="true" /></Link>
+       <Link className="customer-account-back" href="/">{tx('Continue shopping', 'متابعة التسوق')} <ArrowRight aria-hidden="true" /></Link>
       <CustomerOrderDetailsDialog order={selectedOrder} onClose={closeOrderDetails} />
     </main>
   )

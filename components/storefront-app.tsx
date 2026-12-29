@@ -4746,6 +4746,7 @@ function Checkout({
   }) => Promise<void>;
 }) {
   const { isArabic } = useLanguage();
+  const tx = (en: string, ar: string) => (isArabic ? ar : en);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [locationUrl, setLocationUrl] = useState("");
   const [locationNotice, setLocationNotice] = useState<{
@@ -5211,7 +5212,7 @@ function Checkout({
           <X />
         </button>
         <span className="eyebrow">CHECKOUT · 0{step} / 02</span>
-        <h2>{step === 1 ? "Delivery & Contact" : "Payment"}</h2>
+        <h2>{step === 1 ? tx("Delivery & Contact", "بيانات التوصيل والتواصل") : tx("Payment", "الدفع")}</h2>
         <div className="progress">
           <i className={step >= 1 ? "on" : ""} />
           <i className={step >= 2 ? "on" : ""} />
@@ -5284,15 +5285,15 @@ function Checkout({
         {step === 2 && (
           <div className="checkout-summary">
             <div>
-              <span>Subtotal</span>
+              <span>{tx("Subtotal", "الإجمالي الفرعي")}</span>
               <strong>{money(subtotal)}</strong>
             </div>
             <div>
-              <span>Shipping</span>
+              <span>{tx("Shipping", "التوصيل")}</span>
               <strong>{shippingFee ? money(shippingFee) : "Free"}</strong>
             </div>
             <div>
-              <span>Total</span>
+              <span>{tx("Total", "الإجمالي")}</span>
               <strong>{money(grandTotal)}</strong>
             </div>
           </div>
@@ -5300,7 +5301,7 @@ function Checkout({
         {step === 1 && (
           <div className="field-grid">
             <label className="wide">
-              Full name
+              {tx("Full name", "الاسم بالكامل")}
               <input
                 required
                 autoComplete="name"
@@ -5310,7 +5311,7 @@ function Checkout({
               />
             </label>
             <label className="wide">
-              Phone number
+              {tx("Phone number", "رقم الهاتف")}
               <input
                 required
                 type="tel"
@@ -5347,7 +5348,7 @@ function Checkout({
               </select>
             </label>
             <label className="wide">
-              Full shipping address
+              {tx("Full shipping address", "عنوان التوصيل بالكامل")}
               <input
                 required={!hasLocationUrl}
                 value={details.address}
@@ -5357,7 +5358,7 @@ function Checkout({
             </label>
             <div className="wide checkout-location">
               <div className="checkout-location-heading">
-                <span>Location (Optional)</span>
+                <span>{tx("Location (Optional)", "الموقع (اختياري)")}</span>
                 <small>
                   Auto-detect your GPS pin or paste a Google Maps link
                 </small>
@@ -5448,7 +5449,7 @@ function Checkout({
                 </h3>
               </div>
               <div className="coupon-entry">
-                <label htmlFor="coupon-code">Coupon code</label>
+                <label htmlFor="coupon-code">{tx("Coupon code", "كود الخصم")}</label>
                 <div>
                   <input
                     id="coupon-code"
@@ -5463,7 +5464,7 @@ function Checkout({
                     className="dark-button"
                     onClick={applyCoupon}
                   >
-                    Apply
+                    {tx("Apply", "تطبيق")}
                   </button>
                 </div>
                 {couponError && (
@@ -5706,11 +5707,11 @@ function Checkout({
                 </div>
               )}
               <label className="checkout-notes">
-                Optional notes
+                {tx("Optional notes", "ملاحظات اختيارية")}
                 <textarea
                   value={details.notes}
                   onChange={(e) => update("notes", e.target.value)}
-                  placeholder="Special instructions"
+                  placeholder={tx("Special instructions", "تعليمات خاصة")}
                   rows={3}
                 />
               </label>
@@ -5768,7 +5769,7 @@ function Checkout({
         )}
         <div className="checkout-foot">
           <div className="checkout-foot-total">
-            <span>Total</span>
+            <span>{tx("Total", "الإجمالي")}</span>
             <strong>{money(grandTotal)}</strong>
           </div>
           <button
@@ -5809,9 +5810,9 @@ function Checkout({
                 {isArabic ? "جاري تأكيد الطلب..." : "Placing your order..."}
               </>
             ) : step < 2 ? (
-              "Continue"
+              tx("Continue", "متابعة")
             ) : (
-              "Place order"
+              tx("Place order", "تأكيد الطلب")
             )}{" "}
             {!receiptUploading && !placingOrder && <ArrowRight size={15} />}
           </button>

@@ -8,9 +8,6 @@ import {
   type StoreContactSettings,
 } from "@/lib/store-settings";
 
-const HERO_FALLBACK =
-  "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1800&q=85";
-
 type Props = {
   initialSettings: StoreContactSettings;
   isArabic: boolean;
@@ -265,7 +262,7 @@ export function StorefrontBrandCard({
         {imageField(
           "hero_image_url",
           isArabic ? "رابط صورة البانر" : "Hero image URL",
-          HERO_FALLBACK,
+          "",
           true,
         )}
         <button

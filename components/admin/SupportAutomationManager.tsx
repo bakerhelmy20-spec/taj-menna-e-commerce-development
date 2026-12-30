@@ -279,6 +279,16 @@ export function SupportAutomationManager({
     }
     await load();
   };
+  const testWebhook = async (webhookUrl: unknown) => {
+    const url = typeof webhookUrl === "string" ? webhookUrl.trim() : "";
+    if (!url) { toast.error(text("Webhook test failed: invalid URL", "فشل اختبار Webhook: رابط غير صالح")); return; }
+    try {
+      const response = await fetch("/api/admin/test-webhook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ webhook_url: url }) });
+      const result = await response.json() as { status?: number };
+      if (response.ok && result.status && result.status >= 200 && result.status < 300) toast.success(text("Webhook test succeeded", "نجح اختبار Webhook"));
+      else toast.error(text(`Webhook test failed: ${result.status ?? response.status}`, `فشل اختبار Webhook: ${result.status ?? response.status}`));
+    } catch { toast.error(text("Webhook test failed: network error", "فشل اختبار Webhook: خطأ في الشبكة")); }
+  };
   const savePermission = async (item: (typeof permissions)[number]) => {
     if (item.role === "admin") return;
     await supabase
@@ -529,6 +539,9 @@ export function SupportAutomationManager({
                 <strong>{String(item.name)}</strong>
                 <span>
                   {String(item.trigger_event)} · {String(item.action_type)}{" "}
+                  {item.action_type === "webhook" && typeof item.action_target === "string" && /^https:\/\//i.test(item.action_target) && (
+                    <button className="row-action" onClick={() => void testWebhook(item.action_target)}>{text("Test", "اختبار")}</button>
+                  )}
                   <button
                     className="row-action"
                     onClick={() => void deleteRule(String(item.id))}
@@ -593,6 +606,7 @@ export function SupportAutomationManager({
               <Save size={14} />
               {text("Save connection", "حفظ الربط")}
             </button>
+            <button className="dark-button" onClick={() => void testWebhook(integration.webhook_url)}>{text("Test webhook", "اختبار Webhook")}</button>
           </div>
           <div className="supply-list">
             {integrations.map((item) => (

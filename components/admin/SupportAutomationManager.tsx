@@ -283,7 +283,13 @@ export function SupportAutomationManager({
     const url = typeof webhookUrl === "string" ? webhookUrl.trim() : "";
     if (!url) { toast.error(text("Webhook test failed: invalid URL", "فشل اختبار Webhook: رابط غير صالح")); return; }
     try {
-      const response = await fetch("/api/admin/test-webhook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ webhook_url: url }) });
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        toast.error(text("Please sign in again to test the webhook.", "يرجى تسجيل الدخول مرة أخرى لاختبار Webhook."));
+        return;
+      }
+      const response = await fetch("/api/admin/test-webhook", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ webhook_url: url }) });
       const result = await response.json() as { status?: number };
       if (response.ok && result.status && result.status >= 200 && result.status < 300) toast.success(text("Webhook test succeeded", "نجح اختبار Webhook"));
       else toast.error(text(`Webhook test failed: ${result.status ?? response.status}`, `فشل اختبار Webhook: ${result.status ?? response.status}`));

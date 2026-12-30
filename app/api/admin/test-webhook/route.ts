@@ -11,7 +11,7 @@ function isPrivateIpv4(hostname: string) {
 export async function POST(request: Request) {
   try {
     await requireAdmin(request);
-    const body = await request.json() as { webhook_url?: unknown };
+    const body = await request.json() as { webhook_url?: unknown; [key: string]: unknown };
     if (typeof body.webhook_url !== "string" || !body.webhook_url.trim()) return NextResponse.json({ error: "Webhook URL is required." }, { status: 400 });
     let webhookUrl: URL;
     try { webhookUrl = new URL(body.webhook_url.trim()); } catch { return NextResponse.json({ error: "Enter a valid HTTPS webhook URL." }, { status: 400 }); }
@@ -19,7 +19,8 @@ export async function POST(request: Request) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
-      const response = await fetch(webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "webhook_test", store: "taj_menna", timestamp: new Date().toISOString() }), signal: controller.signal });
+      const { webhook_url: _webhookUrl, ...payload } = body;
+      const response = await fetch(webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.keys(payload).length ? payload : { event: "webhook_test", store: "taj_menna", timestamp: new Date().toISOString() }), signal: controller.signal });
       return NextResponse.json({ ok: response.ok, status: response.status }, { status: response.ok ? 200 : 502 });
     } finally { clearTimeout(timeout); }
   } catch (error) { return errorResponse(error); }

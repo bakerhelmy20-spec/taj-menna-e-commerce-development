@@ -2910,6 +2910,23 @@ export default function StorefrontApp({
       return;
     }
     flash(isArabic ? "تم تحديث حالة الطلب" : "Order status updated");
+    void (async () => {
+      try {
+        const { data: rules, error: rulesError } = await supabase.from("automation_rules").select("name,trigger_status,action_type,action_target,message_template").eq("is_active", true).eq("trigger_event", "order_status_changed");
+        if (rulesError) throw rulesError;
+        const matchingRules = (rules ?? []).filter((rule) => { const triggerStatus = typeof rule.trigger_status === "string" ? rule.trigger_status.trim() : ""; return !triggerStatus || triggerStatus.toLowerCase() === status.toLowerCase(); });
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) return;
+        await Promise.all(matchingRules.map(async (rule) => {
+          if (rule.action_type !== "webhook" || typeof rule.action_target !== "string") return;
+          const url = rule.action_target.trim();
+          try { if (new URL(url).protocol !== "https:") return; } catch { return; }
+          const response = await fetch("/api/admin/test-webhook", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ webhook_url: url, event: "order_status_changed", orderId: orderNumber, status, ruleName: rule.name, template: rule.message_template, store: "taj_menna" }) });
+          if (!response.ok) throw new Error(`Webhook request failed with ${response.status}`);
+        }));
+      } catch (webhookError) { console.error("[Taj Menna] Order status webhook failed:", webhookError); }
+    })();
   };
 
   const deleteProduct = async (id: number) => {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Printer, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
-import { resolveOrderUuid } from "@/lib/order-id";
+import { resolveOrderByAnyKey } from "@/lib/order-id";
 
 type Order = {
   id: string;
@@ -82,7 +82,7 @@ export function ShippingFinanceManager({
   const selectOrder = async (id: string) => {
     setOrderId(id);
     const order = orders.find((item) => item.id === id);
-    const dbId = await resolveOrderUuid(supabase, id);
+    const dbId = await resolveOrderByAnyKey(supabase, id);
     const saved = dbId ? rows.find((row) => row.order_id === dbId) : undefined;
     const courier = order?.courierId
       ? couriers.find((item) => item.id === order.courierId)
@@ -109,7 +109,7 @@ export function ShippingFinanceManager({
   };
   const save = async () => {
     if (!orderId || !draft.waybill_number.trim()) return;
-    const dbId = await resolveOrderUuid(supabase, orderId);
+    const dbId = await resolveOrderByAnyKey(supabase, orderId);
     if (!dbId) {
       toast.error(
         text(
@@ -134,11 +134,27 @@ export function ShippingFinanceManager({
       notes: draft.notes.trim(),
       created_by: null,
     };
-    const result = await supabase
+    const existing = await supabase
       .from("shipping_waybills")
-      .upsert(payload, { onConflict: "order_id" })
-      .select("*")
-      .single();
+      .select("id")
+      .eq("order_id", dbId)
+      .maybeSingle();
+    if (existing.error) {
+      toast.error(existing.error.message);
+      return;
+    }
+    const result = existing.data
+      ? await supabase
+          .from("shipping_waybills")
+          .update(payload)
+          .eq("id", existing.data.id)
+          .select("*")
+          .single()
+      : await supabase
+          .from("shipping_waybills")
+          .insert(payload)
+          .select("*")
+          .single();
     if (result.error) toast.error(result.error.message);
     else {
       setRows((current) => [

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCustomerAuthUser, type CustomerUser } from "@/lib/customer-auth";
 import useSWR from "swr";
 import { supabase } from "@/lib/supabase";
+import { resolveOrderByAnyKey } from "@/lib/order-id";
 import {
   defaultStoreContactSettings,
   type StoreContactSettings,
@@ -2754,6 +2755,24 @@ export default function StorefrontApp({
   };
 
   const updateOrderStatus = async (orderNumber: string, status: string) => {
+    if (status === "Shipped" && supabase) {
+      const orderId = await resolveOrderByAnyKey(supabase, orderNumber);
+      const waybill = orderId
+        ? await supabase
+            .from("shipping_waybills")
+            .select("id")
+            .eq("order_id", orderId)
+            .limit(1)
+            .maybeSingle()
+        : { data: null, error: null };
+      if (waybill.error) {
+        console.error("[Taj Menna] Could not verify shipping waybill:", waybill.error);
+      } else if (!waybill.data) {
+        toast.warning(
+          "تنبيه: لا توجد بوليصة شحن مسجلة لهذا الطلب / Warning: No shipping waybill found for this order",
+        );
+      }
+    }
     const previous = orders.find((order) => order.id === orderNumber)?.status;
     setOrders((current) =>
       current.map((order) =>

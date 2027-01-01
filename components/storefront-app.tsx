@@ -12,6 +12,9 @@ import {
   type StoreContactSettings,
 } from "@/lib/store-settings";
 import { useDeploymentRefreshProtection } from "@/components/deployment-refresh";
+import type { AppliedCoupon, CartItem, Order, Product, ProductRow } from "@/features/storefront/types";
+import { ADMIN_ORDER_ITEMS_COLUMNS, HERO_IMAGE_URL } from "@/features/storefront/constants";
+import { LazyViewportVideo } from "@/features/storefront/components/lazy-viewport-video";
 import { useLanguage } from "@/components/language-provider";
 import { FreeShippingProgress as BaseFreeShippingProgress } from "@/components/free-shipping-progress";
 import { FloatingCartPill } from "@/components/storefront/floating-cart-pill";
@@ -273,47 +276,6 @@ const AdminStaffManagementPanel = dynamic(
   },
 );
 
-type Product = {
-  id: number;
-  name: string;
-  searchTerms?: string;
-  description: string;
-  category: string;
-  price: number;
-  offer_active: boolean;
-  discount_percent: number;
-  oldPrice?: number;
-  rating: number;
-  image: string;
-  image_url?: string;
-  imageUrls: string[];
-  stock: number;
-  barcode: string;
-  in_stock?: boolean;
-  colors: string[];
-  is_new: boolean;
-  published: boolean;
-  createdAt: number;
-};
-type ProductRow = {
-  id: number | string;
-  title?: unknown;
-  name?: unknown;
-  description?: unknown;
-  category?: unknown;
-  price?: unknown;
-  offer_active?: unknown;
-  discount_percent?: unknown;
-  image_url?: unknown;
-  image_urls?: unknown;
-  stock?: unknown;
-  barcode?: unknown;
-  in_stock?: unknown;
-  colors?: unknown;
-  is_new?: unknown;
-  is_published?: unknown;
-  created_at: string;
-};
 type StorefrontPublicSettings = Omit<
   Partial<StoreContactSettings>,
   "wallet_number" | "wallet_name"
@@ -333,50 +295,6 @@ type CouponRow = {
   expires_at: string | null;
   is_active: boolean;
 };
-
-function LazyViewportVideo({
-  src,
-  poster,
-  label,
-}: {
-  src: string;
-  poster: string;
-  label: string;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.pause();
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) void video.play().catch(() => undefined);
-        else video.pause();
-      },
-      { threshold: 0.25 },
-    );
-    observer.observe(video);
-    return () => {
-      observer.disconnect();
-      video.pause();
-    };
-  }, []);
-
-  return (
-    <video
-      ref={videoRef}
-      muted
-      loop
-      playsInline
-      poster={poster}
-      preload="none"
-      aria-label={label}
-    >
-      <source src={src} type="video/mp4" />
-    </video>
-  );
-}
 
 function parseColors(_value: unknown): string[] {
   return [];
@@ -493,11 +411,6 @@ function isImgBBReceiptUrl(value: string) {
     return false;
   }
 }
-const ADMIN_ORDER_ITEMS_COLUMNS =
-  "id,order_id,product_id,quantity,unit_price,color,image_url,products(title,category)";
-const HERO_IMAGE_URL =
-  "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/%D9%87%D9%8A%D8%B1%D9%882-ANQgtBdD9Ow6NSq318D2OZZaku93a4.jpeg";
-
 function validateProductImageFile(file: File): string | null {
   if (!PRODUCT_IMAGE_MIME_TYPES.has(file.type.toLowerCase()))
     return `${file.name || "Selected file"} is not a supported image. Choose JPEG, PNG, WebP, GIF, or AVIF.`;
@@ -538,42 +451,6 @@ function normalizeProductImageUrl(value: unknown): string | null {
   }
 }
 
-type CartItem = Product & {
-  originalPrice: number;
-  quantity: number;
-  selectedColor: string;
-  selected_color: string;
-};
-type Order = {
-  id: string;
-  databaseId?: string;
-  customer: string;
-  email?: string;
-  phone: string;
-  userId?: string | null;
-  subtotal?: number;
-  shippingFee: number;
-  discountAmount?: number;
-  couponCode?: string | null;
-  total: number;
-  returnedAmount?: number;
-  orderSource?: string | null;
-  receiptNumber?: string | null;
-  date: string;
-  status: string;
-  address: string;
-  locationUrl?: string | null;
-  city?: string;
-  notes?: string;
-  payment: string;
-  paymentReceiptUrl?: string | null;
-  items: string[];
-  itemImageUrls: string[];
-  itemProductIds: Array<number | string | null>;
-  courierId?: string | null;
-  courierName?: string | null;
-  assignedToEmail?: string | null;
-};
 type OrderItemProduct = { title?: string; category?: string };
 type OrderItemRow = {
   id?: number | string | null;
@@ -583,12 +460,6 @@ type OrderItemRow = {
   color?: string | null;
   image_url?: string | null;
   products?: OrderItemProduct | OrderItemProduct[] | null;
-};
-type AppliedCoupon = {
-  code: string;
-  discountType: "percentage" | "fixed" | "free_shipping";
-  discountValue: number;
-  discountAmount: number;
 };
 
 function getProductOffer(

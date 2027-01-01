@@ -15,21 +15,21 @@ import type {
   BarcodeDetectorConstructor,
   BarcodeDetectorLike,
   CartLine,
-  DetectedBarcode,
   PendingStockReconciliation,
   PosDraft,
   PosProduct,
   Receipt,
-  ReportPeriod,
   ReturnAttempt,
   ReturnItemPayload,
   ReturnableOrderLine,
   ReturnOrder,
-  SalesReport,
-  SalesReportOrder,
-  SalesReportReturn,
   PendingStockLine,
 } from '@/features/cashier-pos/types'
+import { useSalesReport } from '@/features/cashier-pos/hooks/use-sales-report'
+import { describeCashierError } from '@/features/cashier-pos/services'
+import { SalesReportModal } from '@/features/cashier-pos/components/sales-report-modal'
+import { SalesReportView } from '@/features/cashier-pos/components/sales-report-view'
+import { money, paymentMethods } from '@/features/cashier-pos/constants'
 const productScannerFormats = ['code_128']
 const receiptScannerFormats = ['code_128', 'qr_code']
 const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
@@ -46,60 +46,6 @@ const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[],
   const orderTotal = Number(order.total_amount)
   return Math.min(calculatedRefund, Number.isFinite(orderTotal) ? Math.max(0, orderTotal) : calculatedRefund)
 }
-const reportPeriods: Array<{ id: ReportPeriod; label: string; range: string }> = [
-  { id: 'day', label: 'مبيعات اليوم', range: 'اليوم' },
-  { id: 'week', label: 'مبيعات الأسبوع', range: 'هذا الأسبوع' },
-  { id: 'month', label: 'مبيعات الشهر', range: 'هذا الشهر' },
-  { id: 'year', label: 'مبيعات السنة', range: 'هذه السنة' },
-]
-const egyptDateTime = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Africa/Cairo',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-})
-const egyptParts = (date: Date) => Object.fromEntries(
-  egyptDateTime.formatToParts(date)
-    .filter(part => part.type !== 'literal')
-    .map(part => [part.type, Number(part.value)]),
-) as Record<string, number>
-const cairoMidnight = (year: number, month: number, day: number) => {
-  const localMidnight = Date.UTC(year, month - 1, day)
-  let timestamp = localMidnight
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const parts = egyptParts(new Date(timestamp))
-    const representedAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second)
-    const adjustment = localMidnight - representedAsUtc
-    timestamp += adjustment
-    if (!adjustment) break
-  }
-  return new Date(timestamp)
-}
-const reportBounds = (period: ReportPeriod) => {
-  const local = egyptParts(new Date())
-  const firstDay = new Date(Date.UTC(local.year, local.month - 1, local.day))
-  if (period === 'week') firstDay.setUTCDate(firstDay.getUTCDate() - ((firstDay.getUTCDay() + 6) % 7))
-  if (period === 'month') firstDay.setUTCDate(1)
-  if (period === 'year') firstDay.setUTCMonth(0, 1)
-
-  const lastDay = new Date(firstDay)
-  if (period === 'day') lastDay.setUTCDate(lastDay.getUTCDate() + 1)
-  else if (period === 'week') lastDay.setUTCDate(lastDay.getUTCDate() + 7)
-  else if (period === 'month') lastDay.setUTCMonth(lastDay.getUTCMonth() + 1)
-  else lastDay.setUTCFullYear(lastDay.getUTCFullYear() + 1)
-
-  return {
-    start: cairoMidnight(firstDay.getUTCFullYear(), firstDay.getUTCMonth() + 1, firstDay.getUTCDate()),
-    end: cairoMidnight(lastDay.getUTCFullYear(), lastDay.getUTCMonth() + 1, lastDay.getUTCDate()),
-  }
-}
-const money = (value: number) => `${value.toLocaleString('en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP`
-const paymentMethods = ['Cash', 'InstaPay', 'Wallet', 'Card'] as const
-const paymentLabel = (method: string) => paymentMethods.find(item => item.toLowerCase() === method.toLowerCase()) ?? method
 const mergeCartLines = (lines: CartLine[]) => {
   const merged = new Map<number, CartLine>()
   for (const line of lines) {
@@ -108,26 +54,6 @@ const mergeCartLines = (lines: CartLine[]) => {
     else merged.set(line.id, { ...line })
   }
   return [...merged.values()]
-}
-const describeCashierError = (failure: unknown) => {
-  if (failure instanceof Error) return failure.message
-  if (failure && typeof failure === 'object') {
-    const fields = failure as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
-    const message = [fields.message, fields.details, fields.hint, fields.code && `code ${String(fields.code)}`]
-      .filter((part): part is string => typeof part === 'string' && Boolean(part.trim()))
-      .join(' · ')
-    if (message) {
-      if (/schema cache|column .*does not exist|could not find the .*column/i.test(message)) {
-        return `${message}. Verify the deployed database schema includes the required field and that its API schema cache is current.`
-      }
-      if (/row-level security|permission denied/i.test(message)) {
-        return `${message}. Confirm this signed-in cashier account is active and authorized for POS sales.`
-      }
-      return message
-    }
-    try { return JSON.stringify(failure) } catch { return String(failure) }
-  }
-  return String(failure)
 }
 const isPendingStockReconciliation = (value: unknown): value is PendingStockReconciliation => {
   if (!value || typeof value !== 'object') return false
@@ -331,161 +257,8 @@ async function incrementReturnedProductStock(productId: number, quantity: number
   return stock
 }
 
-function SalesReportModal({ onClose, onSelect }: { onClose: () => void; onSelect: (period: ReportPeriod) => void }) {
-  return (
-    <div className="overlay sales-report-overlay" onClick={onClose}>
-      <section className="sales-report-period-modal" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="sales-report-period-title" onClick={event => event.stopPropagation()}>
-        <button className="modal-close" type="button" onClick={onClose} aria-label="إغلاق"><X /></button>
-        <span className="eyebrow">TAJ MENNA / REPORTS</span>
-        <h2 id="sales-report-period-title">طباعة تقرير المبيعات</h2>
-        <p>اختر الفترة التي تريد طباعتها</p>
-        <div className="sales-report-period-options">
-          {reportPeriods.map(item => (
-            <button type="button" key={item.id} onClick={() => onSelect(item.id)}>
-              <span>{item.label}</span>
-              <small>{item.range}</small>
-              <Printer size={18} />
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  )
-}
-
 export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; products: PosProduct[]; onSignOut: () => void }) {
-  const [periodOpen, setPeriodOpen] = useState(false)
-  const [reportLoading, setReportLoading] = useState(false)
-  const [salesReport, setSalesReport] = useState<SalesReport | null>(null)
-
-  useEffect(() => {
-    if (!salesReport) return
-    document.body.dataset.cashierSalesReport = 'true'
-    document.documentElement.dataset.cashierSalesReport = 'true'
-    return () => {
-      delete document.body.dataset.cashierSalesReport
-      delete document.documentElement.dataset.cashierSalesReport
-    }
-  }, [salesReport])
-
-  const printSalesReport = async (period: ReportPeriod) => {
-    setPeriodOpen(false)
-    setReportLoading(true)
-    const { start, end } = reportBounds(period)
-    try {
-      if (!supabase) {
-        toast.error('تعذر الاتصال بقاعدة البيانات', { position: 'top-center' })
-        return
-      }
-      const { data, error: reportError } = await supabase
-        .from('orders')
-        .select('id,order_number,receipt_number,created_at,payment_method,total_amount,status')
-        .eq('order_source', 'pos')
-        .gte('created_at', start.toISOString())
-        .lt('created_at', end.toISOString())
-        .order('created_at', { ascending: false })
-      if (reportError) throw new Error(`Could not load POS sales: ${describeCashierError(reportError)}`)
-
-      const salesOrders = (data ?? []) as Array<Omit<SalesReportOrder, 'returns'>>
-      const returnIdsByOrder = new Map<string, SalesReportReturn[]>()
-      let returnedTotalCents = 0
-
-      if (salesOrders.length) {
-        const orderIds = salesOrders.map(order => order.id)
-        const rawReturnRows: unknown[] = []
-        for (let index = 0; index < orderIds.length; index += 100) {
-          const batch = orderIds.slice(index, index + 100)
-          for (let from = 0; ; from += 1000) {
-            const result = await supabase.from('order_returns')
-              .select('id,order_id,return_number,refund_amount')
-              .in('order_id', batch)
-              .order('id', { ascending: true })
-              .range(from, from + 999)
-            if (result.error) throw new Error(`Could not load recorded returns: ${describeCashierError(result.error)}`)
-            const page = result.data ?? []
-            rawReturnRows.push(...page)
-            if (page.length < 1000) break
-          }
-        }
-
-        const returnRows = rawReturnRows.map((value: unknown) => {
-          const row = value as unknown as Record<string, unknown>
-          const id = typeof row.id === 'string' ? row.id : ''
-          const orderId = typeof row.order_id === 'string' ? row.order_id : ''
-          const rawRefundAmount = Number(row.refund_amount)
-          if (!id || !orderId || row.refund_amount == null || !Number.isFinite(rawRefundAmount) || rawRefundAmount < 0) {
-            throw new Error('A recorded return has an invalid ID, order link, or refund amount.')
-          }
-          const refundAmount = Math.round(rawRefundAmount * 100) / 100
-          return {
-            id,
-            orderId,
-            returnNumber: typeof row.return_number === 'string' ? row.return_number : id,
-            refundAmount,
-          }
-        })
-        const returnIds = returnRows.map((item: { id: string }) => item.id)
-        const itemCounts = new Map<string, { itemCount: number; quantity: number }>()
-
-        for (let index = 0; index < returnIds.length; index += 100) {
-          const batch = returnIds.slice(index, index + 100)
-          for (let from = 0; ; from += 1000) {
-            const result = await supabase.from('order_return_items')
-              .select('return_id,quantity')
-              .in('return_id', batch)
-              .order('id', { ascending: true })
-              .range(from, from + 999)
-            if (result.error) throw new Error(`Could not load returned items: ${describeCashierError(result.error)}`)
-            const page = result.data ?? []
-            for (const value of page) {
-              const row = value as unknown as Record<string, unknown>
-              const returnId = typeof row.return_id === 'string' ? row.return_id : ''
-              const quantity = Number(row.quantity)
-              if (!returnId || !Number.isSafeInteger(quantity) || quantity <= 0) {
-                throw new Error('A recorded return item has an invalid return ID or quantity.')
-              }
-              const current = itemCounts.get(returnId) ?? { itemCount: 0, quantity: 0 }
-              itemCounts.set(returnId, { itemCount: current.itemCount + 1, quantity: current.quantity + quantity })
-            }
-            if (page.length < 1000) break
-          }
-        }
-
-        for (const row of returnRows) {
-          const current = itemCounts.get(row.id) ?? { itemCount: 0, quantity: 0 }
-          const returns = returnIdsByOrder.get(row.orderId) ?? []
-          returns.push({
-            id: row.id,
-            returnNumber: row.returnNumber,
-            refundAmount: row.refundAmount,
-            itemCount: current.itemCount,
-            quantity: current.quantity,
-          })
-          returnIdsByOrder.set(row.orderId, returns)
-          returnedTotalCents += Math.round(row.refundAmount * 100)
-        }
-      }
-
-      const orders: SalesReportOrder[] = salesOrders.map(order => ({
-        ...order,
-        returns: returnIdsByOrder.get(order.id) ?? [],
-      }))
-      const returnedTotal = returnedTotalCents / 100
-      const cancelledTotal = orders.reduce((sum, order) =>
-        ['cancelled', 'canceled', 'void', 'voided'].includes(String(order.status ?? '').toLowerCase())
-          ? sum + Math.round(Number(order.total_amount || 0) * 100)
-          : sum, 0) / 100
-      const report = { period, start, end, orders, returnedTotal, cancelledTotal, printedAt: new Date() }
-      setSalesReport(report)
-      if (!orders.length) toast.info('لا توجد مبيعات في الفترة المحددة', { position: 'top-center' })
-      else window.setTimeout(() => window.print(), 120)
-    } catch (reportFailure) {
-      console.error('[cashier-pos] Sales report fetch failed:', reportFailure)
-      toast.error(`تعذر تحميل تقرير المبيعات: ${describeCashierError(reportFailure)}`, { position: 'top-center' })
-    } finally {
-      setReportLoading(false)
-    }
-  }
+  const { periodOpen, setPeriodOpen, reportLoading, salesReport, setSalesReport, printSalesReport } = useSalesReport()
 
   return (
     <>
@@ -501,105 +274,6 @@ export function CashierPOS({ user, products, onSignOut }: { user: StaffUser; pro
     </>
   )
 }
-function SalesReportView({ report, onClose }: { report: SalesReport; onClose: () => void }) {
-  const printReport = () => window.print()
-  const period = reportPeriods.find(item => item.id === report.period)?.label ?? ''
-  const cancelledStatuses = ['cancelled', 'canceled', 'void', 'voided']
-  const isCancelledOrder = (order: SalesReportOrder) => cancelledStatuses.includes(String(order.status ?? '').toLowerCase())
-  const grossSalesCents = report.orders.reduce((sum, order) =>
-    !isCancelledOrder(order) || order.returns.length
-      ? sum + Math.round(Number(order.total_amount || 0) * 100)
-      : sum, 0)
-  const grossSales = grossSalesCents / 100
-  const netSalesCents = report.orders.reduce((sum, order) => {
-    if (isCancelledOrder(order)) return sum
-    const orderReturnsCents = order.returns.reduce((returns, item) => returns + Math.round(item.refundAmount * 100), 0)
-    return sum + Math.max(0, Math.round(Number(order.total_amount || 0) * 100) - orderReturnsCents)
-  }, 0)
-  const netSales = netSalesCents / 100
-  const reportStatusLabel = (order: SalesReportOrder) => {
-    const status = String(order.status ?? '').toLowerCase()
-    if (order.returns.length && isCancelledOrder(order)) return 'ملغي / مرتجع بالكامل'
-    if (order.returns.length || status === 'partially returned') return 'مرتجع جزئياً'
-    if (status === 'cancelled' || status === 'canceled') return 'ملغي'
-    if (status === 'void' || status === 'voided') return 'ملغي / غير نشط'
-    return order.status || '—'
-  }
-  const paymentTotals = report.orders.filter(order => !isCancelledOrder(order) || order.returns.length).reduce<Record<string, { count: number; total: number }>>((result, order) => {
-    const method = paymentLabel(order.payment_method || 'غير محدد')
-    result[method] = result[method] || { count: 0, total: 0 }
-    result[method].count++
-    result[method].total += Number(order.total_amount || 0)
-    return result
-  }, {})
-  const payments = [
-    ...paymentMethods.map(method => [method, paymentTotals[method] ?? { count: 0, total: 0 }] as const),
-    ...Object.entries(paymentTotals).filter(([method]) => !paymentMethods.some(knownMethod => knownMethod === method)),
-  ]
-  const dateOptions: Intl.DateTimeFormatOptions = { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }
-
-  return (
-    <div className="overlay sales-report-overlay sales-report-result-overlay">
-      <article className="sales-report-print" dir="rtl">
-        <header>
-          <div>
-            <span className="eyebrow">TAJ MENNA / SALES REPORT</span>
-            <h1>تاج مننا / Taj Menna</h1>
-            <p>تقرير المبيعات — {period}</p>
-          </div>
-          <div className="sales-report-actions">
-            <button className="dark-button sales-report-print-action" type="button" onClick={printReport}><Printer size={16} /> طباعة التقرير</button>
-            <button className="light-button sales-report-close" type="button" onClick={onClose}>إغلاق</button>
-          </div>
-        </header>
-        <div className="sales-report-meta">
-          <span>الفترة: {report.start.toLocaleString('ar-EG', dateOptions)} — {new Date(report.end.getTime() - 1).toLocaleString('ar-EG', dateOptions)}</span>
-          <span>وقت الطباعة: {report.printedAt.toLocaleString('ar-EG', dateOptions)}</span>
-        </div>
-        <div className="sales-report-summary">
-          <div><small>عدد الطلبات</small><strong>{report.orders.length}</strong></div>
-          <div><small>إجمالي المبيعات المسجلة</small><strong>{money(grossSales)}</strong></div>
-          <div><small>إجمالي المرتجعات</small><strong>{money(report.returnedTotal)}</strong></div>
-          <div><small>الملغي / غير النشط</small><strong>{money(report.cancelledTotal)}</strong></div>
-          <div><small>صافي المبيعات النشطة بعد المرتجعات</small><strong>{money(netSales)}</strong></div>
-        </div>
-        <h2>طرق الدفع</h2>
-        <table className="sales-report-payment-table">
-          <thead><tr><th>الطريقة</th><th>عدد الطلبات</th><th>الإجمالي</th></tr></thead>
-          <tbody>{payments.map(([method, value]) => <tr key={method}><td data-label="الطريقة">{method}</td><td data-label="عدد الطلبات">{value.count}</td><td data-label="الإجمالي">{money(value.total)}</td></tr>)}</tbody>
-        </table>
-        <h2>الطلبات المشمولة</h2>
-        <table className="sales-report-orders-table">
-          <thead><tr><th>رقم الطلب</th><th>التاريخ والوقت</th><th>طريقة الدفع</th><th>الإجمالي</th><th>الحالة</th><th>المرتجعات</th></tr></thead>
-          <tbody>
-            {report.orders.length ? report.orders.map(order => (
-              <tr key={order.id}>
-                <td data-label="رقم الطلب">{order.receipt_number || order.order_number || order.id}</td>
-                <td data-label="التاريخ والوقت">{new Date(order.created_at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
-                <td data-label="طريقة الدفع">{paymentLabel(order.payment_method)}</td>
-                <td data-label="الإجمالي">{money(Number(order.total_amount || 0))}</td>
-                <td data-label="الحالة">{reportStatusLabel(order)}</td>
-                <td data-label="المرتجعات">
-                  {order.returns.length
-                    ? <div className="sales-report-return-list">{order.returns.map(item => (
-                      <span className="sales-report-return-badge" key={item.id}>
-                        <strong>مرتجع</strong>
-                        <small>{item.returnNumber} · {money(item.refundAmount)}</small>
-                        <small>{item.quantity} قطعة · {item.itemCount} صنف</small>
-                      </span>
-                    ))}</div>
-                    : '—'}
-                </td>
-              </tr>
-            )) : <tr><td data-label="الحالة" colSpan={6}>لا توجد مبيعات في هذه الفترة</td></tr>}
-          </tbody>
-        </table>
-        <footer>تقرير مُنشأ من نظام الكاشير — Taj Menna</footer>
-      </article>
-    </div>
-  )
-}
-
 function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
   user: StaffUser
   products: PosProduct[]
@@ -887,7 +561,9 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
         .select('id,order_id,return_number')
         .eq('id', attempt.id)
         .maybeSingle()
-      let { data: header, error: headerReadError } = await readHeader()
+      const headerResult = await readHeader()
+      let header = headerResult.data
+      const headerReadError = headerResult.error
       if (headerReadError) throw new Error(`Could not check the return record: ${describeCashierError(headerReadError)}`)
       if (!header) {
         const { data: insertedHeader, error: insertHeaderError } = await supabase.from('order_returns')
@@ -935,7 +611,9 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
             Math.round(Number(row.subtotal) * 100) === Math.round(item.subtotal * 100)
         })
       }
-      let { data: savedItems, error: savedItemsReadError } = await readReturnItems()
+      const savedItemsResult = await readReturnItems()
+      let savedItems = savedItemsResult.data
+      const savedItemsReadError = savedItemsResult.error
       if (savedItemsReadError) throw new Error(`Could not verify return line items: ${describeCashierError(savedItemsReadError)}`)
       let insertItemsFailure: unknown = null
       if (!(savedItems ?? []).length) {
@@ -1324,7 +1002,10 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     const attendanceResult = await supabase.from('staff_attendance').select('*').eq('employee_id', employeeResult.data.id).eq('work_date', staffDate).maybeSingle(); setStaffAttendance(attendanceResult.data)
     const leavesResult = await supabase.from('staff_leaves').select('*').eq('employee_id', employeeResult.data.id).order('created_at', { ascending: false }).limit(20); setStaffLeaves(leavesResult.data ?? [])
   }
-  useEffect(() => { void loadStaffSelf() }, [user.id])
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadStaffSelf(), 0)
+    return () => window.clearTimeout(timer)
+  }, [user.id])
   useEffect(() => { let timer: number | undefined; const loadOtp = async () => { const session = await supabase?.auth.getSession(); const response = await fetch('/api/staff/my-otp', { headers: { Authorization: `Bearer ${session?.data.session?.access_token ?? ''}` } }); if (!response.ok) return; const value = await response.json() as { code: string; expiresInSeconds: number }; setMyOtp(value.code); setOtpSeconds(value.expiresInSeconds); timer = window.setTimeout(() => void loadOtp(), value.expiresInSeconds * 1000) }; if (staffEmployee) void loadOtp(); return () => { if (timer) window.clearTimeout(timer) } }, [staffEmployee])
   useEffect(() => { if (!myOtp) return; const timer = window.setInterval(() => setOtpSeconds(value => value <= 1 ? 0 : value - 1), 1000); return () => window.clearInterval(timer) }, [myOtp])
   const staffCheck = async (checkout = false) => {
@@ -1377,60 +1058,66 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     })
   }, [products])
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(pendingStockKey)
-      if (!raw) return
-      const pending: unknown = JSON.parse(raw)
-      if (!isPendingStockReconciliation(pending)) {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(pendingStockKey)
+        if (!raw) return
+        const pending: unknown = JSON.parse(raw)
+        if (!isPendingStockReconciliation(pending)) {
+          setStockRecoveryBlocked(true)
+          draftHydratedRef.current = true
+          draftHydratingRef.current = false
+          clearDraft()
+          setCart([])
+          setError('A saved sale needs stock reconciliation, but its local recovery data is invalid. Do not retry the sale; verify the receipt in the order list.')
+          return
+        }
+        draftHydratedRef.current = true
+        draftHydratingRef.current = false
+        clearDraft()
+        setCart([])
+        setNotes('')
+        setProofFile(null)
+        setProofPreview('')
+        setProofUrl('')
+        if (!pending.lines.length) {
+          window.localStorage.removeItem(pendingStockKey)
+          setReceipt(pending.receipt)
+          return
+        }
+        setPendingStock(pending)
+      } catch (pendingError) {
+        console.error('[cashier-pos] Pending stock reconciliation could not be loaded:', pendingError)
         setStockRecoveryBlocked(true)
         draftHydratedRef.current = true
         draftHydratingRef.current = false
         clearDraft()
         setCart([])
-        setError('A saved sale needs stock reconciliation, but its local recovery data is invalid. Do not retry the sale; verify the receipt in the order list.')
-        return
+        setError('A saved sale needs stock reconciliation, but its local recovery data could not be loaded. Do not retry the sale; verify the receipt in the order list.')
       }
-      draftHydratedRef.current = true
-      draftHydratingRef.current = false
-      clearDraft()
-      setCart([])
-      setNotes('')
-      setProofFile(null)
-      setProofPreview('')
-      setProofUrl('')
-      if (!pending.lines.length) {
-        window.localStorage.removeItem(pendingStockKey)
-        setReceipt(pending.receipt)
-        return
-      }
-      setPendingStock(pending)
-    } catch (pendingError) {
-      console.error('[cashier-pos] Pending stock reconciliation could not be loaded:', pendingError)
-      setStockRecoveryBlocked(true)
-      draftHydratedRef.current = true
-      draftHydratingRef.current = false
-      clearDraft()
-      setCart([])
-      setError('A saved sale needs stock reconciliation, but its local recovery data could not be loaded. Do not retry the sale; verify the receipt in the order list.')
-    }
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [pendingStockKey])
   useEffect(() => {
     if (draftHydratedRef.current || !posProducts.length) return
-    draftHydratedRef.current = true
-    try {
-      const raw = window.localStorage.getItem(draftKey)
-      if (!raw) return
-      const draft = JSON.parse(raw) as Partial<PosDraft>
-      const restoredCart = Array.isArray(draft.cart) ? draft.cart.flatMap(item => {
-        const product = posProducts.find(candidate => candidate.id === item.id)
-        const quantity = typeof item.quantity === 'number' && Number.isInteger(item.quantity) ? Math.min(Math.max(item.quantity, 0), product?.stock ?? 0) : 0
-        return product && quantity > 0 ? [{ ...product, quantity }] : []
-      }) : []
-      setCart(mergeCartLines(restoredCart))
-      if (draft.payment === 'Cash' || draft.payment === 'InstaPay' || draft.payment === 'Card' || draft.payment === 'Wallet') setPayment(draft.payment)
-      if (typeof draft.notes === 'string') setNotes(draft.notes)
-      if (typeof draft.proofUrl === 'string' && isImgBBReceiptUrl(draft.proofUrl)) { setProofUrl(draft.proofUrl); setProofPreview(draft.proofUrl) }
-    } catch { clearDraft() }
+    const timer = window.setTimeout(() => {
+      draftHydratedRef.current = true
+      try {
+        const raw = window.localStorage.getItem(draftKey)
+        if (!raw) return
+        const draft = JSON.parse(raw) as Partial<PosDraft>
+        const restoredCart = Array.isArray(draft.cart) ? draft.cart.flatMap(item => {
+          const product = posProducts.find(candidate => candidate.id === item.id)
+          const quantity = typeof item.quantity === 'number' && Number.isInteger(item.quantity) ? Math.min(Math.max(item.quantity, 0), product?.stock ?? 0) : 0
+          return product && quantity > 0 ? [{ ...product, quantity }] : []
+        }) : []
+        setCart(mergeCartLines(restoredCart))
+        if (draft.payment === 'Cash' || draft.payment === 'InstaPay' || draft.payment === 'Card' || draft.payment === 'Wallet') setPayment(draft.payment)
+        if (typeof draft.notes === 'string') setNotes(draft.notes)
+        if (typeof draft.proofUrl === 'string' && isImgBBReceiptUrl(draft.proofUrl)) { setProofUrl(draft.proofUrl); setProofPreview(draft.proofUrl) }
+      } catch { clearDraft() }
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [draftKey, posProducts])
   useEffect(() => {
     if (!draftHydratedRef.current) return

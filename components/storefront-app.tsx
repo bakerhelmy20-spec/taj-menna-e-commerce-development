@@ -623,7 +623,8 @@ function OptimizedContentImage({
       className={className}
       onClick={onClick}
       onError={() => setImageFailed(true)}
-      quality={75}
+      quality={95}
+      unoptimized
     />
   );
 }
@@ -5799,7 +5800,8 @@ function ProductGalleryImage({
       {...imageLayout}
       sizes={sizes}
       className={className}
-      quality={width > 100 ? 80 : 75}
+      quality={95}
+      unoptimized
       loading={loading}
       decoding="async"
       fetchPriority={fetchPriority}

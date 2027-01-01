@@ -9,7 +9,7 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'i
 export async function POST(request: Request) {
   try {
     await requireRole(request, ['admin', 'staff', 'cashier'])
-    const apiKey = process.env.IMGBB_API_KEY
+    const apiKey = process.env.IMGBB_API_KEY?.trim()
     if (!apiKey) return NextResponse.json({ error: 'Image upload is not configured.' }, { status: 503 })
 
     const formData = await request.formData()

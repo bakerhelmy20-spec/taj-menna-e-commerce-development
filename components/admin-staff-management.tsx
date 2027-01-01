@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useState,
   type FormEvent,
 } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   CalendarDays,
@@ -40,6 +40,8 @@ import type {
   StaffTab,
   TimeDraft,
 } from "@/features/admin-staff/types";
+import { useAdminStaffData } from "@/features/admin-staff/hooks/use-admin-staff-data";
+import { KioskAccountCard } from "@/features/admin-staff/components/kiosk-account-card";
 
 const STORE_ID = "default";
 const WEEKDAYS = [
@@ -317,13 +319,6 @@ function leaveTypeLabel(type: LeaveType, isArabic: boolean) {
 export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
   const client = useMemo(() => createClient(), []);
   const [activeTab, setActiveTab] = useState<StaffTab>("attendance");
-  const [employees, setEmployees] = useState<StaffEmployee[]>([]);
-  const [shifts, setShifts] = useState<StaffShift[]>([]);
-  const [attendance, setAttendance] = useState<StaffAttendance[]>([]);
-  const [leaves, setLeaves] = useState<StaffLeave[]>([]);
-  const [monthAttendance, setMonthAttendance] = useState<StaffAttendance[]>([]);
-  const [monthLeaves, setMonthLeaves] = useState<StaffLeave[]>([]);
-  const [adjustments, setAdjustments] = useState<PayrollAdjustment[]>([]);
   const [payrollDrafts, setPayrollDrafts] = useState<
     Record<string, AdjustmentDraft>
   >({});
@@ -331,10 +326,23 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     localDateValue(new Date()),
   );
   const [monthKey, setMonthKey] = useState(() => currentMonthValue(new Date()));
-  const [directoryLoading, setDirectoryLoading] = useState(true);
-  const [viewLoading, setViewLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
+  const bounds = monthBounds(monthKey);
+  const {
+    employees, setEmployees, shifts, setShifts, attendance, setAttendance,
+    leaves, setLeaves, monthAttendance, monthLeaves,
+    adjustments, setAdjustments, directoryLoading, viewLoading,
+    errorMessage, reloadDirectory,
+  } = useAdminStaffData(client, activeTab, selectedDate, monthKey, bounds, reloadToken);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPayrollDrafts(
+        Object.fromEntries(adjustments.map(adjustment => [adjustment.employee_id, payrollDraft(adjustment)])),
+      );
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [adjustments]);
   const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(
     null,
@@ -386,43 +394,6 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     null,
   );
   const [pinKioskOpen, setPinKioskOpen] = useState(false);
-  const [kioskDraft, setKioskDraft] = useState({
-    email: "",
-    password: "",
-    label: "",
-  });
-  const [kioskSaving, setKioskSaving] = useState(false);
-  const [kioskMessage, setKioskMessage] = useState("");
-
-  const createKioskAccount = async (event: FormEvent) => {
-    event.preventDefault();
-    setKioskSaving(true);
-    setKioskMessage("");
-    try {
-      const session = await client.auth.getSession();
-      const response = await fetch("/api/admin/kiosk", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.data.session?.access_token ?? ""}`,
-        },
-        body: JSON.stringify(kioskDraft),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not create kiosk account.");
-      setKioskMessage(`Kiosk account created: ${data.email}`);
-      setKioskDraft({ email: "", password: "", label: "" });
-    } catch (error) {
-      setKioskMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not create kiosk account.",
-      );
-    } finally {
-      setKioskSaving(false);
-    }
-  };
 
   const activeEmployees = useMemo(
     () => employees.filter((employee) => employee.is_active),
@@ -441,195 +412,16 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
     [attendance],
   );
 
-  const loadDirectory = useCallback(async () => {
-    setDirectoryLoading(true);
-    setErrorMessage("");
-    try {
-      const [employeeResult, shiftResult] = await Promise.all([
-        client
-          .from("staff_employees")
-          .select("*")
-          .eq("store_id", STORE_ID)
-          .order("full_name"),
-        client
-          .from("staff_shifts")
-          .select("*")
-          .eq("store_id", STORE_ID)
-          .order("name"),
-      ]);
-      if (employeeResult.error || shiftResult.error) {
-        const error = employeeResult.error ?? shiftResult.error;
-        console.error(
-          "[Taj Menna] Staff directory load failed:",
-          error.message,
-        );
-        setErrorMessage(
-          copy(
-            isArabic,
-            "Staff records could not be loaded. Check table access and try again.",
-            "تعذر تحميل بيانات الموظفين. تحققي من صلاحيات الجداول ثم حاولي مجدداً.",
-          ),
-        );
-        return;
-      }
-      setEmployees((employeeResult.data ?? []) as StaffEmployee[]);
-      setShifts((shiftResult.data ?? []) as StaffShift[]);
-    } catch (loadError) {
-      console.error("[Taj Menna] Staff directory load failed:", loadError);
-      setErrorMessage(
-        copy(
-          isArabic,
-          "Staff records could not be loaded.",
-          "تعذر تحميل بيانات الموظفين.",
-        ),
-      );
-    } finally {
-      setDirectoryLoading(false);
-    }
-  }, [client, isArabic]);
-
-  useEffect(() => {
-    void loadDirectory();
-  }, [loadDirectory]);
-
-  useEffect(() => {
-    if (activeTab !== "attendance") return;
-    let active = true;
-    const loadAttendance = async () => {
-      setViewLoading(true);
-      setErrorMessage("");
-      const { data, error } = await client
-        .from("staff_attendance")
-        .select("*")
-        .eq("store_id", STORE_ID)
-        .eq("work_date", selectedDate);
-      if (!active) return;
-      if (error) {
-        console.error(
-          "[Taj Menna] Daily attendance load failed:",
-          error.message,
-        );
-        setErrorMessage(
-          copy(
-            isArabic,
-            "Attendance could not be loaded.",
-            "تعذر تحميل سجل الحضور.",
-          ),
-        );
-      } else {
-        setAttendance((data ?? []) as StaffAttendance[]);
-      }
-      setViewLoading(false);
-    };
-    void loadAttendance();
-    return () => {
-      active = false;
-    };
-  }, [activeTab, client, isArabic, reloadToken, selectedDate]);
-
-  useEffect(() => {
-    if (activeTab !== "leaves") return;
-    let active = true;
-    const loadLeaves = async () => {
-      setViewLoading(true);
-      setErrorMessage("");
-      const { data, error } = await client
-        .from("staff_leaves")
-        .select("*")
-        .eq("store_id", STORE_ID)
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (!active) return;
-      if (error) {
-        console.error("[Taj Menna] Staff leave load failed:", error.message);
-        setErrorMessage(
-          copy(
-            isArabic,
-            "Leave requests could not be loaded.",
-            "تعذر تحميل طلبات الإجازات.",
-          ),
-        );
-      } else {
-        setLeaves((data ?? []) as StaffLeave[]);
-      }
-      setViewLoading(false);
-    };
-    void loadLeaves();
-    return () => {
-      active = false;
-    };
-  }, [activeTab, client, isArabic, reloadToken]);
-
-  useEffect(() => {
-    if (activeTab !== "payroll") return;
-    let active = true;
-    const loadPayroll = async () => {
-      setViewLoading(true);
-      setErrorMessage("");
-      const bounds = monthBounds(monthKey);
-      const [attendanceResult, leaveResult, adjustmentResult] =
-        await Promise.all([
-          client
-            .from("staff_attendance")
-            .select("*")
-            .eq("store_id", STORE_ID)
-            .gte("work_date", bounds.start)
-            .lte("work_date", bounds.end),
-          client
-            .from("staff_leaves")
-            .select("*")
-            .eq("store_id", STORE_ID)
-            .eq("status", "approved")
-            .lte("start_date", bounds.end)
-            .gte("end_date", bounds.start),
-          client
-            .from("staff_payroll_adjustments")
-            .select("*")
-            .eq("store_id", STORE_ID)
-            .eq("month_key", monthKey),
-        ]);
-      if (!active) return;
-      const failed =
-        attendanceResult.error ?? leaveResult.error ?? adjustmentResult.error;
-      if (failed) {
-        console.error("[Taj Menna] Payroll data load failed:", failed.message);
-        setErrorMessage(
-          copy(
-            isArabic,
-            "Payroll data could not be loaded.",
-            "تعذر تحميل بيانات المرتبات.",
-          ),
-        );
-      } else {
-        const loadedAdjustments = (adjustmentResult.data ??
-          []) as PayrollAdjustment[];
-        setMonthAttendance((attendanceResult.data ?? []) as StaffAttendance[]);
-        setMonthLeaves((leaveResult.data ?? []) as StaffLeave[]);
-        setAdjustments(loadedAdjustments);
-        setPayrollDrafts(
-          Object.fromEntries(
-            loadedAdjustments.map((adjustment) => [
-              adjustment.employee_id,
-              payrollDraft(adjustment),
-            ]),
-          ),
-        );
-      }
-      setViewLoading(false);
-    };
-    void loadPayroll();
-    return () => {
-      active = false;
-    };
-  }, [activeTab, client, isArabic, monthKey, reloadToken]);
-
   useEffect(() => {
     if (!employees.length) return;
-    setLeaveDraft((current) =>
-      current.employee_id
-        ? current
-        : { ...current, employee_id: activeEmployees[0]?.id ?? "" },
-    );
+    const timer = window.setTimeout(() => {
+      setLeaveDraft((current) =>
+        current.employee_id
+          ? current
+          : { ...current, employee_id: activeEmployees[0]?.id ?? "" },
+      );
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [activeEmployees, employees.length]);
 
   useEffect(() => {
@@ -1544,7 +1336,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
             <button
               type="button"
               onClick={() => {
-                void loadDirectory();
+                void reloadDirectory();
                 setReloadToken((current) => current + 1);
               }}
             >
@@ -1556,73 +1348,7 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
 
       {activeTab === "attendance" && (
         <>
-          <form
-            className="admin-card staff-form"
-            autoComplete="off"
-            onSubmit={createKioskAccount}
-          >
-            <div className="staff-section-heading">
-              <div>
-                <span className="eyebrow">STORE KIOSK</span>
-                <h3>{isArabic ? "حساب جهاز الحضور" : "Store Kiosk Account"}</h3>
-              </div>
-              <a
-                className="staff-secondary-action"
-                href="/kiosk"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {isArabic ? "فتح" : "Open"}
-              </a>
-            </div>
-            <div className="staff-form-grid">
-              <label>
-                {copy(isArabic, "Email", "البريد الإلكتروني")}
-                <input
-                  required
-                  autoComplete="off"
-                  type="email"
-                  value={kioskDraft.email}
-                  onChange={(event) =>
-                    setKioskDraft({ ...kioskDraft, email: event.target.value })
-                  }
-                />
-              </label>
-              <label>
-                {copy(isArabic, "Password", "كلمة المرور")}
-                <input
-                  required
-                  autoComplete="new-password"
-                  minLength={8}
-                  type="password"
-                  value={kioskDraft.password}
-                  onChange={(event) =>
-                    setKioskDraft({
-                      ...kioskDraft,
-                      password: event.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Label
-                <input
-                  value={kioskDraft.label}
-                  onChange={(event) =>
-                    setKioskDraft({ ...kioskDraft, label: event.target.value })
-                  }
-                />
-              </label>
-            </div>
-            <div className="staff-form-actions">
-              <button className="dark-button" disabled={kioskSaving}>
-                {kioskSaving
-                  ? copy(isArabic, "Creating…", "جارٍ الإنشاء…")
-                  : copy(isArabic, "Create kiosk account", "إنشاء حساب الجهاز")}
-              </button>
-              {kioskMessage && <span>{kioskMessage}</span>}
-            </div>
-          </form>
+          <KioskAccountCard client={client} isArabic={isArabic} />
           <section className="admin-card staff-attendance-card">
             <div className="staff-section-heading">
               <div>
@@ -1894,20 +1620,20 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
             </div>
             <div className="staff-module-links">
               <span>{copy(isArabic, "Connected tools", "أدوات متصلة")}</span>
-              <a href="/admin?tab=Fulfillment">
+              <Link href="/admin?tab=Fulfillment">
                 {copy(
                   isArabic,
                   "Fulfillment / order assignment",
                   "التجهيز / توزيع الطلبات",
                 )}
-              </a>
-              <a href="/admin?tab=Support%20%26%20Automation#permissions">
+              </Link>
+              <Link href="/admin?tab=Support%20%26%20Automation#permissions">
                 {copy(
                   isArabic,
                   "Support & Automation / Permissions",
                   "الدعم والأتمتة / الصلاحيات",
                 )}
-              </a>
+              </Link>
             </div>
             {employeeFormOpen && (
               <form
@@ -2238,12 +1964,12 @@ export function AdminStaffManagement({ isArabic }: { isArabic: boolean }) {
                               Dynamic 1-min OTP
                             </span>
                             <div className="staff-employee-links">
-                              <a href="/admin?tab=Fulfillment">
+                              <Link href="/admin?tab=Fulfillment">
                                 {copy(isArabic, "Fulfillment", "التجهيز")}
-                              </a>
-                              <a href="/admin?tab=Support%20%26%20Automation#permissions">
+                              </Link>
+                              <Link href="/admin?tab=Support%20%26%20Automation#permissions">
                                 {copy(isArabic, "Permissions", "الصلاحيات")}
-                              </a>
+                              </Link>
                             </div>
                           </td>
                           <td>

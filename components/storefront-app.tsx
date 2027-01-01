@@ -6150,9 +6150,17 @@ function ProductModal({
                 );
               const body = new FormData();
               body.append("file", file);
+              const { data: sessionData } = await supabase.auth.getSession();
+              const accessToken = sessionData.session?.access_token;
+              if (!accessToken) {
+                throw new Error("Your admin session has expired. Sign in again and retry.");
+              }
               const response = await fetch("/api/admin/upload-image", {
                 method: "POST",
                 body,
+                headers: {
+                  Authorization: `Bearer ${accessToken}`,
+                },
               });
               const result = (await response.json()) as unknown;
               const responseObject =

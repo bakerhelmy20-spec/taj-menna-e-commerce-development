@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, Globe, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -25,10 +25,6 @@ export function StorefrontBrandCard({
   });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<"logo" | "hero" | null>(null);
-  useEffect(
-    () => setForm((current) => ({ ...current, ...initialSettings })),
-    [initialSettings],
-  );
   const update = (key: keyof StoreContactSettings, value: string | boolean) =>
     setForm((current) => ({ ...current, [key]: value }));
   const uploadImage = async (
@@ -39,9 +35,16 @@ export function StorefrontBrandCard({
     try {
       const body = new FormData();
       body.append("file", file);
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your admin session has expired. Sign in again and retry.");
       const response = await fetch("/api/admin/upload-image", {
         method: "POST",
         body,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error("Upload failed");

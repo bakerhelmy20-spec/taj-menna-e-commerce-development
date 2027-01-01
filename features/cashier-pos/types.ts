@@ -67,8 +67,6 @@ export type ReturnableOrderLine = {
   remainingQuantity: number
 }
 export type ReturnItemPayload = {
-  id: string
-  return_id: string
   product_id: number
   order_item_id: number | null
   quantity: number
@@ -76,15 +74,12 @@ export type ReturnItemPayload = {
   subtotal: number
 }
 export type ReturnAttempt = {
-  id: string
   returnNumber: string
   orderId: string
   refundAmount: number
   refundMethod: string
   reason: string | null
   restock: boolean
-  restocked: boolean
-  restockedItemIds: string[]
   fullyReturned: boolean
   items: ReturnItemPayload[]
 }

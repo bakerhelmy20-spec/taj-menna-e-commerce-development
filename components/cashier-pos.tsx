@@ -6,7 +6,6 @@ import JsBarcode from 'jsbarcode'
 import { ArrowDown, Camera, Check, ImagePlus, LoaderCircle, Printer, RefreshCw, Search, ShoppingCart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { logInventoryMovement } from '@/lib/inventory-log'
 import type { StaffUser } from '@/lib/staff-roles'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 import { shareInvoice } from '@/lib/share-invoice'
@@ -1026,42 +1025,6 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
   }
   const removeProof = () => { setProofFile(null); setProofUrl(''); setProofPreview(''); setProofError(''); if (proofInputRef.current) proofInputRef.current.value = '' }
   const change = (id: number, quantity: number) => setCart(current => current.flatMap(line => line.id === id ? quantity > 0 ? [{ ...line, quantity: Math.min(quantity, line.stock) }] : [] : [line]))
-  const decrementStock = async (line: PendingStockLine) => {
-    if (!supabase) throw new Error('The database connection is unavailable.')
-    let expectedStock = line.stock
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (expectedStock < line.quantity) {
-        throw new Error(`Only ${expectedStock} ${line.name} remain for this saved sale; inventory was not decremented.`)
-      }
-      const { data: updatedProduct, error: stockError } = await supabase
-        .from('products')
-        .update({ stock: expectedStock - line.quantity })
-        .eq('id', line.id)
-        .eq('stock', expectedStock)
-        .select('stock')
-        .maybeSingle()
-      if (stockError) throw new Error(describeCashierError(stockError))
-      if (updatedProduct) { const stockAfter = Number(updatedProduct.stock); logInventoryMovement({ product_id: line.id, product_title: line.name, change_amount: -line.quantity, stock_before: expectedStock, stock_after: stockAfter, reason: 'pos_sale' }); return stockAfter }
-
-      const { data: latestProduct, error: readError } = await supabase
-        .from('products')
-        .select('stock')
-        .eq('id', line.id)
-        .maybeSingle()
-      if (readError) throw new Error(describeCashierError(readError))
-      if (!latestProduct) throw new Error(`Could not find ${line.name} while reconciling inventory.`)
-      const latestStock = Number(latestProduct.stock)
-      if (!Number.isSafeInteger(latestStock) || latestStock < 0) throw new Error(`The current stock value for ${line.name} is invalid.`)
-      if (latestStock < line.quantity) {
-        throw new Error(`Only ${latestStock} ${line.name} remain for this saved sale; inventory was not decremented.`)
-      }
-      if (latestStock === expectedStock) {
-        throw new Error(`The stock value for ${line.name} did not change, but the database did not confirm the update. Verify POS inventory update access before retrying.`)
-      }
-      expectedStock = latestStock
-    }
-    throw new Error(`Stock for ${line.name} kept changing. Refresh stock to safely reconcile this saved sale.`)
-  }
   const refreshStockAndReconcile = async () => {
     if (!pendingStock || stockRefreshLoading || busy) return
     if (!supabase) {
@@ -1087,18 +1050,11 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
 
       const missingPendingStock = pendingStock.lines.find(line => !latestStocks.has(line.id))
       if (missingPendingStock) throw new Error(`Could not refresh stock for ${missingPendingStock.name}. Confirm the product is still available to this cashier.`)
-      let remainingLines = [...pendingStock.lines]
       for (const line of pendingStock.lines) {
         const stock = latestStocks.get(line.id)
         if (stock === undefined) throw new Error(`Could not refresh stock for ${line.name}.`)
-        const updatedStock = await decrementStock({ ...line, stock })
-        updateLocalStock(line.id, updatedStock)
-        remainingLines = remainingLines.filter(remainingLine => remainingLine.id !== line.id)
-        const nextPending = { ...pendingStock, lines: remainingLines }
-        savePendingStock(nextPending)
-        setPendingStock(nextPending)
+        updateLocalStock(line.id, stock)
       }
-
       savePendingStock(null)
       setPendingStock(null)
       setReceipt(pendingStock.receipt)
@@ -1246,25 +1202,21 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
         footer: settings?.pos_receipt_footer || 'Thank you for shopping with Taj Menna.',
         notes: notes.trim(),
       }
-      let remainingLines: PendingStockLine[] = saleLines.map(({ id: productId, name, quantity, stock }) => ({ id: productId, name, quantity, stock }))
-      const initialPending = { receipt: savedReceipt, lines: remainingLines }
-      savePendingStock(initialPending)
-      setPendingStock(initialPending)
       clearDraft()
       setCart([])
       setNotes('')
       removeProof()
 
+      const { data: deductedStockRows, error: deductedStockError } = await supabase
+        .from('products')
+        .select('id,stock')
+        .in('id', saleLines.map(line => line.id))
+      if (deductedStockError) throw new Error(`The sale items are saved, but local stock could not be refreshed: ${describeCashierError(deductedStockError)}`)
+      const deductedStocks = new Map<number, number>((deductedStockRows ?? []).map((row: { id: number | string; stock: number | string }) => [Number(row.id), Number(row.stock)]))
       for (const line of saleLines) {
-        const stock = await decrementStock(line)
-        updateLocalStock(line.id, stock)
-        remainingLines = remainingLines.filter(remainingLine => remainingLine.id !== line.id)
-        const nextPending = { receipt: savedReceipt, lines: remainingLines }
-        savePendingStock(nextPending)
-        setPendingStock(nextPending)
+        const stock = deductedStocks.get(line.id)
+        if (stock !== undefined && Number.isSafeInteger(stock) && stock >= 0) updateLocalStock(line.id, stock)
       }
-
-      savePendingStock({ receipt: savedReceipt, lines: [] })
       savePendingStock(null)
       setPendingStock(null)
       toast.success(`Sale ${receiptNumber} completed successfully`)
@@ -1272,7 +1224,7 @@ function CashierPOSCore({ user, products, onSignOut: signOut, onOpenReport, repo
     } catch (saveError) {
       const detail = describeCashierError(saveError)
       const message = itemsSaved
-        ? `Sale ${receiptNumber} and its items are saved. Do not resubmit it; use Refresh stock to reconcile inventory. ${detail}`
+        ? `Sale ${receiptNumber} and its items are saved. Do not resubmit it; refresh the POS stock view. ${detail}`
         : orderSaved
           ? `Sale ${receiptNumber} was only partially saved. Do not retry it; verify the order and stock before continuing. ${detail}`
         : `Sale was not completed: ${detail}`

@@ -56,8 +56,9 @@ Review these files for product promises, delivery times, contact wording, copyri
 
 1. Create a new project at [supabase.com](https://supabase.com/).
 2. Open the project’s **SQL Editor**.
-3. Run `supabase/schema.sql` first.
-4. Run `supabase/policies.sql` second. Do not reverse the order; policies depend on the tables created by the schema.
+3. Use `supabase db push` to apply `supabase/migrations/` in timestamp order.
+   The legacy files under `supabase/legacy/` are reference-only and must not be
+   applied alongside migrations.
 5. In **Authentication → Users**, create the first administrator user with the intended email and password.
 6. In the SQL Editor, replace the email below and run:
 
@@ -86,7 +87,7 @@ Review these files for product promises, delivery times, contact wording, copyri
 
 ## Current storefront and admin capabilities
 
-The unified `supabase/schema.sql` and `supabase/policies.sql` setup includes the current Storefront & Brand Control and inventory features:
+The canonical `supabase/migrations/` setup includes the current Storefront & Brand Control and inventory features:
 
 - Storefront branding controls, including accent/icon colors and heading font selection.
 - Governorate-specific shipping rates with a configurable default shipping cost.
@@ -95,12 +96,12 @@ The unified `supabase/schema.sql` and `supabase/policies.sql` setup includes the
 - `inventory_logs` for stock movement history, protected by row-level security.
 - Four Admin Settings sections: Storefront & Brand, Shipping & Inventory, Contact & Payments, and Team & Security.
 
-Apply both unified SQL files in order for a fresh deployment. Do not execute the older individual scripts in `scripts/` as a substitute for the unified schema and policy files.
+Apply migrations in timestamp order for a fresh deployment. Do not execute the archived files under `supabase/legacy/` or older scripts in `scripts/` as a substitute.
 
 1. Copy `.env.example` to `.env.local` for local work, or add the same values in **Vercel → Project → Settings → Environment Variables**.
 2. Set the required Supabase URL, public key, service-role key, ImgBB key, and production `NEXT_PUBLIC_SITE_URL`.
 3. Use the Supabase service-role key only as a server-side secret. Do not prefix it with `NEXT_PUBLIC_`.
-4. Use the ImgBB API key for product and payment-receipt image uploads. `NEXT_PUBLIC_IMGBB_API_KEY` is the current client configuration; `IMGBB_API_KEY` is accepted as a legacy server fallback.
+4. Use the server-only `IMGBB_API_KEY` for product and payment-receipt image uploads. Never expose an ImgBB key with a `NEXT_PUBLIC_` prefix.
 5. Add the three VAPID variables if web push is wanted. Leave them unset to disable push gracefully.
 6. Import the repository into Vercel, select the correct production branch, add the environment variables for Preview and Production as appropriate, and deploy.
 7. Set the production domain in Vercel, then update `NEXT_PUBLIC_SITE_URL` and the Supabase Auth redirect URLs to match it exactly.
@@ -115,12 +116,13 @@ Apply both unified SQL files in order for a fresh deployment. Do not execute the
 - Check the browser console and Vercel function logs for missing environment variables or Supabase permission errors. Remove any test records afterward if they should not remain.
 ## Fresh Supabase project SQL order
 
-For a new client project, open the Supabase SQL Editor and run the files in this exact order:
+For a new client project, use the Supabase CLI:
 
-1. `supabase/setup/01_types_and_tables.sql`
-2. `supabase/setup/02_indexes_grants_and_seed.sql`
-3. `supabase/setup/03_functions_and_triggers.sql`
-4. `supabase/setup/04_rls_policies.sql`
-5. `supabase/setup/05_storage_optional.sql` (optional; run only when Storage is enabled and the SQL role can modify `storage`)
+```bash
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+```
 
-The legacy `supabase/schema.sql` and `supabase/policies.sql` are retained for reference. Do not run them in addition to the numbered setup files.
+The migration files in `supabase/migrations/` are the only database source of
+truth. `supabase/legacy/` contains archived pre-migration SQL and is not for
+fresh deployments.

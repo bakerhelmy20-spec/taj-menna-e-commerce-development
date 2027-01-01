@@ -43,7 +43,7 @@ export const COURIER_DEACTIVATED_MESSAGE = 'Your account has been deactivated. P
 
 export function syncStaffRoleCookie(role: StaffRole | null) {
   if (typeof document === 'undefined') return
-  const value = role === 'courier' ? 'courier' : role === 'cashier' ? 'cashier' : role === 'employee' ? 'employee' : role === 'kiosk' ? 'kiosk' : ''
+  const value = role && ['admin', 'staff', 'courier', 'cashier', 'employee', 'kiosk'].includes(role) ? role : ''
   const secure = window.location.protocol === 'https:' ? '; Secure' : ''
   document.cookie = `tajmenna_staff_role=${value}; Path=/; SameSite=Lax${secure}${value ? '' : '; Max-Age=0'}`
 }

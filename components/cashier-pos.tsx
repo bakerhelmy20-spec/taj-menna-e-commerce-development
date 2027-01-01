@@ -11,21 +11,25 @@ import type { StaffUser } from '@/lib/staff-roles'
 import { StaffPinKioskModal } from './staff-pin-kiosk-modal'
 import { shareInvoice } from '@/lib/share-invoice'
 import { useLanguage } from '@/components/language-provider'
-
-type PosProduct = { id: number; name: string; category: string; price: number; stock: number; barcode: string; image_url?: string; image: string }
-type CartLine = PosProduct & { quantity: number }
-type Receipt = { number: string; createdAt: string; lines: CartLine[]; total: number; payment: string; cashierEmail: string; storeLabel: string; footer: string; notes?: string }
-type PosDraft = { cart: Array<{ id: number; quantity: number }>; payment: string; notes: string; proofUrl: string }
-type PendingStockLine = Pick<CartLine, 'id' | 'name' | 'quantity' | 'stock'>
-type PendingStockReconciliation = { receipt: Receipt; lines: PendingStockLine[] }
-type ReportPeriod = 'day' | 'week' | 'month' | 'year'
-type SalesReportReturn = { id: string; returnNumber: string; refundAmount: number; itemCount: number; quantity: number }
-type SalesReportOrder = { id: string; order_number: string | null; receipt_number: string | null; created_at: string; payment_method: string; total_amount: number; status: string; returns: SalesReportReturn[] }
-type SalesReport = { period: ReportPeriod; start: Date; end: Date; orders: SalesReportOrder[]; returnedTotal: number; cancelledTotal: number; printedAt: Date }
-type ReturnOrder = { id: string; order_number: string; receipt_number: string | null; customer_name: string | null; created_at: string; status: string; subtotal_amount: number; shipping_fee: number; discount_amount: number; total_amount: number; payment_method: string }
-type ReturnableOrderLine = { id: number; productId: number; quantity: number; unitPrice: number; color: string; remainingQuantity: number }
-type ReturnItemPayload = { id: string; return_id: string; product_id: number; order_item_id: number | null; quantity: number; unit_price: number; subtotal: number }
-type ReturnAttempt = { id: string; returnNumber: string; orderId: string; refundAmount: number; refundMethod: string; reason: string | null; restock: boolean; restocked: boolean; restockedItemIds: string[]; fullyReturned: boolean; items: ReturnItemPayload[] }
+import type {
+  BarcodeDetectorConstructor,
+  BarcodeDetectorLike,
+  CartLine,
+  DetectedBarcode,
+  PendingStockReconciliation,
+  PosDraft,
+  PosProduct,
+  Receipt,
+  ReportPeriod,
+  ReturnAttempt,
+  ReturnItemPayload,
+  ReturnableOrderLine,
+  ReturnOrder,
+  SalesReport,
+  SalesReportOrder,
+  SalesReportReturn,
+  PendingStockLine,
+} from '@/features/cashier-pos/types'
 const productScannerFormats = ['code_128']
 const receiptScannerFormats = ['code_128', 'qr_code']
 const calculateReturnRefund = (order: ReturnOrder, lines: ReturnableOrderLine[], quantities: Record<number, number>) => {
@@ -1184,13 +1188,6 @@ function CashierReturnsModal({ user, products, onClose, onStockUpdated }: {
   )
 }
 function isImgBBReceiptUrl(value: string) { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'ibb.co' || url.hostname.endsWith('.ibb.co') || url.hostname === 'imgbb.com' || url.hostname.endsWith('.imgbb.com')) } catch { return false } }
-
-type DetectedBarcode = { rawValue: string }
-type BarcodeDetectorLike = { detect: (video: HTMLVideoElement) => Promise<DetectedBarcode[]> }
-type BarcodeDetectorConstructor = {
-  new (options: { formats: string[] }): BarcodeDetectorLike
-  getSupportedFormats?: () => Promise<string[]>
-}
 
 function cameraAccessError(error: unknown) {
   const name = error instanceof Error ? error.name : ''

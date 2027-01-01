@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Choose an image that is 4 MB or smaller.' }, { status: 413 })
   }
 
-  const apiKey = process.env.key
+  const apiKey = process.env.IMGBB_API_KEY
   if (!apiKey) {
     console.error('[v0] ImgBB receipt upload is missing its server-side key.')
     return NextResponse.json({ error: 'Receipt uploads are temporarily unavailable.' }, { status: 503 })

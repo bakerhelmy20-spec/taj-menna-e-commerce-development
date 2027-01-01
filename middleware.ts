@@ -5,6 +5,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const role = request.cookies.get('tajmenna_staff_role')?.value
+  const allowedRoles = new Set(['admin', 'staff', 'courier', 'cashier', 'employee', 'kiosk'])
+  if (role && !allowedRoles.has(role)) {
+    const response = NextResponse.next()
+    response.cookies.delete('tajmenna_staff_role')
+    return response
+  }
   if (role === 'kiosk' && pathname !== '/kiosk') return NextResponse.redirect(new URL('/kiosk', request.url))
   if (role === 'courier' && pathname !== '/admin/orders') return NextResponse.redirect(new URL('/admin/orders', request.url))
   if (role === 'cashier' && pathname !== '/admin/pos') {

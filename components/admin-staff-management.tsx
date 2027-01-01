@@ -22,160 +22,24 @@ import { toast } from "sonner";
 import { StaffPinKioskModal } from "./staff-pin-kiosk-modal";
 import { createClient } from "@/lib/supabase/client";
 import { calculateStaffPayroll } from "@/lib/staff-payroll";
-
-type StaffShift = {
-  id: string;
-  store_id: string;
-  name: string;
-  start_time: string;
-  end_time: string;
-  shift_hours: number;
-  grace_minutes: number;
-  weekly_off_days: string[];
-  is_active: boolean;
-};
-
-type StaffEmployee = {
-  id: string;
-  store_id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  job_title: string;
-  branch_name: string;
-  shift_id: string | null;
-  monthly_salary: number;
-  working_days_per_month: number;
-  shift_hours_per_day: number;
-  hired_at: string;
-  is_active: boolean;
-};
-
-type AttendanceStatus = "present" | "late" | "absent" | "on_leave" | "off_day";
-
-type StaffAttendance = {
-  id: string;
-  store_id: string;
-  employee_id: string;
-  work_date: string;
-  shift_id: string | null;
-  status: AttendanceStatus;
-  check_in_at: string | null;
-  check_out_at: string | null;
-  worked_minutes: number;
-  late_minutes: number;
-  overtime_minutes: number;
-  notes: string;
-};
-
-type ExistingAttendanceRecord = Pick<
+import type {
+  AdjustmentDraft,
+  AttendanceStatus,
+  EmployeeDraft,
+  ExistingAttendanceRecord,
+  LeaveDraft,
+  LeaveStatus,
+  LeaveType,
+  PayrollAdjustment,
+  PayrollSummary,
+  ShiftDraft,
   StaffAttendance,
-  | "work_date"
-  | "shift_id"
-  | "check_in_at"
-  | "check_out_at"
-  | "worked_minutes"
-  | "late_minutes"
-  | "overtime_minutes"
-  | "notes"
->;
-
-type LeaveType = "annual" | "sick" | "casual" | "unpaid";
-type LeaveStatus = "pending" | "approved" | "rejected";
-
-type StaffLeave = {
-  id: string;
-  store_id: string;
-  employee_id: string;
-  leave_type: LeaveType;
-  start_date: string;
-  end_date: string;
-  is_paid: boolean;
-  status: LeaveStatus;
-  reason: string;
-  reviewed_by: string | null;
-  created_at: string;
-};
-
-type PayrollAdjustment = {
-  id: string;
-  store_id: string;
-  employee_id: string;
-  month_key: string;
-  bonuses: number;
-  advances: number;
-  manual_deductions: number;
-  notes: string;
-  is_paid: boolean;
-  paid_at: string | null;
-  updated_at: string;
-};
-
-type EmployeeDraft = {
-  email: string;
-  password: string;
-  full_name: string;
-  phone: string;
-  job_title: string;
-  branch_name: string;
-  shift_id: string;
-  monthly_salary: string;
-  working_days_per_month: string;
-  shift_hours_per_day: string;
-  hired_at: string;
-  is_active: boolean;
-};
-
-type ShiftDraft = {
-  name: string;
-  start_time: string;
-  end_time: string;
-  shift_hours: string;
-  grace_minutes: string;
-  weekly_off_days: string[];
-  is_active: boolean;
-};
-
-type LeaveDraft = {
-  employee_id: string;
-  leave_type: LeaveType;
-  start_date: string;
-  end_date: string;
-  is_paid: boolean;
-  reason: string;
-};
-
-type TimeDraft = { checkIn: string; checkOut: string };
-type AdjustmentDraft = {
-  bonuses: string;
-  advances: string;
-  manual_deductions: string;
-};
-type StaffTab = "attendance" | "employees" | "leaves" | "payroll";
-
-type PayrollSummary = {
-  employee: StaffEmployee;
-  adjustment: PayrollAdjustment | null;
-  baseSalary: number;
-  expectedMonthlyHours: number;
-  hourlyRate: number;
-  dailyRate: number;
-  presentDays: number;
-  lateMinutes: number;
-  absentDays: number;
-  leaveDays: number;
-  unpaidLeaveDays: number;
-  overtimeMinutes: number;
-  bonuses: number;
-  advances: number;
-  manualDeductions: number;
-  lateDeduction: number;
-  absenceDeduction: number;
-  overtimePay: number;
-  earlyLeaveMinutes: number;
-  earlyLeaveDeduction: number;
-  netSalary: number;
-};
+  StaffEmployee,
+  StaffLeave,
+  StaffShift,
+  StaffTab,
+  TimeDraft,
+} from "@/features/admin-staff/types";
 
 const STORE_ID = "default";
 const WEEKDAYS = [

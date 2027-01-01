@@ -1,10 +1,13 @@
-<!-- Unified setup: use supabase/schema.sql and supabase/policies.sql for fresh deployments. These replace the older individual scripts in scripts/. -->
-
 # Taj Menna Supabase setup
+
+`supabase/migrations/` is the single source of truth. Run migrations in timestamp
+order through the Supabase CLI or Dashboard migration workflow. The files in
+`supabase/legacy/` are retained only for historical comparison and must not be
+applied to a project that uses migrations.
 
 ## 1. Create the project
 1. Open [supabase.com](https://supabase.com), create a free project, and save the database password.
-2. In **SQL Editor**, paste and run the complete script in `supabase/schema.sql`.
+2. Link the project and apply `supabase/migrations/` with `supabase db push`.
 3. In **Authentication → Users**, create the staff email/password account. Confirm the email if email confirmation is enabled.
 4. In **Table Editor → profiles**, insert a row using the new Auth user's UUID, email, and `admin` role:
 

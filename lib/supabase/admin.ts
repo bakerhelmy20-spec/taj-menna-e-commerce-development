@@ -13,6 +13,8 @@ export type CourierAccount = {
   last_sign_in_at: string | null
 }
 
+export type StaffRole = 'admin' | 'cashier' | 'courier' | 'staff' | 'employee' | 'kiosk'
+
 export class AdminApiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
@@ -29,7 +31,7 @@ export function createAdminClient(): SupabaseClient {
   return createSupabaseClient(supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-export async function requireAdmin(request: Request) {
+async function verifiedSession(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   if (!token) throw new AdminApiError(401, 'Missing admin session.')
   const serviceKey = serviceRoleKey()
@@ -45,8 +47,24 @@ export async function requireAdmin(request: Request) {
     console.error('[courier-management] Admin profile lookup failed', { code: profileError.code, message: profileError.message, hint: profileError.hint })
     throw new AdminApiError(500, `Could not verify admin role: ${profileError.message}`)
   }
-  if ((profile as { role?: string } | null)?.role !== 'admin') throw new AdminApiError(403, 'Only admins can manage courier accounts.')
-  return { admin, adminUser: userData.user }
+  return {
+    admin,
+    adminUser: userData.user,
+    role: (profile as { role?: string } | null)?.role ?? '',
+  }
+}
+
+export async function requireRole(request: Request, allowedRoles: readonly StaffRole[]) {
+  const session = await verifiedSession(request)
+  const role = session.role as StaffRole
+  if (!allowedRoles.includes(role)) {
+    throw new AdminApiError(403, 'You do not have permission to perform this action.')
+  }
+  return session
+}
+
+export async function requireAdmin(request: Request) {
+  return requireRole(request, ['admin'])
 }
 
 export function errorResponse(error: unknown, context = 'courier-management') {

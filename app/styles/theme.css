@@ -1,0 +1,18 @@
+:root {
+  --cream: #faf8f5;
+  --paper: #f9f6f0;
+  --blush: #eadbd2;
+  --rose: #a98270;
+  --gold: #b59a72;
+  --ink: #3e322b;
+  --muted: #81756d;
+  --line: #e5ddd0;
+  --sage: #cbd5c4;
+  --success: #75937b;
+  --warning: #bd9363;
+  --danger: #b87570;
+  --radius: 12px;
+  --icon-color: #3e322b;
+  --heading-font: Georgia, serif;
+  color-scheme: light;
+}

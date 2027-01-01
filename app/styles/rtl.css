@@ -1,0 +1,31 @@
+html[dir='rtl'] body,
+html[dir='rtl'] button,
+html[dir='rtl'] input,
+html[dir='rtl'] select,
+html[dir='rtl'] textarea {
+  font-family: 'Cairo', 'Segoe UI', sans-serif;
+}
+
+html[dir='rtl'] h1,
+html[dir='rtl'] h2,
+html[dir='rtl'] h3,
+html[dir='rtl'] .hero h1,
+html[dir='rtl'] .story-hero h1,
+html[dir='rtl'] .info-hero h1 {
+  font-family: 'Cairo', 'Segoe UI', sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+html[dir='rtl'] p,
+html[dir='rtl'] label {
+  line-height: 2;
+}
+
+html[dir='rtl'] .main-nav,
+html[dir='rtl'] .header-actions,
+html[dir='rtl'] .logo,
+html[dir='rtl'] .footer-bottom {
+  direction: rtl;
+}

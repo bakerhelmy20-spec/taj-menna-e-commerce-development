@@ -1,4 +1,4 @@
-import { createAdminClient, AdminApiError, errorResponse } from '@/lib/supabase/admin'
+import { AdminApiError, errorResponse, requireRole } from '@/lib/supabase/admin'
 import { generateEmployeeOtp, getOtpWindow } from '@/lib/staff-otp'
 
 const cairoDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
@@ -7,10 +7,7 @@ const clockMinutes = (time: string) => { const [hour, minute] = String(time).sli
 
 export async function POST(request: Request) {
   try {
-    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim(); if (!token) throw new AdminApiError(401, 'Missing session.')
-    const admin = createAdminClient(); const { data: user, error } = await admin.auth.getUser(token); if (error || !user.user) throw new AdminApiError(401, 'Invalid session.')
-    const [{ data: roleRow }, { data: profile }] = await Promise.all([admin.from('user_roles').select('role,is_active').eq('user_id', user.user.id).maybeSingle(), admin.from('profiles').select('role,is_active').eq('id', user.user.id).maybeSingle()])
-    const role = roleRow?.is_active === true ? roleRow.role : profile?.is_active === true ? profile.role : null; if (!['admin', 'cashier', 'kiosk'].includes(role ?? '')) throw new AdminApiError(403, 'Only admins, cashiers, and kiosk accounts can use the kiosk.')
+    const { admin } = await requireRole(request, ['admin', 'cashier', 'kiosk'])
     const body = await request.json() as { pin?: string; action?: string }; if (!/^\d{6}$/.test(body.pin ?? '') || !['check_in', 'check_out'].includes(body.action ?? '')) throw new AdminApiError(400, 'Enter a valid 6-digit code and action.')
     const window = getOtpWindow(); const { data: employees } = await admin.from('staff_employees').select('*, staff_shifts(*)').eq('is_active', true); const employee = employees?.find(item => generateEmployeeOtp(item.id, window.windowIndex) === body.pin || generateEmployeeOtp(item.id, window.windowIndex - 1) === body.pin); if (!employee) throw new AdminApiError(401, 'Invalid or expired attendance code.')
     const workDate = cairoDate(); const { data: existing } = await admin.from('staff_attendance').select('*').eq('employee_id', employee.id).eq('work_date', workDate).maybeSingle(); const now = new Date()

@@ -9,8 +9,6 @@ const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald', display: 
 const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-poppins', display: 'swap', preload: false })
 import './globals.css'
 import './customer-account.css'
-import './styles/theme.css'
-import './styles/rtl.css'
 import { AppToaster } from '@/components/app-toaster'
 import { DeploymentRefreshProvider } from '@/components/deployment-refresh'
 import { Footer } from '@/components/footer'

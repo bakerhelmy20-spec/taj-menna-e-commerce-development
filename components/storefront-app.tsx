@@ -1509,6 +1509,8 @@ export default function StorefrontApp({
             ? detail.shipping_cost
             : current.shipping_cost,
         ...detail,
+        wallet_number: detail.wallet_number ?? current.wallet_number,
+        wallet_name: detail.wallet_name ?? current.wallet_name,
       }));
       void mutatePublicStoreSettings(
         (current) => ({ ...(current ?? {}), ...detail }),
@@ -2914,11 +2916,11 @@ export default function StorefrontApp({
       try {
         const { data: rules, error: rulesError } = await supabase.from("automation_rules").select("name,trigger_status,action_type,action_target,message_template").eq("is_active", true).eq("trigger_event", "order_status_changed");
         if (rulesError) throw rulesError;
-        const matchingRules = (rules ?? []).filter((rule) => { const triggerStatus = typeof rule.trigger_status === "string" ? rule.trigger_status.trim() : ""; return !triggerStatus || triggerStatus.toLowerCase() === status.toLowerCase(); });
+        const matchingRules = (rules ?? []).filter((rule: { trigger_status: string | null }) => { const triggerStatus = typeof rule.trigger_status === "string" ? rule.trigger_status.trim() : ""; return !triggerStatus || triggerStatus.toLowerCase() === status.toLowerCase(); });
         const { data: sessionData } = await supabase.auth.getSession();
         const token = sessionData.session?.access_token;
         if (!token) return;
-        await Promise.all(matchingRules.map(async (rule) => {
+        await Promise.all(matchingRules.map(async (rule: { action_type: string | null; action_target: string | null; name: string | null; message_template: string | null }) => {
           if (rule.action_type !== "webhook" || typeof rule.action_target !== "string") return;
           const url = rule.action_target.trim();
           try { if (new URL(url).protocol !== "https:") return; } catch { return; }
@@ -6691,6 +6693,10 @@ function ProductModal({
   );
 }
 
+function hasPermission(permissions: string[] | undefined, permission: string) {
+  return permissions?.includes(permission) ?? false;
+}
+
 type CustomerSummary = {
   key: string;
   name: string;
@@ -6918,7 +6924,7 @@ function Admin({
       !allowedPermissions ||
       item.name === "Overview" ||
       item.name === "Attendance" ||
-      allowedPermissions.includes(
+      hasPermission(allowedPermissions,
         item.name.toLowerCase().replaceAll(" & ", "_").replaceAll(" ", "_"),
       ),
   );
@@ -6949,7 +6955,7 @@ function Admin({
           item.name === "Attendance" ||
           Boolean(
             employeePermissionMap[item.name] &&
-            allowedPermissions.includes(employeePermissionMap[item.name]),
+            hasPermission(allowedPermissions, employeePermissionMap[item.name]),
           ),
       )
     : nav;

@@ -63,12 +63,13 @@ export function CustomerAccountPage() {
       toast.error('This order has no items available to reorder.')
       return
     }
-    const productIds = lines.map(line => line.product_id).filter(Boolean)
+    const productIds = lines.map((line: { product_id: number | string | null }) => line.product_id).filter(Boolean)
     const { data: products } = await supabase.from('products').select('id,stock').in('id', productIds)
-    const stockById = new Map((products ?? []).map(product => [String(product.id), typeof product.stock === 'number' ? product.stock : null]))
+    const productRows = (products ?? []) as Array<{ id: number | string; stock: number | null }>
+    const stockById = new Map<string, number | null>(productRows.map(product => [String(product.id), typeof product.stock === 'number' ? product.stock : null]))
     const cart = readGuestCartItems()
     let added = 0
-    for (const line of lines) {
+    for (const line of lines as Array<{ product_id: number | string | null; quantity: number | string | null; selected_color?: string | null; color?: string | null }>) {
       const id = Number(line.product_id)
       if (!Number.isFinite(id)) continue
       const color = String(line.selected_color || line.color || '')

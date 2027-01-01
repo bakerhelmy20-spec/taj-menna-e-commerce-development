@@ -185,7 +185,7 @@ export function SupportAutomationManager({
       .select("id,message,sender_name,created_at")
       .eq("ticket_id", selected)
       .order("created_at")
-      .then(({ data, error }) => {
+      .then(({ data, error }: { data: Message[] | null; error: { code?: string; message?: string } | null }) => {
         errorCheck(error);
         if (!error) setMessages((data || []) as Message[]);
       });

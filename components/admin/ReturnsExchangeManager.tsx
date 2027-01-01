@@ -48,7 +48,7 @@ export function ReturnsExchangeManager({
       .select("id,return_number,refund_amount,refund_method,status,created_at")
       .order("created_at", { ascending: false })
       .limit(6)
-      .then(({ data }) => setHistory((data ?? []) as ReturnHistoryItem[]));
+      .then(({ data }: { data: ReturnHistoryItem[] | null }) => setHistory(data ?? []));
   }, []);
   const order = orders.find((item) => item.id === orderId);
   const selected = useMemo(

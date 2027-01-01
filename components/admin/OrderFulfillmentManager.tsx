@@ -59,13 +59,13 @@ export function OrderFulfillmentManager({
       .from("staff_employees")
       .select("id,full_name,email,job_title")
       .eq("is_active", true)
-      .then(({ data }) => setEmployees((data ?? []) as Employee[]));
+      .then(({ data }: { data: Employee[] | null }) => setEmployees(data ?? []));
     void supabase
       .from("order_assignment_rules")
       .select(
         "id,assignee_label,assignee_email,max_active_orders,active_window,is_active",
       )
-      .then(({ data }) => setRules((data ?? []) as Rule[]));
+      .then(({ data }: { data: Rule[] | null }) => setRules(data ?? []));
   }, []);
   const active = useMemo(
     () => orders.filter((o) => !["Cancelled", "Delivered"].includes(o.status)),

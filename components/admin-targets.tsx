@@ -342,7 +342,7 @@ export function AdminTargets({
     "Estimated product cost (%)": "نسبة التكلفة التقديرية (%)", "Average product cost / order (EGP)": "متوسط تكلفة المنتج / الطلب (ج.م)",
     "Desired net profit (EGP)": "صافي الربح المستهدف (ج.م)", "Minimum profit margin (%)": "الحد الأدنى لهامش الربح (%)",
     "Cost and profit assumptions are saved with this target.": "تُحفظ افتراضات التكلفة والربح مع هذا الهدف",
-    "Create Active Target": "إنشاء هدف نشط", "Average product cost per order": "متوسط تكلفة المنتج لكل طلب",
+    "Average product cost per order": "متوسط تكلفة المنتج لكل طلب",
     "COGS as % of net sales": "التكلفة كنسبة من صافي المبيعات",
     "FULL-STORE SNAPSHOT": "ملخص المتجر الكامل", "OPERATIONS & CASH FLOW": "العمليات والتدفق النقدي",
     "PRODUCT & STOCK AUDIT": "تدقيق المنتجات والمخزون", "SALES & REPLENISHMENT": "المبيعات وإعادة التوريد",

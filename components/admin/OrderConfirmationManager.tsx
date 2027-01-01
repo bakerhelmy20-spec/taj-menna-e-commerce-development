@@ -104,7 +104,7 @@ function OrderConfirmationContent({
       }
       if (!active) return;
       const keyByResolved = new Map(pairs.filter((pair) => pair.resolved).map((pair) => [pair.resolved, pair.key]));
-      setLogs((data ?? []).map((log) => ({
+      setLogs((data ?? []).map((log: Log) => ({
         ...(log as Log),
         orderKey: keyByResolved.get(log.order_id),
       })));

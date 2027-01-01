@@ -9,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { supabase } = await import('@/lib/supabase')
     if (supabase) {
       const { data } = await supabase.from('products').select('id, created_at').eq('is_published', true)
-      productEntries = (data ?? []).map(product => ({
+      productEntries = (data ?? []).map((product: { id: number; created_at: string | null }) => ({
         url: `${siteUrl}/product/${product.id}`,
         lastModified: product.created_at ? new Date(product.created_at) : lastModified,
         changeFrequency: 'weekly' as const,
@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('[Taj Menna] Product sitemap entries could not be loaded:', error)
   }
 
-  return [...[
+  const staticEntries: MetadataRoute.Sitemap = [
     {
       url: siteUrl,
       lastModified,
@@ -45,5 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly',
       priority: 0.8,
     },
-  ], ...productEntries]
+  ]
+
+  return [...staticEntries, ...productEntries]
 }

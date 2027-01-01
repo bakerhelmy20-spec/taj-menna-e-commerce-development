@@ -319,8 +319,9 @@ export function WarehouseSupplyManager({
           })
           .select("id")
           .single()
-          .then(async (result) => {
+          .then(async (result: { error: unknown; data: { id: string } | null }) => {
             if (result.error) return result;
+            if (!result.data) return result;
             return supabase.from("purchase_order_items").insert({
               purchase_order_id: result.data.id,
               product_id: Number(purchase.product_id),

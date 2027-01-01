@@ -6,194 +6,26 @@ import {
   CircleDollarSign,
   RefreshCw,
   ShoppingBag,
-  Target,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { adminPathForTab, adminTabFromPath } from "@/lib/staff-roles";
-
-type PeriodType = "weekly" | "monthly" | "custom";
-type Step = {
-  id: string;
-  title: string;
-  detail: string;
-  reason: string;
-  href: string;
-  completed: boolean;
-  source: "advisor" | "manual";
-};
-type TargetRow = {
-  id: string;
-  title: string;
-  target_revenue: number;
-  target_orders: number | null;
-  period_type: PeriodType;
-  start_date: string;
-  end_date: string;
-  status: "active" | "completed" | "archived";
-  action_steps: unknown;
-};
-type CouponInsight = {
-  code: string;
-  uses: number;
-  maximum: number | null;
-  expiresAt: string | null;
-  isActive: boolean;
-  usable: boolean;
-  exhausted: boolean;
-  expired: boolean;
-  minimumOrder: number;
-};
-type ProductInsight = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  effectivePrice: number;
-  stock: number;
-  published: boolean;
-  purchasedUnits: number;
-  purchasedUnits7d: number;
-  purchasedUnits30d: number;
-  wishlists: number;
-  cartQuantity: number;
-  cartValue: number;
-  wishlistValue: number;
-  approvedReviews: number;
-  pendingReviews: number;
-};
-type OrderValueSummary = {
-  count: number;
-  netMerchandiseValue: number;
-  totalOrderValue: number;
-};
-type StoreOrdersAudit = {
-  total: number;
-  statusCounts: Record<string, number>;
-  breakdown: {
-    pendingNew: OrderValueSummary;
-    inDelivery: OrderValueSummary;
-    delivered: OrderValueSummary;
-    partiallyReturned: OrderValueSummary;
-    cancelledReturned: OrderValueSummary;
-    confirmedNonCancelled: OrderValueSummary;
-    collection: {
-      collectedCount: number;
-      collectedAmount: number;
-      uncollectedCount: number;
-      uncollectedAmount: number;
-    };
-    discountsApplied: number;
-    estimatedCost: number | null;
-    estimatedNetProfit: number | null;
-    activeTargets: number;
-  };
-};
-type CategoryInsight = {
-  category: string;
-  products: number;
-  units: number;
-  retailValue: number;
-};
-type PlanningSettings = {
-  costMode: "percent" | "per_order";
-  cogsPercent: number | null;
-  averageOrderCost: number | null;
-  desiredProfit: number | null;
-  minimumMargin: number | null;
-};
-type GeographicInsight = {
-  city: string;
-  governorate: string;
-  validOrders: number;
-  cancelledOrders: number;
-  netRevenue: number;
-  cancellationRate: number;
-  orderShare: number;
-  unusualCancellation: boolean;
-};
-type BundleInsight = {
-  first: { id: string; name: string };
-  second: { id: string; name: string };
-  orderCount: number;
-};
-type SlowStockInsight = {
-  id: string;
-  name: string;
-  stock: number;
-  price: number;
-  capital: number;
-};
-type StockoutInsight = {
-  id: string;
-  name: string;
-  stock: number;
-  unitsSold7d: number;
-  daysToStockout: number;
-  runsOutBeforeTarget: boolean;
-};
-type AdvisorSnapshot = {
-  customers: {
-    registered: number;
-    totalBuyers: number;
-    registeredBuyers: number;
-    guestBuyers: number;
-    nonBuyers: number;
-    oneTimeBuyers: number;
-    repeatBuyers: number;
-    averageRepeatWindowDays: number | null;
-    oneTimePastReorderWindow: number;
-  };
-  promotions: {
-    activeCount: number;
-    expiredExhaustedCount: number;
-    redemptions: number;
-    topCoupon: CouponInsight | null;
-    underperformingCoupon: CouponInsight | null;
-    coupons: CouponInsight[];
-  };
-  catalog: {
-    productCount: number;
-    activeProducts: number;
-    totalStockUnits: number;
-    outOfStock: number;
-    lowStock: number;
-    lowStockThreshold?: number;
-    inventoryValue: number;
-    categories: CategoryInsight[];
-    restockProducts: ProductInsight[];
-    topSellingProducts: ProductInsight[];
-    cartValue: number;
-    wishlistValue: number;
-    interestProducts: ProductInsight[];
-    slowStock: SlowStockInsight[];
-    slowStockValue: number;
-    stockoutRunway: StockoutInsight[];
-    boughtTogether: BundleInsight[];
-    products: ProductInsight[];
-  };
-  reviews: { approved: number; pending: number };
-  revenue: {
-    validOrders: number;
-    cancelledOrders: number;
-    cancellationRate: number;
-    netProductRevenue: number;
-    confirmedDeliveredRevenue: number;
-    inTransitPendingRevenue: number;
-    otherRevenue: number;
-    period: { orders: number; netRevenue: number; aov: number };
-    shippingCost: number;
-  };
-  orders: StoreOrdersAudit;
-  geography: { orderCount: number; cities: GeographicInsight[] };
-};
+import { dayMs, stepTabs } from "@/features/admin-targets/constants";
+import { AdvisorHeading } from "@/features/admin-targets/components/advisor-heading";
+import type {
+  AdvisorSnapshot,
+  OrderValueSummary,
+  PeriodType,
+  PlanningSettings,
+  Step,
+  TargetRow,
+} from "@/features/admin-targets/types";
 
 const dateInput = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const number = (value: unknown) =>
   Number.isFinite(Number(value)) ? Number(value) : 0;
-const dayMs = 86_400_000;
 const formatDays = (value: number) => String(Math.round(value * 10) / 10);
 const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count === 1 ? singular : pluralForm}`;
@@ -246,15 +78,6 @@ const planningFrom = (value: unknown): PlanningSettings => {
     minimumMargin: cleanNumber(config.minimumMargin, 0, 100),
   };
 };
-const stepTabs = [
-  "Products",
-  "Orders",
-  "Customers",
-  "Coupons",
-  "Reviews",
-  "Analytics",
-  "Settings",
-];
 
 function stepDestination(step: Pick<Step, "href" | "title" | "detail">) {
   const href = typeof step.href === "string" ? step.href.trim() : "";
@@ -377,7 +200,7 @@ export function AdminTargets({
   const [period, setPeriod] = useState<PeriodType>("monthly");
   const [customStart, setCustomStart] = useState(dateInput(new Date()));
   const [customEnd, setCustomEnd] = useState(
-    dateInput(new Date(Date.now() + 30 * dayMs)),
+    dateInput(new Date(new Date().setDate(new Date().getDate() + 30))),
   );
   const [planning, setPlanning] = useState<PlanningSettings>(defaultPlanning);
   const [aovLiftPercent, setAovLiftPercent] = useState(15);
@@ -531,7 +354,7 @@ export function AdminTargets({
   }, [load]);
 
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(() => void load(), 0);
     if (!supabase) return;
     let channel = supabase.channel("admin-target-progress");
     for (const table of [
@@ -555,6 +378,7 @@ export function AdminTargets({
     }
     channel.subscribe();
     return () => {
+      window.clearTimeout(timer);
       void supabase.removeChannel(channel);
     };
   }, []);
@@ -592,7 +416,7 @@ export function AdminTargets({
     1,
     Math.min(
       totalDays,
-      Math.floor((Date.now() - bounds.start.getTime()) / dayMs) + 1,
+      Math.floor((new Date().getTime() - bounds.start.getTime()) / dayMs) + 1,
     ),
   );
   const daysRemaining = Math.max(1, totalDays - elapsedDays + 1);
@@ -1250,7 +1074,7 @@ export function AdminTargets({
     event.preventDefault();
     if (!manualStep.trim()) return;
     const step: Step = {
-      id: `manual-${Date.now()}`,
+      id: `manual-${crypto.randomUUID()}`,
       title: manualStep.trim(),
       detail: "Custom step added by the store owner.",
       reason: "Manual action",
@@ -1267,19 +1091,7 @@ export function AdminTargets({
   return (
     <div className="growth-advisor" dir={isArabic ? "rtl" : "ltr"}>
       <section className="target-setup-card">
-        <div className="growth-heading">
-          <div>
-            <span className="eyebrow">
-              {text("GROWTH / SALES ADVISOR", "النمو / مستشار المبيعات")}
-            </span>
-            <h2>{text("Set a sales target", "تحديد هدف مبيعات")}</h2>
-            <p>
-              Track revenue pace against valid orders and get recommendations
-              grounded in store activity.
-            </p>
-          </div>
-          <Target size={24} />
-        </div>
+        <AdvisorHeading isArabic={isArabic} text={text} />
         <form className="target-form" onSubmit={saveTarget}>
           <label>
             {text("Target title", "عنوان الهدف")}
@@ -1704,7 +1516,7 @@ export function AdminTargets({
                 ? "Set cost on active target"
                 : money(auditOrders.estimatedCost)}
             </strong>
-            <small>Uses active target's saved cost assumption</small>
+            <small>Uses active target&apos;s saved cost assumption</small>
           </div>
           <div>
             <span>{text("Estimated net profit", "صافي الربح التقديري")}</span>

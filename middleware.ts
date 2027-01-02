@@ -30,7 +30,6 @@ export function middleware(request: NextRequest) {
   const isAdminPage = pathname === '/admin-dashboard' || pathname === '/admin' || pathname.startsWith('/admin/')
   if (isAdminPage && !isLoginPath && !role) {
     const login = new URL('/admin/login', request.url)
-    login.searchParams.set('next', pathname)
     return NextResponse.redirect(login)
   }
 

@@ -56,12 +56,25 @@ export function syncStaffRoleCookie(role: StaffRole | null) {
 }
 
 export async function fetchCourierIsActive(client: SupabaseClient, userId: string): Promise<boolean | null> {
-  const { data, error } = await client.from('profiles').select('is_active').eq('id', userId).maybeSingle()
-  if (error) {
-    console.warn('[v0] Courier activation status lookup failed:', error.message)
+  const { data: roleData, error: roleError } = await client
+    .from('user_roles')
+    .select('is_active')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (!roleError && roleData) {
+    return (roleData as { is_active?: boolean | null }).is_active === true
+  }
+
+  const { data: profileData, error: profileError } = await client
+    .from('profiles')
+    .select('is_active')
+    .eq('id', userId)
+    .maybeSingle()
+  if (profileError) {
+    console.warn('[v0] Courier activation status lookup failed:', profileError.message)
     return null
   }
-  return (data as { is_active?: boolean | null } | null)?.is_active ?? null
+  return (profileData as { is_active?: boolean | null } | null)?.is_active ?? null
 }
 
 export async function fetchStaffRole(
@@ -72,7 +85,9 @@ export async function fetchStaffRole(
 ): Promise<StaffRole | null> {
   void _metadata
   const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).maybeSingle()
-  if (!roleError && roleData) {
+  if (roleError) {
+    console.warn('[v0] Staff role lookup failed:', roleError.message)
+  } else if (roleData) {
     const roleRow = roleData as { role?: unknown; is_active?: boolean | null }
     if (roleRow.is_active !== true) return null
     const databaseRole = roleRow.role
@@ -82,7 +97,7 @@ export async function fetchStaffRole(
   const { data, error } = await client.from('profiles').select('role, email, is_active').eq('id', userId).maybeSingle()
   if (error) {
     console.warn('[v0] Staff role lookup failed:', error.message)
-    return null
+    throw new Error('Staff role lookup failed.')
   }
 
   const profile = data as { role?: unknown; email?: string | null; is_active?: boolean | null } | null

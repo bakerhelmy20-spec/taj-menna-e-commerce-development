@@ -64,17 +64,18 @@ export function AdminLowStockCard({
             {isArabic ? "تنبيه المخزون" : "INVENTORY ALERT"}
           </span>
           <h2>{isArabic ? "مخزون منخفض" : "Low Stock Alert"}</h2>
-          <small>
-            {isArabic ? "نفدت: " : "Out of stock: "}
-            <b dir="ltr">{outOfStock}</b>
-          </small>
         </div>
-        <strong
-          className={`admin-low-stock-count ${low.length > 0 ? "has-alerts" : ""}`}
-          dir="ltr"
-        >
-          {low.length}
-        </strong>
+      </div>
+
+      <div className="admin-inventory-alert-stats">
+        <div className={low.length > 0 ? "has-alerts" : ""}>
+          <span>{isArabic ? "مخزون منخفض" : "Low stock"}</span>
+          <strong dir="ltr">{low.length}</strong>
+        </div>
+        <div className={outOfStock > 0 ? "has-alerts" : ""}>
+          <span>{isArabic ? "نفد المخزون" : "Out of stock"}</span>
+          <strong dir="ltr">{outOfStock}</strong>
+        </div>
       </div>
 
       {low.length ? (

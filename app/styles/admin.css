@@ -198,6 +198,54 @@
   color: var(--rose);
   font-weight: 700;
 }
+.admin-low-stock-card {
+  border-color: color-mix(in srgb, var(--rose) 28%, var(--line));
+  background:
+    linear-gradient(145deg, rgba(234, 219, 210, .28), transparent 58%),
+    var(--paper);
+  box-shadow: 0 10px 28px rgba(62, 50, 43, .055);
+}
+.admin-low-stock-heading {
+  align-items: center;
+}
+.admin-inventory-alert-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.admin-inventory-alert-stats>div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f4f1ed;
+  color: var(--muted);
+}
+.admin-inventory-alert-stats span {
+  font-size: 10px;
+  line-height: 1.4;
+}
+.admin-inventory-alert-stats strong {
+  color: var(--ink);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.admin-inventory-alert-stats>div.has-alerts {
+  border-color: color-mix(in srgb, var(--warning) 48%, var(--line));
+  background: #fff5e8;
+  color: #805d37;
+}
+.admin-inventory-alert-stats>div.has-alerts strong {
+  color: #8a6237;
+}
+.admin-low-stock-card .light-button {
+  margin-inline: auto;
+  max-width: 280px;
+}
 
 .admin-layout .orders-card .orders-manager tbody tr {
   vertical-align: top;

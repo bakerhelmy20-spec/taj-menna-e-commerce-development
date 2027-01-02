@@ -7041,13 +7041,24 @@ function Admin({
               minWidth: 0,
             }}
           >
-            <AdminNotificationCenter />
             <button
               className="icon-button"
               onClick={() => setTab("Settings")}
               aria-label="Open settings"
             >
               <Settings size={18} />
+            </button>
+            <AdminNotificationCenter />
+            <button
+              type="button"
+              className="admin-language-toggle"
+              onClick={toggleLanguage}
+              aria-label={
+                isArabic ? "Switch admin to English" : "التبديل إلى العربية"
+              }
+            >
+              <span className={!isArabic ? "active" : ""}>EN</span>
+              <span className={isArabic ? "active" : ""}>AR</span>
             </button>
             {tab !== "User Guide" && (
               <button
@@ -7060,34 +7071,8 @@ function Admin({
               </button>
             )}
           </div>
-          {tab !== "User Guide" && (
-            <button
-              className="admin-guide-button admin-guide-button-inline"
-              onClick={() => setGuideOpen(true)}
-              aria-label="Section guide / إرشادات القسم"
-              title="Section guide / إرشادات القسم"
-            >
-              !
-            </button>
-          )}
-          <button
-            type="button"
-            className="admin-language-toggle admin-language-toggle-mobile-safe"
-            onClick={toggleLanguage}
-            aria-label={
-              isArabic ? "Switch admin to English" : "التبديل إلى العربية"
-            }
-          >
-            <span className={!isArabic ? "active" : ""}>EN</span>
-            <span className={isArabic ? "active" : ""}>AR</span>
-          </button>
         </header>
         <div className="quick-actions">
-          {tab === "Overview" && (
-            <button onClick={onAdd}>
-              <Plus size={15} /> {tx("Quick add product", "إضافة منتج سريعًا")}
-            </button>
-          )}
           <label>
             <Search size={15} />
             <input

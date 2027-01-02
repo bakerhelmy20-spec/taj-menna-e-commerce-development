@@ -83,6 +83,15 @@ Review these files for product promises, delivery times, contact wording, copyri
 
    Add the exact final domain, including protocol, to **Redirect URLs**. Update `NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL` only when a development redirect override is needed.
 
+   Staff password login uses `/admin/login` and `/admin-login`; it does not require a
+   staff-specific redirect URL. The `/auth/callback` URL is required for flows that
+   use email confirmation or password-recovery callbacks.
+
+   Configure `ADMIN_EMAIL` only when an explicitly allowlisted profile-only admin
+   fallback is required. Normal staff authorization should use an active row in
+   `public.user_roles`; leave `ADMIN_EMAIL` and `NEXT_PUBLIC_ADMIN_EMAIL` unset
+   unless that legacy profile fallback is intentionally needed.
+
 ## Step 3: API Keys and Deployment — المفاتيح والنشر على Vercel
 
 ## Current storefront and admin capabilities

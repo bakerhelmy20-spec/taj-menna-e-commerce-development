@@ -1,7 +1,5 @@
-'use client'
-
-import AdminLogin from '@/app/admin/admin-login'
+import { redirect } from 'next/navigation'
 
 export default function AdminLoginPage() {
-  return <AdminLogin />
+  redirect('/admin/login')
 }

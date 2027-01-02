@@ -1663,6 +1663,7 @@ export default function StorefrontApp({
         );
         if (!role) {
           syncStaffRoleCookie(null);
+          await client.auth.signOut();
           if (adminRoute) setAdminLoginOpen(true);
           return;
         }
@@ -1694,6 +1695,33 @@ export default function StorefrontApp({
       },
     );
   }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !adminUser) return;
+    const interval = window.setInterval(() => {
+      void client.auth.getUser().then(async (result: {
+        data: { user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null };
+        error: unknown;
+      }) => {
+        const user = result.data.user;
+        const error = result.error;
+        if (error || !user) {
+          syncStaffRoleCookie(null);
+          await client.auth.signOut();
+          window.location.replace("/admin/login");
+          return;
+        }
+        const role = await fetchStaffRole(client, user.id, user.email, user.user_metadata);
+        if (!role || (role === "courier" && await fetchCourierIsActive(client, user.id) === false)) {
+          syncStaffRoleCookie(null);
+          await client.auth.signOut();
+          window.location.replace("/admin/login?deactivated=1");
+        }
+      });
+    }, 15_000);
+    return () => window.clearInterval(interval);
+  }, [adminUser]);
 
   useEffect(() => {
     if (adminUser?.role !== "courier" && adminUser?.role !== "cashier") return;

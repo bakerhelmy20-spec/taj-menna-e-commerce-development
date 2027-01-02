@@ -13,12 +13,21 @@ export function middleware(request: NextRequest) {
   }
 
   const isLoginPath = pathname === '/admin/login' || pathname === '/admin-login'
+  if (isLoginPath && role) {
+    const destination = role === 'kiosk'
+      ? '/kiosk'
+      : role === 'courier'
+        ? '/admin/orders'
+        : role === 'cashier'
+          ? '/admin/pos'
+          : role === 'employee'
+            ? '/admin/attendance'
+            : '/admin-dashboard'
+    return NextResponse.redirect(new URL(destination, request.url))
+  }
+
   if (isLoginPath) {
-    if (role === 'kiosk') return NextResponse.redirect(new URL('/kiosk', request.url))
-    if (role === 'courier') return NextResponse.redirect(new URL('/admin/orders', request.url))
-    if (role === 'cashier') return NextResponse.redirect(new URL('/admin/pos', request.url))
-    if (role === 'employee') return NextResponse.redirect(new URL('/admin/attendance', request.url))
-    if (role === 'admin' || role === 'staff') return NextResponse.redirect(new URL('/admin-dashboard', request.url))
+    return NextResponse.next()
   }
 
   if (role === 'kiosk' && pathname !== '/kiosk') return NextResponse.redirect(new URL('/kiosk', request.url))

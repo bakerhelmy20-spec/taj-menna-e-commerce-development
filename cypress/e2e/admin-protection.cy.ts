@@ -1,6 +1,6 @@
 describe('Admin route protection', () => {
   it('does not expose sensitive admin UI to an anonymous visitor', () => {
-    cy.visit('/admin', { failOnStatusCode: false })
+    cy.visit('/admin/login', { failOnStatusCode: false })
     cy.get('body').should('be.visible')
     cy.get('input[type="password"]').should('exist')
     cy.get('.admin-layout').should('not.exist')

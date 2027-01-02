@@ -8,7 +8,11 @@ import { safePostAuthPath } from '@/lib/customer-auth'
 
 export default function AuthCallbackPage() {
   const router = useRouter()
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+    typeof window !== 'undefined' && (!supabase || !new URLSearchParams(window.location.search).get('code'))
+      ? 'This confirmation link is invalid or has expired.'
+      : '',
+  )
 
   useEffect(() => {
     let active = true
@@ -17,7 +21,6 @@ export default function AuthCallbackPage() {
     const next = safePostAuthPath(params.get('next'))
 
     if (!supabase || !code) {
-      setError('This confirmation link is invalid or has expired.')
       return () => { active = false }
     }
 

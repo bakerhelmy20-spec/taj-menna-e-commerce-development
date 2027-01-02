@@ -1,4 +1,4 @@
-import { createAdminClient, errorResponse, requireAdmin } from '@/lib/supabase/admin'
+import { errorResponse, requireAdmin } from '@/lib/supabase/admin'
 import { sendAdminPushNotifications, type PushDeliverySummary } from '@/lib/supabase/push-delivery'
 
 export const runtime = 'nodejs'
@@ -11,7 +11,7 @@ function parseType(value: unknown): NotificationEvent | null {
 
 type NotificationInsertResult = { inserted: boolean; reason?: string; delivery?: PushDeliverySummary }
 
-async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: NotificationEvent, entityKey: string, title: string, message: string, link: string, unreadOnly = false): Promise<NotificationInsertResult> {
+async function insertOnce(admin: Awaited<ReturnType<typeof requireAdmin>>['admin'], type: NotificationEvent, entityKey: string, title: string, message: string, link: string, unreadOnly = false): Promise<NotificationInsertResult> {
   let query = admin.from('notifications').select('id').contains('metadata', { entity_key: entityKey }).eq('type', type).limit(1)
   if (unreadOnly) query = query.eq('is_read', false)
   const { data, error } = await query
@@ -33,23 +33,23 @@ async function insertOnce(admin: ReturnType<typeof createAdminClient>, type: Not
 
 export async function POST(request: Request) {
   try {
+    const { admin: authorizedAdmin } = await requireAdmin(request)
     const body = await request.json() as { type?: unknown; id?: unknown; order_number?: unknown }
     const type = parseType(body.type)
     if (!type) return Response.json({ error: 'Unsupported notification event.' }, { status: 400 })
 
     if (type === 'low_stock') {
-      const { admin } = await requireAdmin(request)
       const productId = typeof body.id === 'string' || typeof body.id === 'number' ? String(body.id) : ''
       if (!productId) return Response.json({ error: 'Product id is required.' }, { status: 400 })
-      const { data: product, error } = await admin.from('products').select('id,title,name,stock').eq('id', productId).maybeSingle()
+      const { data: product, error } = await authorizedAdmin.from('products').select('id,title,name,stock').eq('id', productId).maybeSingle()
       if (error) throw error
       if (!product || Number(product.stock) > 2) return Response.json({ ok: true, skipped: true })
       const name = typeof product.title === 'string' ? product.title : typeof product.name === 'string' ? product.name : 'A product'
-      const notification = await insertOnce(admin, type, `product:${productId}`, 'Low stock alert', `${name} has ${product.stock} units remaining.`, '/admin/products', true)
+      const notification = await insertOnce(authorizedAdmin, type, `product:${productId}`, 'Low stock alert', `${name} has ${product.stock} units remaining.`, '/admin/products', true)
       return Response.json({ ok: true, notification })
     }
 
-    const admin = createAdminClient()
+    const admin = authorizedAdmin
     let notification: NotificationInsertResult
     if (type === 'new_order') {
       const orderNumber = typeof body.order_number === 'string' ? body.order_number.trim() : ''

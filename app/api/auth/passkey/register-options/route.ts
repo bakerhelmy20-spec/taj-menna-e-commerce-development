@@ -11,6 +11,6 @@ export async function POST(request: Request) {
     const status = error instanceof AdminApiError ? error.status : 500
     const code = typeof detail?.code === 'string' ? detail.code : error instanceof AdminApiError ? 'PASSKEY_REGISTER_OPTIONS_FAILED' : 'PASSKEY_REGISTER_OPTIONS_UNEXPECTED'
     console.error('[passkey-register-options] Request failed', { status, code, message })
-    return Response.json({ error: message, code }, { status })
+    return Response.json({ error: error instanceof AdminApiError ? message : 'Passkey registration could not be started.' }, { status })
   }
 }

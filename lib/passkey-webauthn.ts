@@ -2,7 +2,6 @@ import 'server-only'
 
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticatorTransport, type CredentialDeviceType } from '@simplewebauthn/server'
 import { createAdminClient, AdminApiError } from '@/lib/supabase/admin'
-import { supabaseUrl } from '@/lib/supabase/config'
 
 const RP_NAME = 'Taj Menna Staff'
 const DEFAULT_HOST = 'v0-taj-meenna.vercel.app'
@@ -32,8 +31,13 @@ export async function currentStaff(request: Request) {
     : await (await import('@/lib/supabase/server')).createClient().then(client => client.auth.getUser())
   const { data: { user }, error } = authResult
   if (error || !user) throw new AdminApiError(401, 'Staff session required.')
+  const { data: roleRow } = await service.from('user_roles').select('role,is_active').eq('user_id', user.id).maybeSingle()
+  if (roleRow) {
+    if (roleRow.is_active !== true || !['admin', 'employee', 'cashier', 'courier', 'kiosk'].includes(roleRow.role)) throw new AdminApiError(403, 'Active staff access required.')
+    return { user, profile: roleRow, service }
+  }
   const { data: profile } = await service.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle()
-  if (!profile || profile.is_active === false || !['admin', 'employee', 'cashier', 'courier'].includes(profile.role)) throw new AdminApiError(403, 'Active staff access required.')
+  if (!profile || profile.is_active !== true || !['admin', 'employee', 'cashier', 'courier', 'kiosk'].includes(profile.role)) throw new AdminApiError(403, 'Active staff access required.')
   return { user, profile, service }
 }
 

@@ -9,12 +9,17 @@ applied to a project that uses migrations.
 1. Open [supabase.com](https://supabase.com), create a free project, and save the database password.
 2. Link the project and apply `supabase/migrations/` with `supabase db push`.
 3. In **Authentication → Users**, create the staff email/password account. Confirm the email if email confirmation is enabled.
-4. In **Table Editor → profiles**, insert a row using the new Auth user's UUID, email, and `admin` role:
+4. In **Table Editor → profiles**, insert a row using the new Auth user's UUID, email, and `admin` role, and add the matching active `user_roles` row:
 
 ```sql
 insert into public.profiles (id, email, role)
 values ('AUTH_USER_UUID', 'admin@example.com', 'admin')
 on conflict (id) do update set email = excluded.email, role = 'admin';
+
+insert into public.user_roles (user_id, email, role, is_active)
+values ('AUTH_USER_UUID', 'admin@example.com', 'admin', true)
+on conflict (user_id) do update
+set email = excluded.email, role = 'admin', is_active = true;
 ```
 
 Never put a service-role key or database password in browser code.
@@ -38,7 +43,8 @@ Courier account management requires the server-side `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## 4. Admin security model
 - Customer storefront queries only published products.
-- Admin sign-in uses Supabase Auth email/password and then verifies `profiles.role = 'admin'`.
+- Admin sign-in uses Supabase Auth email/password and then verifies an active `user_roles` row,
+  with `profiles` used only as a controlled fallback.
 - The dashboard is not rendered without an authorized session.
 - RLS blocks unauthenticated reads and writes for orders, order items, and unpublished inventory. The SQL also grants only the Data API capabilities needed by each role.
 - To revoke access, disable/delete the Auth user and remove their `admin` profile row. Sign out existing sessions when rotating access.

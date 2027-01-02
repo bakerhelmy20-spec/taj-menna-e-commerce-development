@@ -69,7 +69,12 @@ export function AdminLowStockCard({
             <b dir="ltr">{outOfStock}</b>
           </small>
         </div>
-        <strong dir="ltr">{low.length}</strong>
+        <strong
+          className={`admin-low-stock-count ${low.length > 0 ? "has-alerts" : ""}`}
+          dir="ltr"
+        >
+          {low.length}
+        </strong>
       </div>
 
       {low.length ? (
@@ -94,7 +99,7 @@ export function AdminLowStockCard({
         className="light-button"
         onClick={onOpenProducts}
       >
-        {isArabic ? "فتح المنتجات" : "Open Products"}
+        {isArabic ? "إدارة المنتجات ←" : "Manage products →"}
       </button>
     </section>
   );

@@ -3,8 +3,6 @@ import { errorResponse, requireAdmin, AdminApiError, type CourierAccount } from 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[\d\s-]{7,20}$/
 
-type ProfileRow = { id: string; email: string; role: string; is_active?: boolean | null; created_at?: string | null; full_name?: string | null; phone?: string | null }
-
 const isMissingColumn = (code?: string) => code === '42703' || code === 'PGRST204'
 const databaseError = (operation: string, error: { code?: string; message: string }) => {
   const code = error.code
@@ -21,39 +19,23 @@ function logSupabaseError(context: string, error: { code?: string; message: stri
 export async function GET(request: Request) {
   try {
     const { admin } = await requireAdmin(request)
-    let data: ProfileRow[] | null = null
-    let error: { code?: string; message: string } | null = null
-    ;({ data, error } = await admin
-      .from('profiles')
-      .select('id, email, role, is_active, created_at, full_name, phone')
+    const { data, error } = await admin
+      .from('user_roles')
+      .select('user_id, email, full_name, is_active, created_at')
       .eq('role', 'courier')
-      .order('created_at', { ascending: false }))
-    if (error && isMissingColumn(error.code)) {
-      ;({ data, error } = await admin
-        .from('profiles')
-        .select('id, email, role, created_at, full_name, phone')
-        .eq('role', 'courier')
-        .order('created_at', { ascending: false }))
-      if (error && isMissingColumn(error.code)) {
-        ;({ data, error } = await admin
-          .from('profiles')
-          .select('id, email, role, created_at')
-          .eq('role', 'courier')
-          .order('created_at', { ascending: false }))
-      }
-    }
+      .order('created_at', { ascending: false })
     if (error) {
-      logSupabaseError('Courier profile query failed', error)
-      throw new AdminApiError(500, databaseError('load couriers', error))
+      logSupabaseError('Courier role query failed', error)
+      throw new AdminApiError(503, 'Courier accounts are temporarily unavailable.')
     }
-    const profiles = (data ?? []) as ProfileRow[]
-    const couriers: CourierAccount[] = profiles.map(profile => ({
-      id: profile.id,
-      email: profile.email ?? '',
-      full_name: profile.full_name ?? '',
-      phone: profile.phone ?? '',
-      is_active: profile.is_active ?? true,
-      created_at: profile.created_at ?? null,
+    const roleRows = (data ?? []) as Array<{ user_id: string; email: string | null; full_name: string | null; is_active: boolean | null; created_at: string | null }>
+    const couriers: CourierAccount[] = roleRows.map(row => ({
+      id: row.user_id,
+      email: row.email ?? '',
+      full_name: row.full_name ?? '',
+      phone: '',
+      is_active: row.is_active === true,
+      created_at: row.created_at ?? null,
       last_sign_in_at: null,
     }))
     return Response.json({ couriers })
@@ -100,7 +82,7 @@ export async function POST(request: Request) {
     }
 
     const userId = created.user.id
-    const baseProfile = { id: userId, email, role: 'courier' }
+    const baseProfile = { id: userId, email, role: 'courier', is_active: true }
     let { error: profileError } = await admin.from('profiles').upsert({ ...baseProfile, full_name: fullName, phone: phone || null }, { onConflict: 'id' })
     if (profileError && isMissingColumn(profileError.code)) {
       ;({ error: profileError } = await admin.from('profiles').upsert(baseProfile, { onConflict: 'id' }))
@@ -115,6 +97,20 @@ export async function POST(request: Request) {
       }
       const duplicate = profileError.code === '23505'
       throw new AdminApiError(duplicate ? 400 : 500, duplicate ? 'An account with this email already exists.' : databaseError('save courier profile', profileError))
+    }
+
+    const { error: roleError } = await admin.from('user_roles').upsert({
+      user_id: userId,
+      email,
+      full_name: fullName,
+      role: 'courier',
+      is_active: true,
+    }, { onConflict: 'user_id' })
+    if (roleError) {
+      await admin.from('profiles').delete().eq('id', userId)
+      await admin.auth.admin.deleteUser(userId)
+      logSupabaseError('Courier role upsert failed', roleError)
+      throw new AdminApiError(503, 'Could not save courier authorization record.')
     }
 
     const courier: CourierAccount = { id: userId, email, full_name: fullName, phone, is_active: true, created_at: created.user.created_at, last_sign_in_at: null }

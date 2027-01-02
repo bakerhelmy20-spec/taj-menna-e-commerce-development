@@ -56,12 +56,12 @@ export async function POST(request: Request) {
     }
 
     let { error: profileError } = await admin.from('profiles').upsert(
-      { id: created.user.id, email, full_name: name, role: 'cashier' },
+      { id: created.user.id, email, full_name: name, role: 'cashier', is_active: true },
       { onConflict: 'id' },
     )
     if (profileError && (profileError.code === '42703' || profileError.code === 'PGRST204')) {
       ;({ error: profileError } = await admin.from('profiles').upsert(
-        { id: created.user.id, email, role: 'cashier' },
+        { id: created.user.id, email, role: 'cashier', is_active: true },
         { onConflict: 'id' },
       ))
     }

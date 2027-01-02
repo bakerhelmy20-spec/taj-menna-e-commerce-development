@@ -25,6 +25,59 @@ function serviceRoleKey() {
   return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SECRET_KEY?.trim()
 }
 
+function configuredAdminEmails() {
+  return new Set(
+    [process.env.ADMIN_EMAIL, process.env.NEXT_PUBLIC_ADMIN_EMAIL]
+      .filter((value): value is string => Boolean(value))
+      .map(value => value.trim().toLowerCase())
+      .filter(Boolean),
+  )
+}
+
+function isMissingRelationOrColumn(error: { code?: string }) {
+  return error.code === '42P01' || error.code === '42703' || error.code === 'PGRST204' || error.code === 'PGRST205'
+}
+
+async function verifiedStaffRole(admin: SupabaseClient, userId: string, email?: string | null) {
+  const { data: roleRow, error: roleError } = await admin
+    .from('user_roles')
+    .select('role,is_active')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (roleError && !isMissingRelationOrColumn(roleError)) {
+    console.error('[admin-auth] Staff role lookup failed', { code: roleError.code, message: roleError.message })
+    throw new AdminApiError(503, 'Staff authorization is temporarily unavailable.')
+  }
+
+  if (roleRow) {
+    const role = roleRow as { role?: string | null; is_active?: boolean | null }
+    if (role.is_active !== true) return ''
+    return typeof role.role === 'string' ? role.role : ''
+  }
+
+  const { data: profile, error: profileError } = await admin
+    .from('profiles')
+    .select('role,is_active')
+    .eq('id', userId)
+    .maybeSingle()
+
+  if (profileError) {
+    if (isMissingRelationOrColumn(profileError)) {
+      console.error('[admin-auth] Profiles fallback is unavailable', { code: profileError.code, message: profileError.message })
+      throw new AdminApiError(503, 'Staff authorization is temporarily unavailable.')
+    }
+    console.error('[admin-auth] Profile authorization lookup failed', { code: profileError.code, message: profileError.message })
+    throw new AdminApiError(503, 'Staff authorization is temporarily unavailable.')
+  }
+
+  const profileRow = profile as { role?: string | null; is_active?: boolean | null } | null
+  if (!profileRow || profileRow.is_active !== true) return ''
+  const configuredEmail = email?.trim().toLowerCase()
+  if (configuredEmail && configuredAdminEmails().has(configuredEmail) && profileRow.role === 'admin') return 'admin'
+  return profileRow.role ?? ''
+}
+
 export function createAdminClient(): SupabaseClient {
   const key = serviceRoleKey()
   if (!key) throw new AdminApiError(503, 'Missing Supabase admin credentials: SUPABASE_SERVICE_ROLE_KEY is not configured.')
@@ -42,15 +95,10 @@ async function verifiedSession(request: Request) {
     if (userError) console.warn('[courier-management] Supabase session verification failed', { code: userError.code, status: userError.status, message: userError.message })
     throw new AdminApiError(401, 'Admin session is invalid or expired.')
   }
-  const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', userData.user.id).maybeSingle()
-  if (profileError) {
-    console.error('[courier-management] Admin profile lookup failed', { code: profileError.code, message: profileError.message, hint: profileError.hint })
-    throw new AdminApiError(500, `Could not verify admin role: ${profileError.message}`)
-  }
   return {
     admin,
     adminUser: userData.user,
-    role: (profile as { role?: string } | null)?.role ?? '',
+    role: await verifiedStaffRole(admin, userData.user.id, userData.user.email),
   }
 }
 

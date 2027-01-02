@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const action = (payload as Record<string, unknown>).action
     const { data: role, error: roleError } = await admin
       .from('user_roles')
-      .select('user_id, email, full_name')
+      .select('user_id, email, full_name, is_active')
       .eq('user_id', id)
       .eq('role', 'cashier')
       .maybeSingle()
@@ -41,18 +41,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const email = authData.user.email || role.email
       if (!email) throw new AdminApiError(500, 'Cashier account has no email address.')
       const fullName = role.full_name || authData.user.user_metadata.full_name || null
+      const previousRoleActive = role.is_active
       let { error: profileError } = await admin.from('profiles').upsert(
         {
           id,
           email,
           full_name: fullName,
           role: 'cashier',
+          is_active: isActive,
         },
         { onConflict: 'id' },
       )
       if (profileError && (profileError.code === '42703' || profileError.code === 'PGRST204')) {
         ;({ error: profileError } = await admin.from('profiles').upsert(
-          { id, email, role: 'cashier' },
+          { id, email, role: 'cashier', is_active: isActive },
           { onConflict: 'id' },
         ))
       }
@@ -71,6 +73,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         .maybeSingle()
       if (error || !data) {
         console.error('[cashier-management] Cashier status update failed', { code: error?.code, message: error?.message })
+        await admin.from('profiles').update({ role: 'cashier', is_active: previousRoleActive }).eq('id', id)
         throw new AdminApiError(500, 'Could not update cashier account status.')
       }
       return Response.json({ ok: true, is_active: isActive })

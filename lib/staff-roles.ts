@@ -4,7 +4,14 @@ export type StaffRole = 'admin' | 'staff' | 'courier' | 'cashier' | 'employee' |
 
 export type StaffUser = { id: string; email?: string; role: StaffRole }
 
-const STAFF_EMAIL = 'admin@tajmenna.com'
+function configuredAdminEmails() {
+  return new Set(
+    [process.env.ADMIN_EMAIL, process.env.NEXT_PUBLIC_ADMIN_EMAIL]
+      .filter((value): value is string => Boolean(value))
+      .map(value => value.trim().toLowerCase())
+      .filter(Boolean),
+  )
+}
 
 export const ADMIN_HOME_PATH = '/admin'
 export const COURIER_HOME_PATH = '/admin/orders'
@@ -61,19 +68,15 @@ export async function fetchStaffRole(
   client: SupabaseClient,
   userId: string,
   email?: string | null,
-  metadata?: Record<string, unknown> | null,
+  _metadata?: Record<string, unknown> | null,
 ): Promise<StaffRole | null> {
-  if (email?.trim().toLowerCase() === STAFF_EMAIL) return 'admin'
-
+  void _metadata
   const { data: roleData, error: roleError } = await client.from('user_roles').select('role, is_active').eq('user_id', userId).maybeSingle()
   if (!roleError && roleData) {
     const roleRow = roleData as { role?: unknown; is_active?: boolean | null }
-    const databaseRole = roleRow.role
-    if (databaseRole === 'cashier') return roleRow.is_active === true ? 'cashier' : null
     if (roleRow.is_active !== true) return null
+    const databaseRole = roleRow.role
     if (databaseRole === 'delivery') return 'courier'
-    if (databaseRole === 'employee') return roleRow.is_active === true ? 'employee' : null
-    if (databaseRole === 'kiosk') return roleRow.is_active === true ? 'kiosk' : null
     if (isStaffRole(databaseRole)) return (roleData as { role: StaffRole }).role
   }
   const { data, error } = await client.from('profiles').select('role, email, is_active').eq('id', userId).maybeSingle()
@@ -83,13 +86,9 @@ export async function fetchStaffRole(
   }
 
   const profile = data as { role?: unknown; email?: string | null; is_active?: boolean | null } | null
-  if (profile?.email?.trim().toLowerCase() === STAFF_EMAIL) return 'admin'
-  if (profile?.role === 'cashier') return profile.is_active === true ? 'cashier' : null
-  if (profile?.role === 'employee') return profile.is_active === true ? 'employee' : null
-  if (profile?.role === 'kiosk') return profile.is_active === true ? 'kiosk' : null
-  const metadataRole = metadata?.role
-  if (metadataRole === 'cashier') return null
-  if (isStaffRole(metadataRole)) return metadataRole
+  if (!profile || profile.is_active !== true) return null
+  const normalizedEmail = (email ?? profile.email)?.trim().toLowerCase()
+  if (profile.role === 'admin' && normalizedEmail && configuredAdminEmails().has(normalizedEmail)) return 'admin'
   return isStaffRole(profile?.role) ? profile.role : null
 }
 

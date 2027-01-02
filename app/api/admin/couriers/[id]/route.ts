@@ -7,16 +7,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const body = (await request.json().catch(() => null)) as { action?: unknown; password?: unknown } | null
     const action = body?.action
 
-    const { data: profile, error: profileError } = await admin.from('profiles').select('role').eq('id', id).maybeSingle()
-    if (profileError) throw new AdminApiError(500, 'Could not load courier profile.')
-    if ((profile as { role?: string } | null)?.role !== 'courier') throw new AdminApiError(404, 'Courier account not found.')
+    const { data: roleRow, error: roleError } = await admin.from('user_roles').select('role,is_active').eq('user_id', id).maybeSingle()
+    if (roleError) throw new AdminApiError(503, 'Could not load courier authorization.')
+    const courierRole = roleRow as { role?: string; is_active?: boolean } | null
+    if (courierRole?.role !== 'courier') throw new AdminApiError(404, 'Courier account not found.')
 
     if (action === 'deactivate' || action === 'activate') {
       const isActive = action === 'activate'
-      const { error } = await admin.from('profiles').update({ is_active: isActive }).eq('id', id)
-      if (error) {
-        console.error('[v0] Courier profile status update failed:', error)
-        throw new AdminApiError(500, 'Could not update courier profile status.')
+      const roleResult = await admin.from('user_roles').update({ role: 'courier', is_active: isActive }).eq('user_id', id)
+      const profileResult = await admin.from('profiles').update({ role: 'courier', is_active: isActive }).eq('id', id)
+      if (roleResult.error || profileResult.error) {
+        await admin.from('user_roles').update({ role: 'courier', is_active: courierRole.is_active }).eq('user_id', id)
+        await admin.from('profiles').update({ role: 'courier', is_active: courierRole.is_active }).eq('id', id)
+        throw new AdminApiError(500, 'Could not synchronize courier account status.')
       }
       return Response.json({ ok: true, is_active: isActive })
     }
